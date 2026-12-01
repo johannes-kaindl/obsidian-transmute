@@ -1,12 +1,8 @@
 # Reference
 
-Dry, exhaustive reference for **Transmute** (plugin id `transmute`, version 0.6.1,
-minimum Obsidian 1.8.7, Desktop and Mobile). For the source-level architecture and
-module layout, see [AGENTS.md](../../AGENTS.md).
+Dry, exhaustive reference for **Transmute** (plugin id `transmute`, version 0.6.1, minimum Obsidian 1.8.7, Desktop and Mobile). For the source-level architecture and module layout, see [AGENTS.md](../../AGENTS.md).
 
-The plugin's user-facing strings follow Obsidian's display language: **English is
-canonical**, with a **German** translation. This reference quotes the English strings
-verbatim. See [UI language](#ui-language) for how the language is detected.
+The plugin's user-facing strings follow Obsidian's display language: **English is canonical**, with a **German** translation. This reference quotes the English strings verbatim. See [UI language](#ui-language) for how the language is detected.
 
 ## Commands
 
@@ -30,21 +26,15 @@ The ids stay `open-panel` and `reset-panel` so that hotkeys you bound earlier ke
 
 ## Panel
 
-The panel is opened via the ribbon icon or the **"Open search and replace"** command and appears as
-a view in the right sidebar. A tab bar at the top switches between **"Workspace"** (`view.tabWork`, everything below) and **"Library"** (`view.tabLibrary`, see [Library](#library)). Layout of the workspace, top to bottom:
+The panel is opened via the ribbon icon or the **"Open search and replace"** command and appears as a view in the right sidebar. A tab bar at the top switches between **"Workspace"** (`view.tabWork`, everything below) and **"Library"** (`view.tabLibrary`, see [Library](#library)). Layout of the workspace, top to bottom:
 
-1. **Scope switch** — three buttons, **"Whole note"**, **"Selection"** and **"Whole vault"**
-   (`view.scope.file` / `view.scope.selection` / `view.scope.vault`). The active one is highlighted. Starts at the configured
-   [default scope](#settings).
-2. **Instruction box** — a text area (placeholder: *"e.g. turn dates from DD.MM.YYYY
-   into YYYY-MM-DD"*) plus a **"Preview"** button.
+1. **Scope switch** — three buttons, **"Whole note"**, **"Selection"** and **"Whole vault"** (`view.scope.file` / `view.scope.selection` / `view.scope.vault`). The active one is highlighted. Starts at the configured [default scope](#settings).
+2. **Instruction box** — a text area (placeholder: *"e.g. turn dates from DD.MM.YYYY into YYYY-MM-DD"*) plus a **"Preview"** button.
 3. **Result area** — its content depends on the session phase:
    - *Idle* — empty.
    - *Generating* — "The model is writing the pattern. Nothing in the note changes until you press Apply."
    - *Preview* — see [Preview](#preview) below.
-   - *Error* — a plain-language message (see [Error messages](#error-messages) and
-     [Risk messages](#risk-messages)), with an expandable **"Show the model's raw
-     answer"** section when a raw response is available.
+   - *Error* — a plain-language message (see [Error messages](#error-messages) and [Risk messages](#risk-messages)), with an expandable **"Show the model's raw answer"** section when a raw response is available.
 
 ### Library
 
@@ -56,23 +46,16 @@ Shown once a rule has been generated and executed against the scope text:
 
 - The pattern, rendered as `/regex/flags`.
 - The model's one-sentence plain-language explanation, if it provided one.
-- A warning if execution was stopped by the [time budget](#settings) — *"Stopped after
-  the time budget at line N. Showing what was found so far."*
-- Either *"The pattern found nothing in this text. Check that the note still contains what you are looking for — or refine the instruction."*, or a match count (*"N
-  matches"*) with **"Select all"** / **"Select none"** links, followed by one row per
-  match: a checkbox, the 1-based line number, and a before/after view of the line with
-  the matched span highlighted.
-- A refine text area (placeholder: *"e.g. but not inside code blocks"*) and a
-  **"Refine"** button.
+- A warning if execution was stopped by the [time budget](#settings) — *"Stopped after the time budget at line N. Showing what was found so far."*
+- Either *"The pattern found nothing in this text. Check that the note still contains what you are looking for — or refine the instruction."*, or a match count (*"N matches"*) with **"Select all"** / **"Select none"** links, followed by one row per match: a checkbox, the 1-based line number, and a before/after view of the line with the matched span highlighted.
+- A refine text area (placeholder: *"e.g. but not inside code blocks"*) and a **"Refine"** button.
 - An **"Apply"** button, disabled while no match is checked.
 
-Clicking **"Apply"** writes only the checked matches (via `editor.replaceRange`, which
-lands the change on Obsidian's own undo stack) and resets the session back to idle.
+Clicking **"Apply"** writes only the checked matches (via `editor.replaceRange`, which lands the change on Obsidian's own undo stack) and resets the session back to idle.
 
 ## Settings
 
-Settings tab heading in Obsidian: **Transmute**, with two groups: **"Connection"** and
-**"Behaviour"**.
+Settings tab heading in Obsidian: **Transmute**, with two groups: **"Connection"** and **"Behaviour"**.
 
 ### Connection
 
@@ -92,8 +75,7 @@ Settings tab heading in Obsidian: **Transmute**, with two groups: **"Connection"
 
 ## The JSON contract
 
-The system prompt asks the model to answer with **exactly one JSON object and nothing
-else** — no prose, no code fence:
+The system prompt asks the model to answer with **exactly one JSON object and nothing else** — no prose, no code fence:
 
 | Field | Meaning |
 | --- | --- |
@@ -102,27 +84,13 @@ else** — no prose, no code fence:
 | `replacement` | The replacement string. `$1`…`$9` for capture groups, `$&` for the whole match, `$$` for a literal `$`. |
 | `explanation` | One short sentence, in the user's language, describing what the pattern matches. |
 
-The raw answer is parsed leniently before the JSON is decoded: any `<think>…</think>`
-block is stripped, a fenced ```` ```json ... ``` ```` block is unwrapped if present, and
-the **first balanced JSON object** in what remains is extracted (string literals are
-tracked so a `}` inside a quoted string does not end the object early). If parsing or
-schema validation fails, **one retry** is sent: the previous messages, the bad answer,
-and the concrete problem, asking the model to answer again with valid JSON. A second
-failure surfaces one of the [error messages](#error-messages) below instead of retrying
-further — small local models can loop indefinitely on a bad prompt otherwise. Only an
-invalid answer is asked again: an endpoint error, a Shortcuts error or an answer cut off at
-the token limit with no usable text is shown at once, because a second call would meet the
-same state.
+The raw answer is parsed leniently before the JSON is decoded: any `<think>…</think>` block is stripped, a fenced ```` ```json ... ``` ```` block is unwrapped if present, and the **first balanced JSON object** in what remains is extracted (string literals are tracked so a `}` inside a quoted string does not end the object early). If parsing or schema validation fails, **one retry** is sent: the previous messages, the bad answer, and the concrete problem, asking the model to answer again with valid JSON. A second failure surfaces one of the [error messages](#error-messages) below instead of retrying further — small local models can loop indefinitely on a bad prompt otherwise. Only an invalid answer is asked again: an endpoint error, a Shortcuts error or an answer cut off at the token limit with no usable text is shown at once, because a second call would meet the same state.
 
-Allowed flags are `g`, `i`, `m`, `s`, `u`, `y`, `d`, `v`; any other flag character is
-rejected with the "unknown flag" error before the pattern is even compiled.
+Allowed flags are `g`, `i`, `m`, `s`, `u`, `y`, `d`, `v`; any other flag character is rejected with the "unknown flag" error before the pattern is even compiled.
 
 ## Risk messages
 
-Before a syntactically valid pattern is compiled and run, a static heuristic
-(`assessRegexRisk`) screens it for constructs known to cause catastrophic backtracking.
-A pattern that trips one of these rules is rejected outright — it is never executed,
-regardless of the time budget:
+Before a syntactically valid pattern is compiled and run, a static heuristic (`assessRegexRisk`) screens it for constructs known to cause catastrophic backtracking. A pattern that trips one of these rules is rejected outright — it is never executed, regardless of the time budget:
 
 | Rule | Message shown | What it catches |
 | --- | --- | --- |
@@ -132,9 +100,7 @@ regardless of the time budget:
 | `overlapping-alternation` | "The pattern repeats alternatives of which one starts like another, which can hang the editor." | A quantified group in which one plain branch is the start of another, e.g. `(a|aa)+`, `(a|b|ab)*c`. |
 | `adjacent-quantifiers` | "The pattern repeats the same item twice in a row without a bound, which can hang the editor." | The same item twice in a row, each with an unbounded quantifier, e.g. `.*.*=`, `\d*\d*x`. |
 
-Patterns that merely *look* similar but aren't actually risky pass through unchanged —
-for example `(foo|bar)+` (distinct branches), `a+b+` (sibling quantifiers, not nested),
-or an escaped `\(a+\)+` (not a capturing group at all).
+Patterns that merely *look* similar but aren't actually risky pass through unchanged — for example `(foo|bar)+` (distinct branches), `a+b+` (sibling quantifiers, not nested), or an escaped `\(a+\)+` (not a capturing group at all).
 
 ## Error messages
 
@@ -150,36 +116,22 @@ or an escaped `\(a+\)+` (not a capturing group at all).
 
 ## UI language
 
-The plugin's interface is bilingual. **English is the canonical language; German is
-the translation.**
+The plugin's interface is bilingual. **English is the canonical language; German is the translation.**
 
-- The display language is read from Obsidian via `getLanguage()` (Obsidian 1.8+),
-  wrapped defensively so a missing or renamed API never breaks plugin load.
+- The display language is read from Obsidian via `getLanguage()` (Obsidian 1.8+), wrapped defensively so a missing or renamed API never breaks plugin load.
 - A locale starting with `de` selects German; every other value selects English.
-- Detection happens **once, when the plugin loads.** Changing Obsidian's language
-  afterwards does not retranslate a running session — reload the plugin (or restart
-  Obsidian) to switch.
-- Every user-facing string in the panel, the settings tab, and the notices goes through
-  the shared i18n module (`src/core/i18n/strings.ts`), keyed and interpolated with
-  `{0}`, `{1}`, … placeholders.
+- Detection happens **once, when the plugin loads.** Changing Obsidian's language afterwards does not retranslate a running session — reload the plugin (or restart Obsidian) to switch.
+- Every user-facing string in the panel, the settings tab, and the notices goes through the shared i18n module (`src/core/i18n/strings.ts`), keyed and interpolated with `{0}`, `{1}`, … placeholders.
 
 ## Multi-line execution
 
-Most generated patterns run **line by line** against the scope text, which is what
-makes the [time budget](#settings) meaningful (execution is checked between lines). A
-pattern is instead run **once against the full text** — with no time budget, since
-there is no discrete step to check between — when either:
+Most generated patterns run **line by line** against the scope text, which is what makes the [time budget](#settings) meaningful (execution is checked between lines). A pattern is instead run **once against the full text** — with no time budget, since there is no discrete step to check between — when either:
 
 - its `flags` include `s` or `m`, or
 - its `regex` source contains a literal `\n`.
 
-The system prompt explicitly asks the model to prefer a line-by-line-compatible
-pattern and only use multi-line constructs when the instruction actually calls for
-them.
+The system prompt explicitly asks the model to prefer a line-by-line-compatible pattern and only use multi-line constructs when the instruction actually calls for them.
 
 ---
 
-For the architecture, module layout, and contribution conventions, see
-[AGENTS.md](../../AGENTS.md). Licensing: code under
-[AGPL-3.0-or-later](../../LICENSE), documentation under
-[CC BY-SA 4.0](../../LICENSE-DOCS).
+For the architecture, module layout, and contribution conventions, see [AGENTS.md](../../AGENTS.md). Licensing: code under [AGPL-3.0-or-later](../../LICENSE), documentation under [CC BY-SA 4.0](../../LICENSE-DOCS).

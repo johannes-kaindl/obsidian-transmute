@@ -1,12 +1,8 @@
 # GUI-Smoke — obsidian-transmute
 
-Die Prüfpunkte laufen **gegen ein laufendes Obsidian**, nicht gegen einen Mock
-(CORE-TEST-02 b). Was hier steht, ist der Teil, den die 405 vitest-Tests strukturell nicht
-sehen können: die Naht zwischen Plugin und Host — echtes DOM, echter Vault, echte
-Dateien, echter Event-Loop.
+Die Prüfpunkte laufen **gegen ein laufendes Obsidian**, nicht gegen einen Mock (CORE-TEST-02 b). Was hier steht, ist der Teil, den die 405 vitest-Tests strukturell nicht sehen können: die Naht zwischen Plugin und Host — echtes DOM, echter Vault, echte Dateien, echter Event-Loop.
 
-Der Treiber kommt **ohne LLM aus**: die Regel wird über den Handpfad („oder Regex selbst
-schreiben") gesetzt. Ein Smoke, der an einem Modell hängt, misst das Modell mit.
+Der Treiber kommt **ohne LLM aus**: die Regel wird über den Handpfad („oder Regex selbst schreiben") gesetzt. Ein Smoke, der an einem Modell hängt, misst das Modell mit.
 
 ## Fahren
 
@@ -29,25 +25,13 @@ Zwei Schalter für Klick-Punkte: `--halten <ms>` hält die Maustaste zwischen Pr
 
 Vertrauensdialog, eingeschränkter Modus und Aktivierung erledigt der Treiber (`bereiteInstanzVor`). Je Messlauf ein frischer Prozess; der erste Lauf nach einer Profilanlage ist ein Aufwärmlauf. Die Bilanz hat vier Zustände (grün · rot · übersprungen · nichts gemessen); Rot und „nichts gemessen" setzen Exit 1, ein Abbruch Exit 2. Der Nenner ist die Soll-Liste `ABSCHNITTE` im Treiber.
 
-**Nur EIN Obsidian-Fenster offen lassen.** Bei mehreren Fenstern bringt `activate` das
-falsche nach vorn, und Chromium drosselt Timer in `hidden` Seiten auf 1 Hz — jede
-Zeitmessung wird dann Unsinn. Der Treiber prüft das und bricht mit klarer Meldung ab,
-statt still falsch zu messen.
+**Nur EIN Obsidian-Fenster offen lassen.** Bei mehreren Fenstern bringt `activate` das falsche nach vorn, und Chromium drosselt Timer in `hidden` Seiten auf 1 Hz — jede Zeitmessung wird dann Unsinn. Der Treiber prüft das und bricht mit klarer Meldung ab, statt still falsch zu messen.
 
 **Den langen Lauf erzeugt der Treiber selbst.** Der Abschnitt „Abbruch“ legt `LANG_NOTIZEN` (6000) Notizen im Ordner `_transmute-smoke-lang` des Vaults an (über `vault.create`; nur auf die Platte geschrieben kannte Obsidian unter Last nach 60 s erst 4695 davon), misst „Renderer atmet“ und „Abbrechen“ und nimmt den Ordner danach wieder weg; ein Rest eines abgebrochenen Laufs wird beim Start entfernt. Grund (Baseline Welle 32, Obsidian 1.15.1): im 411-Notizen-Staging-Vault ist der Lauf mit `[a-z]` vor der ersten 10-ms-Abfrage durch, die beiden Punkte standen seit Wochen auf „übersprungen“ und „nichts gemessen“. Kennt der Vault danach nicht alle Notizen, sind beide Punkte „nichts gemessen“ mit der Zahl der gesehenen Notizen im Grund, nie „übersprungen“. Das Anlegen dauert unter Last bis zwei Minuten (gemessen 114 s bei Load 20 bis 35). Der Staging-Vault selbst bleibt klein; ein 12.000-Notizen-Vault (`npm run lab:vault -- --out ./test-vault --notes 12000`) ist nicht mehr nötig, taugt aber weiter für Handproben.
 
-**Der Deploy-Schritt ist nicht optional, und der Treiber verlässt sich nicht darauf.** Vor
-dem ersten Prüfpunkt vergleicht er die `main.js` im Vault per sha1 mit der frisch gebauten
-im Repo (`requireEigenerBuild` aus der zentralen Brücke) und bricht ab, wenn sie
-auseinanderfallen — bei einer Store-Installation ebenso wie bei einem alten Deploy.
+**Der Deploy-Schritt ist nicht optional, und der Treiber verlässt sich nicht darauf.** Vor dem ersten Prüfpunkt vergleicht er die `main.js` im Vault per sha1 mit der frisch gebauten im Repo (`requireEigenerBuild` aus der zentralen Brücke) und bricht ab, wenn sie auseinanderfallen — bei einer Store-Installation ebenso wie bei einem alten Deploy.
 
-Der Grund ist ein gemessener Fehlschlag, kein Vorsichtsprinzip: `manifest.version` ist für
-diese Frage **strukturell blind**, weil Store-Build und Repo-Build dieselbe Nummer tragen.
-Am 2026-08-30 standen deshalb workspace-weit 69 von 150 grünen Prüfpunkten auf unbelegtem
-Code — der 25/25-Lauf dieses Repos vom 28.08. war einer davon. Den Pfad holt der Treiber
-aus der **laufenden** Instanz (`app.vault.adapter.basePath`), nicht aus einer Konvention:
-er dockt per `--vault` an ein beliebiges Fenster an, und ein konfigurierter Pfad prüfte
-sonst eine Datei, die mit dem Lauf nichts zu tun hat.
+Der Grund ist ein gemessener Fehlschlag, kein Vorsichtsprinzip: `manifest.version` ist für diese Frage **strukturell blind**, weil Store-Build und Repo-Build dieselbe Nummer tragen. Am 2026-08-30 standen deshalb workspace-weit 69 von 150 grünen Prüfpunkten auf unbelegtem Code — der 25/25-Lauf dieses Repos vom 28.08. war einer davon. Den Pfad holt der Treiber aus der **laufenden** Instanz (`app.vault.adapter.basePath`), nicht aus einer Konvention: er dockt per `--vault` an ein beliebiges Fenster an, und ein konfigurierter Pfad prüfte sonst eine Datei, die mit dem Lauf nichts zu tun hat.
 
 ## Prüfpunkte (nach Bereichen)
 
@@ -71,12 +55,7 @@ sonst eine Datei, die mit dem Lauf nichts zu tun hat.
 
 ### Der Prüfpunkt, um den es eigentlich geht
 
-**„Renderer atmet während des Laufs"** zählt, wie oft der Lauf eine Nachricht (`null`) an einen `MessagePort` schickt —
-das ist die Makrotask-Pause des Kits (`macrotask-pause`, seit Welle 36; vorher `setTimeout(…, 0)`, das Chromium im Hintergrund drosselt) —
-also die UI-Freigabe **direkt**, nicht ihre Nebenwirkung. `setTimeout(…, 0)` anderer Herkunft zählt der Treiber getrennt mit (Obsidian ruft es selbst oft) und wertet es nicht. Drei Anläufe über die Nebenwirkung
-(„laufen fremde Makrotasks?") waren allesamt irreführend: einmal maß die Drosselung mit,
-zweimal war der Lauf schlicht kürzer als der Freigabe-Takt. Der Punkt eicht deshalb zuerst
-die Timer-Kette des Fensters und meldet die Bedingungen im Ergebnis mit.
+**„Renderer atmet während des Laufs"** zählt, wie oft der Lauf eine Nachricht (`null`) an einen `MessagePort` schickt — das ist die Makrotask-Pause des Kits (`macrotask-pause`, seit Welle 36; vorher `setTimeout(…, 0)`, das Chromium im Hintergrund drosselt) — also die UI-Freigabe **direkt**, nicht ihre Nebenwirkung. `setTimeout(…, 0)` anderer Herkunft zählt der Treiber getrennt mit (Obsidian ruft es selbst oft) und wertet es nicht. Drei Anläufe über die Nebenwirkung („laufen fremde Makrotasks?") waren allesamt irreführend: einmal maß die Drosselung mit, zweimal war der Lauf schlicht kürzer als der Freigabe-Takt. Der Punkt eicht deshalb zuerst die Timer-Kette des Fensters und meldet die Bedingungen im Ergebnis mit.
 
 ## Durchläufe
 
@@ -134,20 +113,10 @@ Gegenprobe: ohne `transports: ["http", "shortcuts"]` im Settings-Tab sind S2–S
 
 ### 2026-08-16 — Obsidian 1.13.7, Vault mit 12.002 Notizen · **25/25**
 
-Erster Lauf des Treibers. **Zwei echte Fehler gefunden, die 403 grüne Unit-Tests nicht
-sahen** — beide an derselben Stelle: dem Versprechen, dass ein vault-weiter Lauf
-abbrechbar ist.
+Erster Lauf des Treibers. **Zwei echte Fehler gefunden, die 403 grüne Unit-Tests nicht sahen** — beide an derselben Stelle: dem Versprechen, dass ein vault-weiter Lauf abbrechbar ist.
 
-1. **Die UI-Freigabe stand hinter einem `continue`.** In `runOverFiles` lagen Fortschritt
-   und `yieldToUi` am Schleifenende — hinter dem `continue` für „zu viele Treffer". Ein
-   Muster wie `[a-z]` reißt die Obergrenze in *jeder* Datei, also wurde die Oberfläche
-   **nie** freigegeben: ausgerechnet im teuersten Fall war der Abbrechen-Knopf Dekoration.
-   Behoben durch eine `else`-Kette ohne `continue`; zwei Regressionstests
-   (`vault-run.test.ts`) decken beide Ausprägungen ab (Obergrenze, unlesbare Datei).
-2. **Jeder Fortschritt zeichnete die komplette Trefferliste neu.** Bei 11.770 betroffenen
-   Dateien kostet das mehr als der Lauf selbst und blockiert genau die Oberfläche, die der
-   Fortschritt informieren soll. `renderVaultBody` lässt die Liste während des Laufs jetzt
-   weg — inhaltlich ohnehin richtig, solange es kein vollständiges Ergebnis gibt.
+1. **Die UI-Freigabe stand hinter einem `continue`.** In `runOverFiles` lagen Fortschritt und `yieldToUi` am Schleifenende — hinter dem `continue` für „zu viele Treffer". Ein Muster wie `[a-z]` reißt die Obergrenze in *jeder* Datei, also wurde die Oberfläche **nie** freigegeben: ausgerechnet im teuersten Fall war der Abbrechen-Knopf Dekoration. Behoben durch eine `else`-Kette ohne `continue`; zwei Regressionstests (`vault-run.test.ts`) decken beide Ausprägungen ab (Obergrenze, unlesbare Datei).
+2. **Jeder Fortschritt zeichnete die komplette Trefferliste neu.** Bei 11.770 betroffenen Dateien kostet das mehr als der Lauf selbst und blockiert genau die Oberfläche, die der Fortschritt informieren soll. `renderVaultBody` lässt die Liste während des Laufs jetzt weg — inhaltlich ohnehin richtig, solange es kein vollständiges Ergebnis gibt.
 
 **Gegenprobe** (zweimal gefahren, der Schritt, der den Smoke gültig macht):
 
@@ -156,9 +125,6 @@ abbrechbar ist.
 | `yieldToUi` im Lauf-Aufruf | „Renderer atmet" | **24/25** — genau dieser Punkt, 0 statt 1 Freigabe |
 | Schutz in `restoreSnapshot` | „bearbeitete Datei bleibt unangetastet" + „übersprungene wird benannt" | **23/25** — genau diese zwei |
 
-Übersprungen: **„Abbrechen beendet den Lauf"** — ein Klick von außen kommt bei diesen
-Laufzeiten immer zu spät. Der Mechanismus dahinter ist über die UI-Freigabe abgedeckt; der
-Klickpfad selbst bleibt Handarbeit.
+Übersprungen: **„Abbrechen beendet den Lauf"** — ein Klick von außen kommt bei diesen Laufzeiten immer zu spät. Der Mechanismus dahinter ist über die UI-Freigabe abgedeckt; der Klickpfad selbst bleibt Handarbeit.
 
-Nicht automatisiert (bewusst): ob die Liste *gut aussieht*, ob Abstände stimmen, ob sich
-das Aufklappen flüssig anfühlt. Dafür bleibt die Hand-Runde.
+Nicht automatisiert (bewusst): ob die Liste *gut aussieht*, ob Abstände stimmen, ob sich das Aufklappen flüssig anfühlt. Dafür bleibt die Hand-Runde.
