@@ -3,10 +3,10 @@ import { loadSettings, DEFAULT_SETTINGS } from "../src/core/settings";
 
 describe("loadSettings — Endpunkt-Migration", () => {
   it("alte String-Liste aus data.json wird zu Configs", () => {
-    const out = loadSettings({ endpoints: ["http://127.0.0.1:1234", "http://192.168.1.5:1234"] });
+    const out = loadSettings({ endpoints: ["http://127.0.0.1:1234", "http://lan-host.local:1234"] });
     expect(out.endpoints).toEqual([
       { url: "http://127.0.0.1:1234" },
-      { url: "http://192.168.1.5:1234" },
+      { url: "http://lan-host.local:1234" },
     ]);
   });
 

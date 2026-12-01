@@ -119,7 +119,7 @@ everywhere.
 2. You'll see one input field per endpoint, plus an empty field at the bottom that acts
    as "add new".
 3. Click into the empty field and enter the LAN address of the machine running your
-   server, e.g. `http://192.168.178.27:1234`.
+   server, e.g. `http://<address of the server>:1234`.
 4. Press Tab or click away (the row commits on blur, not on every keystroke). A
    reachability icon appears next to the new row.
 5. Click **"Test connection"** to re-check every row at once.

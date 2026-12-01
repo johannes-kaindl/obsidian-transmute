@@ -22,7 +22,7 @@ const argOf = (name: string, fallback: string): string => {
 const out = argOf("out", "./test-vault");
 const count = Number(argOf("notes", "400"));
 
-const ORDNER = ["10_Notizen", "10_Notizen/tief", "20_Projekte", "90_Archiv"];
+const ORDNER = ["Notizen", "Notizen/tief", "Projekte", "Archiv"];
 const TAGS = ["#projekt", "#projekt/aktiv", "#archiv", ""];
 const STATUS = ["aktiv", "ruht", ""];
 
