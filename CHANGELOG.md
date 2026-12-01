@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.21.0] — 2026-12-01
+
 ### Changed
 - Snapshots of a vault-wide replacement now use the shared run snapshot of the kit and live under `snapshots/by-run/<time>/`. Snapshots taken before stay where they are, can still be restored and are thinned out together with the new ones by the same rule as before. Undo still leaves alone every file that was edited after the replacement, now also a file edited while the replacement was running.
 - The note the panel works on is found by the shared kit helper: the active note first, then the most recent note in the main area or in a pop-out window.
