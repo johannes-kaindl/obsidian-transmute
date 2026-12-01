@@ -60,7 +60,7 @@ Then copy `main.js`, `manifest.json`, and `styles.css` into `<vault>/.obsidian/p
 ## Usage
 
 1. Point the plugin at your local server and make sure a model is loaded — the endpoint and model are set under **Settings → Community plugins → Transmute** (see the [settings table](https://github.com/johannes-kaindl/obsidian-transmute/blob/main/docs/manual/features-and-usage.md#configuration)).
-2. Open the panel with the ribbon icon **"Transmute"** or the command **"Open panel"**.
+2. Open the panel with the ribbon icon **"Transmute"** or the command **"Open search and replace"**.
 3. Pick a scope: **"Whole note"**, **"Selection"** or **"Whole vault"**.
 4. Describe the change, e.g. *"turn dates like 26.09.2026 into 2026-09-26"*, and click **"Preview"**.
 5. Review the matches, deselect what you don't want, refine if needed.

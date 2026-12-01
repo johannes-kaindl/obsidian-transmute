@@ -25,12 +25,12 @@ Alle Funktionen von Transmute im Einzelnen und der ganze Weg durch das Panel von
 
 ### Im Detail
 
-Transmute schließt eine Lücke, die Obsidian offen lässt: Die eingebaute Suche ist read-only, und die bestehenden Regex-Plugins (Regex Find/Replace, Search and Replace Regex, Apply Patterns) setzen alle voraus, dass man bereits weiß, wie man eine Regex schreibt. Transmute lässt die Änderung stattdessen in eigenen Worten beschreiben. Ein Ribbon-Icon (`replace`, Label „Transmute") und der Command **„Open panel"** öffnen ein Panel in der Sidebar: Bereich wählen, Änderung beschreiben, **„Vorschau"** klicken — das Muster des Modells wird kompiliert, auf katastrophales Backtracking geprüft und gegen den Text ausgeführt — nie blind. Die gefundenen Treffer werden hervorgehoben angezeigt; einzelne Treffer an- oder abwählen (oder **„Alle auswählen"** / **„Keinen auswählen"** nutzen), die Anweisung beliebig oft nachschärfen, und erst schreiben, wenn alles passt.
+Transmute schließt eine Lücke, die Obsidian offen lässt: Die eingebaute Suche ist read-only, und die bestehenden Regex-Plugins (Regex Find/Replace, Search and Replace Regex, Apply Patterns) setzen alle voraus, dass man bereits weiß, wie man eine Regex schreibt. Transmute lässt die Änderung stattdessen in eigenen Worten beschreiben. Ein Ribbon-Icon (`replace`, Label „Transmute") und der Command **„Suchen und Ersetzen öffnen"** öffnen ein Panel in der Sidebar: Bereich wählen, Änderung beschreiben, **„Vorschau"** klicken — das Muster des Modells wird kompiliert, auf katastrophales Backtracking geprüft und gegen den Text ausgeführt — nie blind. Die gefundenen Treffer werden hervorgehoben angezeigt; einzelne Treffer an- oder abwählen (oder **„Alle auswählen"** / **„Keinen auswählen"** nutzen), die Anweisung beliebig oft nachschärfen, und erst schreiben, wenn alles passt.
 
 ## Verwendung
 
 1. Das Plugin auf den lokalen Server ausrichten (siehe [Konfiguration](#konfiguration) weiter unten) und sicherstellen, dass ein Modell geladen ist.
-2. Auf das Ribbon-Icon **„Transmute"** klicken (oder den Command **„Open panel"** ausführen), um das Panel in der Sidebar zu öffnen.
+2. Auf das Ribbon-Icon **„Transmute"** klicken (oder den Command **„Suchen und Ersetzen öffnen"** ausführen), um das Panel in der Sidebar zu öffnen.
 3. Einen Bereich wählen: **„Ganze Notiz"** oder **„Auswahl"**.
 4. Die Änderung im Anweisungsfeld beschreiben, z. B. *„Daten wie 26.09.2026 in 2026-09-26 umwandeln"*, und **„Vorschau"** klicken.
 5. Die Vorschau prüfen: das erzeugte Muster, seine Klartext-Erklärung, und jeder Treffer mit Vorher/Nachher-Zeile und Checkbox. Alles abwählen, was nicht gewünscht ist, oder **„Alle auswählen"** / **„Keinen auswählen"** nutzen.

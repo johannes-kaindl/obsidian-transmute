@@ -34,12 +34,12 @@ Every feature of Transmute in full, and the whole way through the panel from the
 
 ### In detail
 
-Transmute solves a gap Obsidian leaves open: the built-in search is read-only, and the existing regex plugins (Regex Find/Replace, Search and Replace Regex, Apply Patterns) all assume you already know how to write a regular expression. Transmute lets you describe the edit in your own words instead. A ribbon icon (`replace`, label "Transmute") and the command **"Open panel"** open a sidebar panel: pick a scope, describe the change, click **"Preview"**, and the model's pattern is compiled, screened for catastrophic-backtracking risk, and run against your text — never blindly. The resulting hits are shown with highlighting; select or deselect individual matches (or use **"Select all"** / **"Select none"**), refine the instruction as many times as you like, and only write the note once you are satisfied.
+Transmute solves a gap Obsidian leaves open: the built-in search is read-only, and the existing regex plugins (Regex Find/Replace, Search and Replace Regex, Apply Patterns) all assume you already know how to write a regular expression. Transmute lets you describe the edit in your own words instead. A ribbon icon (`replace`, label "Transmute") and the command **"Open search and replace"** open a sidebar panel: pick a scope, describe the change, click **"Preview"**, and the model's pattern is compiled, screened for catastrophic-backtracking risk, and run against your text — never blindly. The resulting hits are shown with highlighting; select or deselect individual matches (or use **"Select all"** / **"Select none"**), refine the instruction as many times as you like, and only write the note once you are satisfied.
 
 ## Usage
 
 1. Point the plugin at your local server (see [Configuration](#configuration) below) and make sure a model is loaded.
-2. Click the ribbon icon **"Transmute"** (or run the command **"Open panel"**) to open the panel in the sidebar.
+2. Click the ribbon icon **"Transmute"** (or run the command **"Open search and replace"**) to open the panel in the sidebar.
 3. Pick a scope: **"Whole note"**, **"Selection"** or **"Whole vault"**. For the vault, narrow it down with the folder, tag and property fields — the line underneath tells you how many notes are in scope ("412 of 2140 notes").
 4. Describe the change in the instruction box, e.g. *"turn dates like 26.09.2026 into 2026-09-26"*, and click **"Preview"**.
 5. Review the preview: the generated pattern, its plain-language explanation, and every match with a before/after line and a checkbox. Deselect anything you don't want, or use **"Select all"** / **"Select none"**.

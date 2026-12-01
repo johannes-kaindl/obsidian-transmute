@@ -62,7 +62,7 @@ Danach `main.js`, `manifest.json` und `styles.css` nach `<vault>/.obsidian/plugi
 ## Verwendung
 
 1. Das Plugin auf den lokalen Server ausrichten und ein Modell laden — Endpunkt und Modell stehen unter **Einstellungen → Community-Plugins → Transmute** (siehe die [Einstellungs-Tabelle](https://github.com/johannes-kaindl/obsidian-transmute/blob/main/docs/manual/features-and-usage.de.md#konfiguration)).
-2. Das Panel über das Ribbon-Icon **„Transmute“** oder den Command **„Open panel“** öffnen.
+2. Das Panel über das Ribbon-Icon **„Transmute“** oder den Command **„Suchen und Ersetzen öffnen“** öffnen.
 3. Einen Bereich wählen: **„Ganze Notiz“** oder **„Auswahl“**.
 4. Die Änderung beschreiben, z. B. *„Daten wie 26.09.2026 in 2026-09-26 umwandeln“*, und **„Vorschau“** klicken.
 5. Die Treffer prüfen, Unerwünschtes abwählen, bei Bedarf nachschärfen.

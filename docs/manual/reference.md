@@ -10,19 +10,14 @@ verbatim. See [UI language](#ui-language) for how the language is detected.
 
 ## Commands
 
-Registered under Obsidian's command palette (`Cmd/Ctrl-P`). The command id carries no
-plugin prefix and the display name is sentence-case, per Obsidian's command
-conventions; the palette itself prefixes it with the plugin name ("Transmute: Open
-panel").
+Registered under Obsidian's command palette (`Cmd/Ctrl-P`). The command id carries no plugin prefix and the display name is sentence-case, per Obsidian's command conventions; the palette itself prefixes it with the plugin name ("Transmute: Open search and replace"). Both names follow the UI language.
 
-| Command id | Name | Behaviour |
+| Command id | Name (English / German) | Behaviour |
 | --- | --- | --- |
-| `open-panel` | "Open panel" | Opens the Transmute panel in the right sidebar, or reveals it if already open. No default hotkey is assigned. |
+| `open-panel` | "Open search and replace" / "Suchen und Ersetzen öffnen" | Opens the search and replace view in the right sidebar, or reveals it if already open. No default hotkey is assigned. |
+| `reset-panel` | "Reset search and replace" / "Suchen und Ersetzen zurücksetzen" | Asks for confirmation, then clears the open view. Only available while the view is open. |
 
-The command name itself is not run through the i18n layer and stays "Open panel" in
-both languages; the panel's internal buttons ("Preview"/"Vorschau",
-"Refine"/"Nachschärfen", "Apply"/"Anwenden") are separate, localized UI strings, listed
-under [Panel](#panel) below.
+The ids stay `open-panel` and `reset-panel` so that hotkeys you bound earlier keep working.
 
 ## Ribbon
 
@@ -31,11 +26,11 @@ under [Panel](#panel) below.
 | Ribbon icon | `replace` | Activates the panel. |
 | Ribbon label | "Transmute" | Tooltip on the ribbon icon. |
 | View type | `transmute-panel` | Internal Obsidian view-type identifier. |
-| View title | "Transmute" | Display text of the sidebar view (`view.title`). |
+| View title | "Search and replace" / "Suchen und Ersetzen" | Display text of the sidebar view (`view.title`). |
 
 ## Panel
 
-The panel is opened via the ribbon icon or the **"Open panel"** command and appears as
+The panel is opened via the ribbon icon or the **"Open search and replace"** command and appears as
 a view in the right sidebar. A tab bar at the top switches between **"Workspace"** (`view.tabWork`, everything below) and **"Library"** (`view.tabLibrary`, see [Library](#library)). Layout of the workspace, top to bottom:
 
 1. **Scope switch** — three buttons, **"Whole note"**, **"Selection"** and **"Whole vault"**

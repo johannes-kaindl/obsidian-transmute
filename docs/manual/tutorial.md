@@ -62,7 +62,7 @@ the model that actually answered is what Transmute uses.
 
 ## Step 4 — Open the panel
 
-Click the ribbon icon **"Transmute"** on the left (or run the command **"Open panel"**
+Click the ribbon icon **"Transmute"** on the left (or run the command **"Open search and replace"**
 from the command palette). A panel opens in the right sidebar.
 
 Open your note with the dates in it and make sure it is the **active** note — the one

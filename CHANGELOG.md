@@ -5,6 +5,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Changed
+- The sidebar view is now titled "Search and replace" ("Suchen und Ersetzen"), and the commands follow it: "Open search and replace" and "Reset search and replace" (before: "Open panel", "Reset panel"). The command ids stay the same, so bound hotkeys keep working.
 - Shared library updated (obsidian-kit 0.115.0, code-kit 0.96.0). When the chosen model is gone, the reason now stands as a hint line under the model bar instead of only in the tooltip of the warning sign.
 
 ## [0.20.1] — 2026-11-24

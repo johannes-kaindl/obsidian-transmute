@@ -2,7 +2,7 @@ import { defineStrings } from "../../vendor/kit/i18n";
 
 export const STRINGS = {
   en: {
-    "view.title": "Transmute",
+    "view.title": "Search and replace",
     "view.instruction": "What should be replaced?",
     "view.instructionPlaceholder": "e.g. turn dates from DD.MM.YYYY into YYYY-MM-DD",
     "view.scope.file": "Whole note",
@@ -49,8 +49,8 @@ export const STRINGS = {
     "view.resetConfirmTitle": "Reset the panel?",
     "view.resetConfirmBody": "The preview and its history are discarded. The note stays unchanged.",
     "main.ribbon": "Transmute",
-    "main.openPanel": "Open panel",
-    "main.resetPanel": "Reset panel",
+    "main.openPanel": "Open search and replace",
+    "main.resetPanel": "Reset search and replace",
     "view.applied": "Applied {0} replacements.",
     "view.matches": "{0} matches",
     "view.noMatches": "The pattern found nothing in this text. Check that the note still contains what you are looking for — or refine the instruction.",
@@ -180,7 +180,7 @@ export const STRINGS = {
     "set.budgetMsDesc": "A pattern that runs longer than this is stopped, and the matches found so far are shown.",
   },
   de: {
-    "view.title": "Transmute",
+    "view.title": "Suchen und Ersetzen",
     "view.instruction": "Was soll ersetzt werden?",
     "view.instructionPlaceholder": "z. B. Daten von TT.MM.JJJJ in JJJJ-MM-TT umwandeln",
     "view.scope.file": "Ganze Notiz",
@@ -227,8 +227,8 @@ export const STRINGS = {
     "view.resetConfirmTitle": "Panel zurücksetzen?",
     "view.resetConfirmBody": "Die Vorschau und ihr Verlauf werden verworfen. Die Notiz bleibt unverändert.",
     "main.ribbon": "Transmute",
-    "main.openPanel": "Panel öffnen",
-    "main.resetPanel": "Panel zurücksetzen",
+    "main.openPanel": "Suchen und Ersetzen öffnen",
+    "main.resetPanel": "Suchen und Ersetzen zurücksetzen",
     "view.applied": "{0} Ersetzungen angewendet.",
     "view.matches": "{0} Treffer",
     "view.noMatches": "Das Muster findet in diesem Text nichts. Prüfe, ob die Notiz noch enthält, wonach du suchst — oder schärfe die Anweisung nach.",
