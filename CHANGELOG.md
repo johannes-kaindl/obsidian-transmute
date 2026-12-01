@@ -1,10 +1,11 @@
 # Changelog
 
-All notable changes to this project are documented here. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
-[Semantic Versioning](https://semver.org/spec/v2.0.0.html) (without a `v` prefix).
+All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) (without a `v` prefix).
 
 ## [Unreleased]
+
+### Changed
+- Shared library updated (obsidian-kit 0.115.0, code-kit 0.96.0). When the chosen model is gone, the reason now stands as a hint line under the model bar instead of only in the tooltip of the warning sign.
 
 ## [0.20.1] — 2026-11-24
 

@@ -934,7 +934,7 @@ button.okit-hub-more.is-hidden { display: none; }
 .okit-hub-panel { height: 100%; overflow: auto; }
 .okit-hub-panel.is-hidden { display: none; }
 
-/* Modellzeile (buildModelBar) — wortgleich aus obsidian-kit 0.89.0 (MODEL_BAR_CSS); tests/kit-css.test.ts haelt die Kopie fest. */
+/* Modellzeile (buildModelBar) — wortgleich aus obsidian-kit 0.115.0 (MODEL_BAR_CSS); tests/kit-css.test.ts haelt die Kopie fest. */
 .okit-model-bar { position: relative; width: 100%; min-width: 0; container-type: inline-size; container-name: okit-model-bar; }
 .okit-model-bar-row { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--size-2-2) var(--size-4-1); min-width: 0; }
 .okit-model-bar-label { flex: 0 0 auto; color: var(--text-muted); font-size: var(--font-ui-small); white-space: nowrap; }
@@ -943,6 +943,11 @@ button.okit-hub-more.is-hidden { display: none; }
 .okit-model-bar-warn { flex: 0 0 auto; display: inline-flex; color: var(--text-warning); }
 .okit-model-bar-warn.is-hidden { display: none; }
 .okit-model-bar-warn svg { width: var(--icon-xs); height: var(--icon-xs); }
+.okit-model-bar .okit-model-bar-hint { display: flex; align-items: flex-start; gap: var(--size-2-2); margin-top: var(--size-2-2); font-size: var(--font-ui-small); line-height: 1.4; color: var(--text-muted); }
+.okit-model-bar .okit-model-bar-hint.is-hidden { display: none; }
+.okit-model-bar .okit-model-bar-hint .okit-status-icon { flex: 0 0 auto; display: inline-flex; align-items: center; height: 1.4em; color: var(--text-warning); }
+.okit-model-bar .okit-model-bar-hint .okit-status-icon svg { width: var(--icon-xs); height: var(--icon-xs); }
+.okit-model-bar .okit-model-bar-hint .okit-status-label { min-width: 0; overflow-wrap: anywhere; }
 .okit-model-bar-refresh { flex: 0 0 auto; }
 /* Tippfläche auf Mobil (44 px, das Symbol bleibt klein): gemessen 30 × 26 ohne diese Regel. */
 .is-mobile button.clickable-icon.okit-model-bar-refresh { min-width: calc(var(--size-4-10) + var(--size-4-1)); min-height: calc(var(--size-4-10) + var(--size-4-1)); display: inline-flex; align-items: center; justify-content: center; }

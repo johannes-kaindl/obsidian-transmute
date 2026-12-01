@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.108.0"
+      "ref": "0.115.0"
     },
     "code-kit": {
-      "ref": "0.88.0"
+      "ref": "0.96.0"
     }
   },
   "targets": [
@@ -47,7 +47,8 @@
         "error-message",
         "anthropic-wire",
         "user-regex",
-        "ensure-dir"
+        "ensure-dir",
+        "regexp-escape"
       ]
     },
     {
@@ -124,7 +125,8 @@
         "redline",
         "redline-strings",
         "setting-body-host",
-        "status-indicator"
+        "status-indicator",
+        "plugin-settings"
       ],
       "rewrite": [
         [
