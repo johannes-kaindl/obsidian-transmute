@@ -25,6 +25,8 @@ function fakeApp(n: number): App {
     metadataCache: { getFileCache: () => ({}) },
     workspace: {
       rootSplit: {},
+      // Das Seitenpanel hat den Fokus: keine aktive Markdown-Ansicht, die Notiz kommt über getMostRecentLeaf.
+      getActiveViewOfType: () => null,
       getMostRecentLeaf: () => null,
     },
   } as unknown as App;

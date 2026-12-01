@@ -48,7 +48,10 @@
         "anthropic-wire",
         "user-regex",
         "ensure-dir",
-        "regexp-escape"
+        "regexp-escape",
+        "fnv1a",
+        "run-manifest",
+        "bytes-equal"
       ]
     },
     {
@@ -77,7 +80,8 @@
         "endpoint-secret-hook",
         "endpoint-source",
         "override-guard",
-        "shortcut-failure"
+        "shortcut-failure",
+        "plugin-id"
       ],
       "rewrite": [
         [
@@ -126,7 +130,12 @@
         "redline-strings",
         "setting-body-host",
         "status-indicator",
-        "plugin-settings"
+        "plugin-settings",
+        "plugin-language",
+        "main-markdown-view",
+        "run-snapshot",
+        "file-snapshot",
+        "path-reservation"
       ],
       "rewrite": [
         [

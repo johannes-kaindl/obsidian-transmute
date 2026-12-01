@@ -538,8 +538,9 @@ async function abschnittAnwenden(cdp: Cdp): Promise<boolean> {
     `„${ALT}" ${trefferVorher}→${trefferNachher}, „${NEU}" ${(nachher ?? "").includes(NEU)}`,
   );
 
+  // Seit 0.21 (Kit run-snapshot) liegt jeder Lauf unter snapshots/by-run/<Stempel>/ mit manifest.json.
   const snapshot = await cdp.evaluate<number>(`
-    const root = app.vault.configDir + "/plugins/${PLUGIN_ID}/snapshots";
+    const root = app.vault.configDir + "/plugins/${PLUGIN_ID}/snapshots/by-run";
     if (!(await app.vault.adapter.exists(root))) return 0;
     const list = await app.vault.adapter.list(root);
     return list.folders.length;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MarkdownView } from "./__mocks__/obsidian";
-import { activeMarkdownView, applyHitsToEditor, readScope, viewForPath } from "../src/obsidian/editor-io";
+import { applyHitsToEditor, readScope, viewForPath } from "../src/obsidian/editor-io";
 import type { Editor, MarkdownView as MarkdownViewType, Workspace } from "obsidian";
 import type { Hit } from "../src/core/types";
 
@@ -27,33 +27,6 @@ function fakeView(mode: string, editor: Editor): MarkdownViewType {
   Object.assign(view, { getMode: () => mode, editor });
   return view;
 }
-
-describe("activeMarkdownView", () => {
-  // Regression 0.2.0: mit getActiveViewOfType lieferte das beim Klick ins Seitenpanel
-  // null — das Panel ist dann die aktive Ansicht und jede Aktion scheiterte mit
-  // "oeffne zuerst eine Notiz", obwohl daneben eine Notiz offen war.
-  it("findet die Notiz im Hauptbereich, auch wenn das Panel den Fokus hat", () => {
-    const view = new MarkdownView();
-    expect(activeMarkdownView(workspaceWith(view))).toBe(view);
-  });
-
-  it("gibt null zurueck, wenn im Hauptbereich keine Markdown-Notiz liegt", () => {
-    expect(activeMarkdownView(workspaceWith({ notAView: true }))).toBeNull();
-  });
-
-  it("fragt den rootSplit ab, nicht den gesamten Workspace", () => {
-    let asked: unknown = "nie aufgerufen";
-    const workspace = {
-      rootSplit: { id: "root" },
-      getMostRecentLeaf: (container: unknown) => {
-        asked = container;
-        return null;
-      },
-    } as unknown as Workspace;
-    activeMarkdownView(workspace);
-    expect(asked).toEqual({ id: "root" });
-  });
-});
 
 describe("viewForPath", () => {
   function workspaceWithLeaves(views: unknown[]): Workspace {

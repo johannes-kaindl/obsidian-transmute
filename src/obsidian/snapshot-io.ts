@@ -1,99 +1,74 @@
-import { TFile, type App } from "obsidian";
-import {
-  restoreDecision, selectSnapshotsToDelete, snapshotDirName,
-  type SnapshotEntry, type SnapshotManifest,
-} from "../core/vault/snapshot";
+import type { App } from "obsidian";
 import type { RuleDraft } from "../core/types";
-import { ensureDir } from "../vendor/kit/ensure-dir";
+import {
+  restoreRun, startRunSnapshot, vaultRunIo, type RunLegacy, type RunSnapshotIo,
+} from "../vendor/kit-obsidian/run-snapshot";
 
-/** `configDir` statt ".obsidian" — der Pfad ist konfigurierbar (`hardcoded-config-path`). */
-export function snapshotRoot(app: App): string {
-  return `${app.vault.configDir}/plugins/transmute/snapshots`;
+/** Ordner unter `<configDir>/plugins/`, seit 0.5.0 gleich der manifest-id. */
+const PLUGIN_ID = "transmute";
+
+/**
+ * Läufe vor 0.21 liegen in eigenem Format direkt unter `snapshots/<Zeitstempel>/`. Der Kit-Baustein liest sie dort,
+ * holt sie zurück und dünnt sie mit den neuen (`snapshots/by-run/`) nach derselben GFS-Vorgabe aus, die
+ * `rotateSnapshots` hatte; deshalb kein eigenes `policy`.
+ */
+const LEGACY: RunLegacy = { format: "transmute", dir: "snapshots" };
+
+/** Ein vault-weiter Lauf mit Schnappschuss (Kit `run-snapshot`). */
+export interface VaultRun {
+  /** Kennung für `undoVaultRun`, zugleich der Ordner unter `<configDir>/plugins/transmute/`. */
+  id: string;
+  /** Meldet den Text, den der Lauf in `path` geschrieben hat (aus dem `vault.process`-Callback). */
+  wrote(path: string, text: string): void;
+  /** Phase 2: Hashes nachtragen, danach ausdünnen. */
+  finish(): Promise<void>;
 }
 
 /**
- * Sichert die betroffenen Dateien und legt das Manifest an — VOR der ersten Aenderung.
+ * Sichert die betroffenen Dateien und schreibt das Manifest, VOR der ersten Änderung.
  *
- * Die Hashes der geschriebenen Fassungen fehlen hier noch (`afterHash: null`); sie kommen
- * mit `finalizeSnapshot` nach. Waere das Manifest erst danach entstanden, waere ein
- * Absturz mitten im Schreiblauf nicht rueckholbar.
+ * Wirft, wenn eine Datei nicht gesichert werden kann oder fehlt; dann wird nichts geschrieben.
  *
- * Wirft, wenn eine Datei nicht gesichert werden kann — dann wird nichts geschrieben.
+ * Abweichung vom Kit-Standardweg, mit Grund: `finish()` des Kits hasht, was am ENDE des Laufs in der Datei steht. Ein
+ * vault-weiter Lauf dauert über tausende Notizen Minuten; bearbeitet jemand währenddessen eine schon geschriebene Notiz
+ * (oder eine, die der Drift-Schutz übersprungen hat), gälte seine Änderung als Ergebnis des Laufs, und „Rückgängig“
+ * schriebe still darüber. Deshalb liest `finish` hier nicht die Platte, sondern was der Lauf hinterlassen hat: den
+ * geschriebenen Text oder, bei einer übersprungenen Datei, den gesicherten Vorabstand (`done`, solange sie unverändert
+ * ist, sonst `changed`). Der Preis: je betroffener Datei ein Text im Speicher, bis der Lauf durch ist.
  */
-export async function writeSnapshot(
-  app: App,
-  at: string,
-  rule: RuleDraft,
-  paths: string[],
-  read: (path: string) => Promise<string | null>,
-): Promise<string> {
-  const dir = snapshotDirName(at);
-  const root = `${snapshotRoot(app)}/${dir}`;
-  await ensureDir(app.vault.adapter, `${root}/files`);
-
-  for (const path of paths) {
-    const text = await read(path);
-    if (text === null) throw new Error(path);
-    const target = `${root}/files/${path}`;
-    await ensureDir(app.vault.adapter, target.slice(0, target.lastIndexOf("/")));
-    await app.vault.adapter.write(target, text);
-  }
-
-  const manifest: SnapshotManifest = {
-    at,
-    rule,
-    files: paths.map((path) => ({ path, hits: 0, afterHash: null })),
+export async function startVaultRun(app: App, rule: RuleDraft, paths: readonly string[]): Promise<VaultRun> {
+  const base = vaultRunIo(app);
+  const left = new Map<string, string>();
+  let finishing = false;
+  const io: RunSnapshotIo = {
+    ...base,
+    async read(path) {
+      if (finishing) return left.get(path) ?? base.read(path);
+      const text = await base.read(path);
+      if (text !== null) left.set(path, text);
+      return text;
+    },
   };
-  await app.vault.adapter.write(`${root}/manifest.json`, JSON.stringify(manifest, null, 2));
-  return dir;
+  const run = await startRunSnapshot(app, { pluginId: PLUGIN_ID, legacy: LEGACY, io, origin: "transmute", meta: { rule } });
+  await run.capture(paths);
+  const missing = run.manifest().entries.find((e) => !e.existed);
+  if (missing !== undefined) throw new Error(missing.path);
+  return {
+    id: run.id,
+    wrote: (path, text) => { left.set(path, text); },
+    finish: async () => {
+      finishing = true;
+      await run.finish();
+    },
+  };
 }
 
-async function readManifest(app: App, dir: string): Promise<SnapshotManifest> {
-  const raw = await app.vault.adapter.read(`${snapshotRoot(app)}/${dir}/manifest.json`);
-  return JSON.parse(raw) as SnapshotManifest;
-}
-
-export async function finalizeSnapshot(app: App, dir: string, entries: SnapshotEntry[]): Promise<void> {
-  const manifest = await readManifest(app, dir);
-  const byPath = new Map(entries.map((e) => [e.path, e]));
-  manifest.files = manifest.files.map((f) => byPath.get(f.path) ?? f);
-  await app.vault.adapter.write(
-    `${snapshotRoot(app)}/${dir}/manifest.json`,
-    JSON.stringify(manifest, null, 2),
-  );
-}
-
-export async function rotateSnapshots(app: App, now: number = Date.now()): Promise<void> {
-  const root = snapshotRoot(app);
-  if (!(await app.vault.adapter.exists(root))) return;
-  const listing = await app.vault.adapter.list(root);
-  const names = listing.folders.map((f) => f.slice(root.length + 1));
-  for (const name of selectSnapshotsToDelete(names, now)) {
-    await app.vault.adapter.rmdir(`${root}/${name}`, true);
-  }
-}
-
-export async function restoreSnapshot(
-  app: App,
-  dir: string,
-  force: boolean,
-): Promise<{ restored: number; changed: string[]; gone: string[] }> {
-  const manifest = await readManifest(app, dir);
-  const root = `${snapshotRoot(app)}/${dir}`;
-
-  const out = { restored: 0, changed: [] as string[], gone: [] as string[] };
-  for (const entry of manifest.files) {
-    const target = app.vault.getFileByPath(entry.path);
-    if (!(target instanceof TFile)) { out.gone.push(entry.path); continue; }
-
-    const current = await app.vault.cachedRead(target);
-    if (restoreDecision(entry, current) !== "restore" && !force) {
-      out.changed.push(entry.path);
-      continue;
-    }
-    const saved = await app.vault.adapter.read(`${root}/files/${entry.path}`);
-    await app.vault.process(target, () => saved);
-    out.restored += 1;
-  }
-  return out;
+/**
+ * Holt einen Lauf zurück, nur Dateien, die noch genau das enthalten, was der Lauf hinterlassen hat (kein `force`).
+ * `notRestored`: geändert, ohne Nachweis oder zwischen Plan und Schreiben angefasst; eine gelöschte Datei zählt nicht mit.
+ */
+export async function undoVaultRun(app: App, id: string): Promise<{ restored: number; notRestored: number }> {
+  const got = await restoreRun(app, { pluginId: PLUGIN_ID, legacy: LEGACY, id });
+  const refused = got.refused.filter((r) => r.decision === "changed" || r.decision === "unverified");
+  return { restored: got.restored.length, notRestored: refused.length + got.failed.length };
 }

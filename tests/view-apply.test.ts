@@ -47,6 +47,8 @@ function fakeApp(editor: Editor, path: string): App {
     metadataCache: { getFileCache: () => ({}) },
     workspace: {
       rootSplit: { id: "root" },
+      // Das Seitenpanel hat den Fokus: keine aktive Markdown-Ansicht, die Notiz kommt über getMostRecentLeaf.
+      getActiveViewOfType: () => null,
       getMostRecentLeaf: () => ({ view }),
       iterateRootLeaves: (cb: (leaf: { view: unknown }) => void) => cb({ view }),
     },

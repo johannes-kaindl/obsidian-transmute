@@ -95,19 +95,20 @@ describe("writeSelected", () => {
     expect(storeOf(app)["a.md"]).toBe("voellig anderer text");
   });
 
-  it("legt je geschriebener Datei einen Snapshot-Eintrag mit Hash an", async () => {
+  it("meldet je geschriebener Datei den geschriebenen Text (fuer den Schnappschuss)", async () => {
     const app = fakeApp({ "a.md": "alt und alt" });
-    const out = await writeSelected(app, [fileHits("a.md", [true, true])], RULE, false, EVAL);
-    expect(out.entries).toHaveLength(1);
-    expect(out.entries[0]).toMatchObject({ path: "a.md", hits: 2 });
-    expect(out.entries[0].afterHash).toMatch(/^[0-9a-f]+-[0-9a-f]+$/);
+    const wrote: Array<[string, string]> = [];
+    await writeSelected(app, [fileHits("a.md", [true, true])], RULE, false, EVAL, undefined, (path, text) => wrote.push([path, text]));
+    expect(wrote).toEqual([["a.md", storeOf(app)["a.md"]]]);
+    expect(storeOf(app)["a.md"]).toBe("neu und neu");
   });
 
   it("laesst Dateien ohne Auswahl unangetastet", async () => {
     const app = fakeApp({ "a.md": "alt und alt" });
-    const out = await writeSelected(app, [fileHits("a.md", [false, false])], RULE, false, EVAL);
+    const wrote: string[] = [];
+    const out = await writeSelected(app, [fileHits("a.md", [false, false])], RULE, false, EVAL, undefined, (path) => wrote.push(path));
     expect(out.written).toBe(0);
-    expect(out.entries).toHaveLength(0);
+    expect(wrote).toEqual([]);
   });
 
   it("haelt beim ersten Schreibfehler an und nennt die Stelle", async () => {

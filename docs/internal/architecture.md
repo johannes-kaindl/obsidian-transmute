@@ -13,7 +13,7 @@ src/
 │   ├── llm/          prompt · response (Regel/Diagnose lesen, JSON aus code-kit llm-json) · client
 │   ├── regex/        compile (allowRisky, über code-kit user-regex) · execute (Zeitbudget + maxHits) ·
 │   │                 probe (Kanarienvogel) · relax (Lockerungs-Sonden) · evaluate ← der EINE Ausführungspfad
-│   ├── vault/        scope (Kandidaten) · run (Lauf) · selection (zwei Ebenen) · snapshot · apply ·
+│   ├── vault/        scope (Kandidaten) · run (Lauf) · selection (zwei Ebenen) · apply ·
 │   │                 sample · state · labels — alles pure, IO injiziert
 │   ├── presets/      eingebaute Presets (remove-newlines)
 │   ├── i18n/         strings (EN kanonisch, DE)
@@ -23,7 +23,7 @@ src/
 │   ├── session.ts    Zustandsmaschine inkl. Handpfad
 │   └── settings.ts   Typ + defaults (mergeSettings aus dem Kit) · MAX_HITS
 ├── obsidian/         settings-tab · view · view-render · vault-render · editor-io · vault-io ·
-│                     snapshot-io · confirm-modal
+│                     snapshot-io (Lauf-Schnappschuss über Kit run-snapshot) · confirm-modal
 ├── vendor/kit/       gevendorte Kit-Module (pure) — nie von Hand ändern
 └── vendor/kit-obsidian/  gevendorte Kit-Module, die `obsidian` importieren — nie von Hand ändern
 ```

@@ -8,7 +8,8 @@ import { thinkingOffTexts } from "../vendor/kit-obsidian/thinking-control";
 import { copyToClipboard } from "../vendor/kit-obsidian/clipboard";
 import { locateQuote } from "../vendor/kit/text-anchor";
 import { createMacrotaskPause } from "../vendor/kit/macrotask-pause";
-import { activeMarkdownView, applyHitsToEditor, readScope, viewForPath } from "./editor-io";
+import { applyHitsToEditor, readScope, viewForPath } from "./editor-io";
+import { mainMarkdownView } from "../vendor/kit-obsidian/main-markdown-view";
 import { renderLibrary, renderOutcome, renderPanel, type PanelHandlers, type PanelModel, type PanelParts } from "./view-render";
 import { effectiveFlags } from "../core/regex/compile";
 import type { RuleDraft } from "../core/types";
@@ -21,7 +22,7 @@ import {
 import { countSelected, setAllFiles, toggleFile, toggleHit } from "../core/vault/selection";
 import { buildSample, chooseSampleSource } from "../core/vault/sample";
 import { allTags, listCandidates, makeReader, writeSelected } from "./vault-io";
-import { finalizeSnapshot, restoreSnapshot, rotateSnapshots, writeSnapshot } from "./snapshot-io";
+import { startVaultRun, undoVaultRun, type VaultRun } from "./snapshot-io";
 import { ConfirmModal } from "./confirm-modal";
 import { neutralizeModelMarkdown } from "../vendor/kit/safe-markdown";
 import { renderMarkdownGuarded } from "../vendor/kit-obsidian/dom-guard";
@@ -335,16 +336,13 @@ export class TransmuteView extends ItemView {
       };
     }
 
-    const view = activeMarkdownView(this.app.workspace);
-    if (view === null) {
+    const note = mainMarkdownView(this.app);
+    if (note === null) {
       new Notice(t("error.noEditor"));
       return null;
     }
-    const path = view.file?.path;
-    if (path === undefined) {
-      new Notice(t("error.noEditor"));
-      return null;
-    }
+    const { view } = note;
+    const path = note.file.path;
     const read = readScope(view, this.scopeKind);
     if (read.kind === "reading-mode") {
       new Notice(t("error.readingMode"));
@@ -526,7 +524,7 @@ export class TransmuteView extends ItemView {
    * Modell die Regel an einem Text, der gar nicht im Umfang liegt.
    */
   private async buildVaultSample(): Promise<{ text: string; label: string } | null> {
-    const activePath = activeMarkdownView(this.app.workspace)?.file?.path ?? null;
+    const activePath = mainMarkdownView(this.app)?.file.path ?? null;
     const source = chooseSampleSource(activePath, this.vaultPaths);
     if (source.kind === "none") return null;
 
@@ -615,11 +613,9 @@ export class TransmuteView extends ItemView {
     if (active === null) return;
     const touched = this.vault.files.filter((f) => f.selected.some((s) => s)).map((f) => f.path);
 
-    let dir: string;
+    let run: VaultRun;
     try {
-      dir = await writeSnapshot(
-        this.app, new Date().toISOString(), active.rule, touched, makeReader(this.app),
-      );
+      run = await startVaultRun(this.app, active.rule, touched);
     } catch (err) {
       new Notice(t("error.snapshotFailed", err instanceof Error ? err.message : String(err)));
       return;
@@ -630,13 +626,14 @@ export class TransmuteView extends ItemView {
       this.app, this.vault.files, active.rule,
       active.riskAccepted === active.rule.regex, this.evalOptions(),
       (done, _total, path) => this.setRun(runProgressed(this.vault.run, done, path)),
+      (path, text) => run.wrote(path, text),
     );
-    await finalizeSnapshot(this.app, dir, out.entries);
-    await rotateSnapshots(this.app);
+    await run.finish();
 
-    this.lastSnapshot = dir;
+    this.lastSnapshot = run.id;
     this.vault.outcome = {
-      applied: { files: out.written, hits: out.hits, snapshotDir: dir },
+      // Angezeigt wird der Zeitstempel; der Ordner liegt unter `snapshots/by-run/`.
+      applied: { files: out.written, hits: out.hits, snapshotDir: run.id.slice(run.id.lastIndexOf("/") + 1) },
       skippedChanged: out.skippedChanged,
       unreadable: this.vault.outcome.unreadable,
       incomplete: this.vault.outcome.incomplete,
@@ -653,12 +650,12 @@ export class TransmuteView extends ItemView {
   private async undoVault(): Promise<void> {
     if (this.lastSnapshot === null) return;
     this.setRun(runPhaseChanged(runStarted(1), "restoring"));
-    const got = await restoreSnapshot(this.app, this.lastSnapshot, false);
+    const got = await undoVaultRun(this.app, this.lastSnapshot);
     this.setRun(runFinished(this.vault.run, got.restored, 0));
 
     new Notice(t("view.undone", String(got.restored)));
-    if (got.changed.length > 0) {
-      new Notice(t("error.restoreChanged", String(got.changed.length)));
+    if (got.notRestored > 0) {
+      new Notice(t("error.restoreChanged", String(got.notRestored)));
     }
     this.vault.outcome = { ...EMPTY_VAULT_OUTCOME };
     this.lastSnapshot = null;

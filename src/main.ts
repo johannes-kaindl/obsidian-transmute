@@ -1,10 +1,10 @@
-import { Plugin, getLanguage, type WorkspaceLeaf } from "obsidian";
+import { Plugin, type WorkspaceLeaf } from "obsidian";
 import { toCompleteResult, type CompleteResult } from "./core/llm/client";
 import { TransmuteSession, type CompleteFeature } from "./core/session";
 import { DEFAULT_SETTINGS, loadSettings, MAX_HITS, type TransmuteSettings } from "./core/settings";
 import type { ChatMessage } from "./core/types";
 import "./core/i18n/strings";
-import { getLang, pickLang, setLang, t } from "./vendor/kit/i18n";
+import { getLang, t } from "./vendor/kit/i18n";
 import { onLevelFor, thinkingFor, withThinkingLevel } from "./vendor/kit/sampling-profiles";
 import { noEndpointText, resolveLlmConnectionStrings } from "./vendor/kit-obsidian/llm-connection-strings";
 import { createLlmConnection, type LlmConnection, type LlmResult } from "./vendor/kit-obsidian/llm-connection";
@@ -12,18 +12,9 @@ import { redactExchange } from "./vendor/kit-obsidian/chat-client";
 import { createShortcutsChatTransport, requestUrlTransport } from "./vendor/kit-obsidian/chat-transport";
 import { createShortcutsBridge, type ShortcutsBridge } from "./vendor/kit-obsidian/shortcuts-bridge";
 import { logToLab } from "./vendor/kit-obsidian/lab-client";
+import { initPluginLanguage } from "./vendor/kit-obsidian/plugin-language";
 import { TransmuteSettingTab } from "./obsidian/settings-tab";
 import { TransmuteView, VIEW_TYPE_TRANSMUTE } from "./obsidian/view";
-
-/** getLanguage() gibt es ab Obsidian 1.8 — defensiv gewrappt, damit eine fehlende oder
- *  umbenannte API nie den onload sprengt (Muster: apple-health). */
-function safeGetLanguage(): string | null {
-  try {
-    return getLanguage();
-  } catch {
-    return null;
-  }
-}
 
 export default class TransmutePlugin extends Plugin {
   settings: TransmuteSettings = DEFAULT_SETTINGS;
@@ -35,7 +26,7 @@ export default class TransmutePlugin extends Plugin {
   private sessionInstance!: TransmuteSession;
 
   async onload(): Promise<void> {
-    setLang(pickLang(safeGetLanguage()));
+    initPluginLanguage();
     const stored: unknown = await this.loadData();
     this.settings = loadSettings(stored);
     // Das globale Modell ist in die Zeilen gewandert (loadSettings): einmal speichern, damit der Altschluessel

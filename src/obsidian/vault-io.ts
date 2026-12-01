@@ -3,7 +3,6 @@ import { evaluate, type EvalOptions } from "../core/regex/evaluate";
 import { applyHitsToText, sameHits } from "../core/vault/apply";
 import type { FileHits, ReadFile } from "../core/vault/run";
 import { selectCandidates, type Candidate, type VaultFilter } from "../core/vault/scope";
-import { hashText, type SnapshotEntry } from "../core/vault/snapshot";
 import type { RuleDraft } from "../core/types";
 
 type FileCache = { frontmatter?: Record<string, unknown>; tags?: { tag: string }[] } | null;
@@ -74,7 +73,6 @@ export type WriteOutcome = {
   written: number;
   hits: number;
   skippedChanged: string[];
-  entries: SnapshotEntry[];
   failedAt: { path: string; message: string } | null;
 };
 
@@ -96,10 +94,12 @@ export async function writeSelected(
   allowRisky: boolean,
   evalOpts: EvalOptions,
   onProgress?: (done: number, total: number, path: string) => void,
+  /** Der geschriebene Text je Datei, fuer den Schnappschuss des Laufs (`VaultRun.wrote`). */
+  onWritten?: (path: string, text: string) => void,
 ): Promise<WriteOutcome> {
   const todo = files.filter((f) => f.selected.some((s) => s));
   const out: WriteOutcome = {
-    written: 0, hits: 0, skippedChanged: [], entries: [], failedAt: null,
+    written: 0, hits: 0, skippedChanged: [], failedAt: null,
   };
 
   let done = 0;
@@ -131,7 +131,7 @@ export async function writeSelected(
     const count = file.selected.filter((s) => s).length;
     out.written += 1;
     out.hits += count;
-    out.entries.push({ path: file.path, hits: count, afterHash: hashText(after) });
+    onWritten?.(file.path, after);
   }
 
   return out;
