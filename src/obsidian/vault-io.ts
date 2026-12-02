@@ -4,6 +4,7 @@ import { applyHitsToText, sameHits } from "../core/vault/apply";
 import type { FileHits, ReadFile } from "../core/vault/run";
 import { selectCandidates, type Candidate, type VaultFilter } from "../core/vault/scope";
 import type { RuleDraft } from "../core/types";
+import { errorMessage } from "../vendor/kit/error-message";
 
 type FileCache = { frontmatter?: Record<string, unknown>; tags?: { tag: string }[] } | null;
 
@@ -120,7 +121,7 @@ export async function writeSelected(
         return after;
       });
     } catch (err) {
-      out.failedAt = { path: file.path, message: err instanceof Error ? err.message : String(err) };
+      out.failedAt = { path: file.path, message: errorMessage(err) };
       break;
     }
 

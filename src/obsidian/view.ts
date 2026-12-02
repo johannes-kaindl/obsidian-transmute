@@ -29,6 +29,7 @@ import { renderMarkdownGuarded } from "../vendor/kit-obsidian/dom-guard";
 import { confirmAction } from "../vendor/kit-obsidian/confirm";
 import type { VaultPanel } from "./view-render";
 import { buildHubInto, type HubController, type HubPanel } from "../vendor/kit-obsidian/hub";
+import { errorMessage } from "../vendor/kit/error-message";
 
 export const VIEW_TYPE_TRANSMUTE = "transmute-panel";
 
@@ -481,7 +482,7 @@ export class TransmuteView extends ItemView {
     // des Fehlerpfads. Der liegt jetzt in failedMessage.
     await copyToClipboard(text, {
       copiedMessage: t("view.copied"),
-      failedMessage: (_reason, err) => t("view.copyFailed", err instanceof Error ? err.message : String(err)),
+      failedMessage: (_reason, err) => t("view.copyFailed", errorMessage(err)),
     });
   }
 
@@ -617,7 +618,7 @@ export class TransmuteView extends ItemView {
     try {
       run = await startVaultRun(this.app, active.rule, touched);
     } catch (err) {
-      new Notice(t("error.snapshotFailed", err instanceof Error ? err.message : String(err)));
+      new Notice(t("error.snapshotFailed", errorMessage(err)));
       return;
     }
 

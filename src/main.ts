@@ -15,6 +15,7 @@ import { logToLab } from "./vendor/kit-obsidian/lab-client";
 import { initPluginLanguage } from "./vendor/kit-obsidian/plugin-language";
 import { TransmuteSettingTab } from "./obsidian/settings-tab";
 import { TransmuteView, VIEW_TYPE_TRANSMUTE } from "./obsidian/view";
+import { openSidebarView } from "./vendor/kit-obsidian/sidebar-view";
 
 export default class TransmutePlugin extends Plugin {
   settings: TransmuteSettings = DEFAULT_SETTINGS;
@@ -224,14 +225,6 @@ export default class TransmutePlugin extends Plugin {
   }
 
   private async activatePanel(): Promise<void> {
-    const existing = this.app.workspace.getLeavesOfType(VIEW_TYPE_TRANSMUTE);
-    if (existing.length > 0) {
-      await this.app.workspace.revealLeaf(existing[0]);
-      return;
-    }
-    const leaf = this.app.workspace.getRightLeaf(false);
-    if (leaf === null) return;
-    await leaf.setViewState({ type: VIEW_TYPE_TRANSMUTE, active: true });
-    await this.app.workspace.revealLeaf(leaf);
+    await openSidebarView(this.app.workspace, VIEW_TYPE_TRANSMUTE);
   }
 }
