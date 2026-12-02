@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - Shared library updated (obsidian-kit 0.116.0, code-kit 0.97.0).
 
 ### Fixed
+- Settings: the preset rows no longer run out of the card on the desktop; the name stands above its fields and the delete button is reachable again.
 - When Obsidian cannot provide a sidebar pane, "Open search and replace" now opens the view as a tab instead of doing nothing.
 
 ## [0.21.0] — 2026-12-01

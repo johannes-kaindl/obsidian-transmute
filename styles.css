@@ -483,6 +483,25 @@
   font-size: var(--font-smaller);
 }
 
+/* Einstellungen, Presets: vier Felder und der Papierkorb passen nicht neben den Namen — Name oben, Felder darunter und umbrechend (am Desktop liefen sie 103 px aus der Karte, der Papierkorb war nicht erreichbar). */
+.transmute-preset-list .setting-item {
+  flex-wrap: wrap;
+}
+
+.transmute-preset-list .setting-item-info {
+  flex: 1 0 100%;
+}
+
+.transmute-preset-list .setting-item-control {
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+}
+
+.transmute-preset-list .setting-item-control input[type="text"] {
+  flex: 1 1 9em;
+  min-width: 0;
+}
+
 /* --- 0.3.0: Problem, Spickzettel, Gedankengang -------------------------- */
 
 .transmute-problem {
