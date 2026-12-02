@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.22.0] — 2026-12-02
+
 ### Changed
 - Obsidian 1.15.1 or newer is required (before: 1.11.4). The settings page is drawn only from Obsidian's declarative settings now; adding or deleting a preset redraws it.
 - Shared library updated (obsidian-kit 0.116.0, code-kit 0.97.0).
