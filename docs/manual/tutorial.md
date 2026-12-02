@@ -6,7 +6,7 @@ We will do this together, one step at a time, with a concrete example. This is n
 
 What you need before we start:
 
-- Obsidian 1.8.7 or newer (Desktop or Mobile).
+- Obsidian 1.15.1 or newer (Desktop or Mobile).
 - A note with a handful of European-style dates in it (`DD.MM.YYYY`, e.g. `25.07.2026`) somewhere in the text — a meeting log, a journal, anything with a date or two.
 
 Let's go.

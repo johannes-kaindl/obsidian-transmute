@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+- Obsidian 1.15.1 or newer is required (before: 1.11.4). The settings page is drawn only from Obsidian's declarative settings now; adding or deleting a preset redraws it.
+- Shared library updated (obsidian-kit 0.116.0, code-kit 0.97.0).
+
+### Fixed
+- When Obsidian cannot provide a sidebar pane, "Open search and replace" now opens the view as a tab instead of doing nothing.
+
 ## [0.21.0] — 2026-12-01
 
 ### Changed

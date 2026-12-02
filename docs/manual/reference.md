@@ -1,6 +1,6 @@
 # Reference
 
-Dry, exhaustive reference for **Transmute** (plugin id `transmute`, version 0.6.1, minimum Obsidian 1.8.7, Desktop and Mobile). For the source-level architecture and module layout, see [AGENTS.md](../../AGENTS.md).
+Dry, exhaustive reference for **Transmute** (plugin id `transmute`, minimum Obsidian 1.15.1, Desktop and Mobile). For the source-level architecture and module layout, see [AGENTS.md](../../AGENTS.md).
 
 The plugin's user-facing strings follow Obsidian's display language: **English is canonical**, with a **German** translation. This reference quotes the English strings verbatim. See [UI language](#ui-language) for how the language is detected.
 

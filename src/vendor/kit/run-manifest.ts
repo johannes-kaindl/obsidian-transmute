@@ -1,4 +1,4 @@
-// vendored from code-kit@0.96.0, src/ts/pure/run-manifest.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.97.0, src/ts/pure/run-manifest.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Origin: new in code-kit (Welle 39, kw39c; divergence run 2026-11-25, task "Schnappschuss je Lauf mit Manifest und Rückholen"). Three plugins wrote the
 // same run snapshot, each with its own manifest on the users' disks:
 // - obsidian-transmute `src/core/vault/snapshot.ts` (`SnapshotManifest`, `restoreDecision`) and `src/obsidian/snapshot-io.ts:21` (`writeSnapshot`), the best copy:
@@ -45,6 +45,7 @@
 // Not covered: pruning runs is `selectGfsRetention` (`rotation`) directly; folder names and the time of a run are the obsidian side's.
 
 import { fnv1a32Hex } from "./fnv1a";
+import { isRecord } from "./is-record";
 
 export const RUN_MANIFEST_VERSION = 2;
 
@@ -107,12 +108,11 @@ export function isSafeRunPath(path: unknown): path is string {
   return path.split("/").every((seg) => seg !== "" && seg !== "." && seg !== "..");
 }
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const isHash = (v: unknown): v is string | null => v === null || (typeof v === "string" && v !== "");
 const isTime = (v: unknown): v is string => typeof v === "string" && Number.isFinite(Date.parse(v));
 
 function checkEntry(e: unknown): RunEntry | null {
-  if (!isObject(e) || !isSafeRunPath(e.path) || typeof e.existed !== "boolean" || !isHash(e.afterHash)) return null;
+  if (!isRecord(e) || !isSafeRunPath(e.path) || typeof e.existed !== "boolean" || !isHash(e.afterHash)) return null;
   if (e.movedFrom !== undefined && (!isSafeRunPath(e.movedFrom) || e.movedFrom === e.path)) return null;
   if (e.saved !== null && !isSafeRunPath(e.saved)) return null;
   if (e.afterAbsent !== undefined && (e.afterAbsent !== true || e.afterHash !== null)) return null;
@@ -139,8 +139,8 @@ function checkEntries(list: unknown[]): RunEntry[] | null {
 
 /** A version-2 manifest from parsed JSON, checked; `null` if anything is off (whole, never half). */
 export function checkRunManifest(value: unknown): RunManifest | null {
-  if (!isObject(value) || value.version !== RUN_MANIFEST_VERSION || !isTime(value.at) || typeof value.origin !== "string") return null;
-  if (!Array.isArray(value.entries) || (value.meta !== undefined && !isObject(value.meta))) return null;
+  if (!isRecord(value) || value.version !== RUN_MANIFEST_VERSION || !isTime(value.at) || typeof value.origin !== "string") return null;
+  if (!Array.isArray(value.entries) || (value.meta !== undefined && !isRecord(value.meta))) return null;
   const entries = checkEntries(value.entries);
   if (entries === null) return null;
   const out: RunManifest = { version: RUN_MANIFEST_VERSION, at: value.at, origin: value.origin, entries };
@@ -159,10 +159,10 @@ export function serializeRunManifest(manifest: RunManifest): string {
 
 /** One of the three old formats (parsed JSON) as version 2; `null` if it is not that format or a path is unsafe. */
 export function readLegacyRunManifest(format: LegacyRunFormat, value: unknown): RunManifest | null {
-  if (!isObject(value)) return null;
+  if (!isRecord(value)) return null;
   if (format === "transmute") {
     if (!isTime(value.at) || !Array.isArray(value.files)) return null;
-    const entries = checkEntries(value.files.map((f) => isObject(f)
+    const entries = checkEntries(value.files.map((f) => isRecord(f)
       // transmute saves every file before it writes (a file it cannot read stops the run), so every entry existed.
       ? { path: f.path, existed: true, saved: isSafeRunPath(f.path) ? `files/${f.path}` : null, afterHash: f.afterHash ?? null }
       : null));
@@ -170,7 +170,7 @@ export function readLegacyRunManifest(format: LegacyRunFormat, value: unknown): 
   }
   if (format === "settings-assistant") {
     if (value.version !== 1 || !isTime(value.at) || typeof value.origin !== "string" || !Array.isArray(value.files)) return null;
-    const entries = checkEntries(value.files.map((f) => isObject(f)
+    const entries = checkEntries(value.files.map((f) => isRecord(f)
       ? { path: f.path, existed: f.existed, saved: f.existed === true && isSafeRunPath(f.path) ? `files/${f.path}` : null, afterHash: f.afterHash }
       : null));
     return entries && { version: RUN_MANIFEST_VERSION, at: value.at, origin: value.origin, entries };
@@ -179,7 +179,7 @@ export function readLegacyRunManifest(format: LegacyRunFormat, value: unknown): 
   const created = typeof value.createdAt === "number" ? new Date(value.createdAt) : null;
   if (created === null || !Number.isFinite(created.getTime()) || !Array.isArray(value.entries)) return null;
   const entries = checkEntries(value.entries.map((e) => {
-    if (!isObject(e)) return null;
+    if (!isRecord(e)) return null;
     const out: Record<string, unknown> = {
       path: e.path, existed: e.existedBefore, afterHash: e.postHash,
       saved: e.blob === null ? null : typeof e.blob === "string" && isSafeRunPath(e.blob) ? `blobs/${e.blob}` : "",

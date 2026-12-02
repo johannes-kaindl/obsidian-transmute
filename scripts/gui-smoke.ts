@@ -1538,17 +1538,26 @@ async function fakeManagerAus(cdp: Cdp): Promise<void> {
   await entferneFakeManager(cdp, { pluginId: MANAGER_PLUGIN_ID });
 }
 
-/** Text und Zeilenzahl des Einstellungs-Tabs, gezeichnet in dessen eigenen (abgehaengten)
- *  Container — `display()` ist der Fallback-Renderer, derselbe Walker wie im Fenster, nur ohne
- *  das Fenster selbst (das ab 1.13 ein eigener Renderer ist). Null, wenn der Tab fehlt. */
+/** Oeffnet den Einstellungs-Tab wie ein Nutzer (Floor 1.15.1: der Host zeichnet aus den Definitionen, es gibt kein
+ *  `display()` mehr), liest mit `rumpf` (JS mit `tab` im Zugriff, gibt zurueck) und schliesst wieder. Null, wenn der Tab
+ *  fehlt oder in 10 s keine Zeile zeigt. */
+async function tabLesen<T>(cdp: Cdp, rumpf: string): Promise<T | null> {
+  const tabAusdruck = `const tab = (app.setting?.pluginTabs ?? []).find((x) => x.id === ${JSON.stringify(PLUGIN_ID)});`;
+  await cdp.evaluate(`app.setting.open(); app.setting.openTabById(${JSON.stringify(PLUGIN_ID)}); return true;`);
+  try {
+    const da = await pollUntil<boolean>(cdp, `${tabAusdruck} return tab && tab.containerEl.isConnected && tab.containerEl.querySelector(".setting-item") ? true : null;`, 10_000, 200).catch(() => null);
+    if (da !== true) return null;
+    // Verbindung und Anfrage-Abschnitt zeichnen asynchron nach.
+    await new Promise((r) => setTimeout(r, 800));
+    return await cdp.evaluate<T>(`${tabAusdruck} ${rumpf}`);
+  } finally {
+    await schliesseEinstellungen(cdp).catch(() => undefined);
+  }
+}
+
+/** Text und Zeilenzahl des geoeffneten Einstellungs-Tabs. Null, wenn der Tab fehlt. */
 async function einstellungenText(cdp: Cdp): Promise<{ text: string; lokaleZeilen: number } | null> {
-  return cdp.evaluate<{ text: string; lokaleZeilen: number } | null>(`
-    const tabs = app.setting?.pluginTabs ?? [];
-    const tab = tabs.find((x) => x.id === ${JSON.stringify(PLUGIN_ID)});
-    if (!tab) return null;
-    tab.display();
-    return { text: tab.containerEl.textContent ?? "", lokaleZeilen: tab.containerEl.querySelectorAll(".okit-ep-status").length };
-  `);
+  return tabLesen(cdp, `return { text: tab.containerEl.textContent ?? "", lokaleZeilen: tab.containerEl.querySelectorAll(".okit-ep-status").length };`);
 }
 
 /** Erzeugt einen Lauf (dieselbe Sitzung wie der Generieren-Knopf) und wartet auf den Aufruf. */
@@ -1739,8 +1748,7 @@ async function abschnittApple(cdp: Cdp): Promise<void> {
       `ohne Opt-in ${JSON.stringify(listen.ohne)}, mit Opt-in ${JSON.stringify(listen.mit)}`);
 
     // S2/S3 — der Baustein bietet Apple an (transports-Option); Wahl wie ein Nutzer: Dropdown setzen, change ausloesen
-    // Der Tab wird wie von einem Nutzer geoeffnet (sichtbar, am Dokument): ein `display()` auf einem abgehaengten
-    // Container misst einen Tab, den es so nie gibt — der Hinweis haengt an `isConnected`.
+    // Der Tab wird wie von einem Nutzer geoeffnet (sichtbar, am Dokument): der Hinweis haengt an `isConnected`.
     const optionen = await cdp.evaluate<string[] | null>(`
       app.setting.open();
       app.setting.openTabById(${JSON.stringify(PLUGIN_ID)});
@@ -1901,12 +1909,7 @@ async function abschnittClaude(cdp: Cdp): Promise<void> {
     const body = (letzte?.json ?? {}) as Record<string, unknown>;
     const kopf = letzte?.header ?? {};
     const verboten = ["temperature", "top_p", "top_k", "min_p", "presence_penalty"].filter((k) => k in body);
-    const abweichungen = await cdp.evaluate<string[] | null>(`
-      const tab = (app.setting?.pluginTabs ?? []).find((x) => x.id === ${JSON.stringify(PLUGIN_ID)});
-      if (!tab) return null;
-      tab.display();
-      return [...tab.containerEl.querySelectorAll(".okit-request-deviation")].map((e) => e.textContent || "");
-    `);
+    const abweichungen = await tabLesen<string[]>(cdp, `return [...tab.containerEl.querySelectorAll(".okit-request-deviation")].map((e) => e.textContent || "");`);
     const sichtbar = abweichungen !== null && abweichungen.some((t) => /temperature/.test(t));
     const draht = nachrichten.length > 0 && kopf["x-api-key"] === CLAUDE_SCHLUESSEL && typeof kopf["anthropic-version"] === "string"
       && body.model === CLAUDE_MODELL && typeof body.max_tokens === "number" && verboten.length === 0;
@@ -2133,15 +2136,15 @@ async function abschnittGlobalesModell(cdp: Cdp): Promise<void> {
   try {
     const roh = vor === null ? {} : (JSON.parse(vor) as Record<string, unknown>);
     const alt = { ...roh, endpoints: [{ url: "http://127.0.0.1:1234" }], model: ALTWERT };
-    const ergebnis = await cdp.evaluate<{ zeilenModell: unknown; hatAltschluessel: boolean; text: string; namen: string[] } | null>(`
+    await cdp.evaluate(`
       await app.vault.adapter.write(${JSON.stringify(pfad)}, ${JSON.stringify(JSON.stringify(alt))});
       await app.plugins.disablePlugin(${JSON.stringify(PLUGIN_ID)});
       await app.plugins.enablePlugin(${JSON.stringify(PLUGIN_ID)});
+      return true;
+    `);
+    const ergebnis = await tabLesen<{ zeilenModell: unknown; hatAltschluessel: boolean; text: string; namen: string[] }>(cdp, `
       const p = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}];
       const gespeichert = JSON.parse(await app.vault.adapter.read(${JSON.stringify(pfad)}));
-      const tab = (app.setting?.pluginTabs ?? []).find((x) => x.id === ${JSON.stringify(PLUGIN_ID)});
-      if (!tab) return null;
-      tab.display();
       return { zeilenModell: p.settings.endpoints[0]?.model, hatAltschluessel: "model" in gespeichert || "model" in p.settings, text: tab.containerEl.textContent ?? "", namen: [...tab.containerEl.querySelectorAll(".setting-item-name")].map((n) => (n.textContent ?? "").trim()) };
     `);
     if (ergebnis === null) { unmeasured(NAME, "kein Einstellungs-Tab unter app.setting.pluginTabs gefunden"); return; }
@@ -2187,8 +2190,6 @@ async function abschnittGlobalesModell(cdp: Cdp): Promise<void> {
   }
 }
 
-/** H1: Die Hilfe-Zeile ist die ERSTE Zeile im Einstellungs-Tab (UI-STANDARD §8), mit Text-Knopf
- *  und bug-Icon. Gezeichnet ueber `display()`, den Fallback-Renderer derselben Definitionen. */
 /** Die Denk-Steuerung der Modellzeile (Kit `thinking-control` in der Zeile, seit 0.73.0 immer ein Dropdown mit den Stufen des Modells; der Knopf gilt nur ausserhalb der Zeile). Gelesen wird das `<select>`:
  *  Eintraege (Wert = Stufe), gewaehlter Wert, Sperre und `aria-label`. */
 interface DenkSteuerung { da: boolean; werte: string[]; wert: string; disabled: boolean; aria: string }
@@ -2279,11 +2280,10 @@ async function denkenOhneAus(cdp: Cdp): Promise<void> {
   }
 }
 
+/** H1: Die Hilfe-Zeile ist die ERSTE Zeile im Einstellungs-Tab (UI-STANDARD §8), mit Text-Knopf
+ *  und bug-Icon. Gelesen am geoeffneten Tab. */
 async function abschnittHilfe(cdp: Cdp): Promise<void> {
-  const r = await cdp.evaluate<{ tab: boolean; name: string; buttons: number; bug: boolean } | null>(`
-    const tab = (app.setting?.pluginTabs ?? []).find((x) => x.id === ${JSON.stringify(PLUGIN_ID)});
-    if (!tab) return null;
-    tab.display();
+  const r = await tabLesen<{ tab: boolean; name: string; buttons: number; bug: boolean }>(cdp, `
     const first = tab.containerEl.querySelector(".setting-item");
     if (!first) return { tab: true, name: "", buttons: 0, bug: false };
     return {

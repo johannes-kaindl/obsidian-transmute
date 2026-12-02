@@ -2,7 +2,7 @@ import { App, PluginSettingTab, Setting, type SettingDefinitionItem } from "obsi
 import type TransmutePlugin from "../main";
 import type { PresetDef, ScopeKind } from "../core/settings";
 import { t } from "../vendor/kit/i18n";
-import { renderSettingDefinitions, settingBodyHost, refreshSettingsTab } from "../vendor/kit-obsidian/settings_walker";
+import { settingBodyHost } from "../vendor/kit-obsidian/setting-body-host";
 import { getLang } from "../vendor/kit/i18n";
 import { githubHelpUrls, helpSettingDefinition } from "../vendor/kit-obsidian/help-setting";
 
@@ -14,13 +14,12 @@ type ControlDef = {
   min?: number;
 };
 
-type ItemDef = { name?: string; desc?: string; control?: ControlDef; render?: (setting: Setting) => void };
+type ItemDef = { name?: string; desc?: string; control?: ControlDef; render?: (setting: Setting) => void | (() => void) };
 type GroupDef = { type?: string; heading?: string; items?: ItemDef[] };
 
 /**
- * Deklarativer Settings-Tab (Obsidian ≥ 1.13: getSettingDefinitions). display() walkt
- * DIESELBEN Definitionen imperativ als Fallback fuer aeltere Versionen — eine Wahrheit,
- * zwei Renderer. Muster: markdown-presentation/src/settings.ts.
+ * Deklarativer Settings-Tab: der Host zeichnet aus getSettingDefinitions() (Floor 1.15.1),
+ * neu gezeichnet wird mit update().
  *
  * Keine einklappbaren Sektionen (PROF-OBS-06 [MUST NOT]): sie schliessen die deklarative
  * API aus und kosten dauerhaft die Settings-Suche. Sektionen laufen ueber heading.
@@ -53,9 +52,7 @@ export class TransmuteSettingTab extends PluginSettingTab {
           // Endpunkte, Modell, Anfrage-Abschnitt (Sampling, Denken): alles aus der Kit-Verbindung.
           // Eigener Host, weil die Verbindung ihren Container bei jedem Neuzeichnen leert.
           {
-            render: (setting) => {
-              this.renderConnection(setting);
-            },
+            render: (setting) => this.renderConnection(setting),
           },
         ],
       },
@@ -154,7 +151,7 @@ export class TransmuteSettingTab extends PluginSettingTab {
           .setTooltip(t("set.presetDelete"))
           .onClick(() => {
             this.plugin.settings.presets = this.plugin.settings.presets.filter((p) => p.id !== preset.id);
-            void this.plugin.saveSettings().then(() => this.refreshUi());
+            void this.plugin.saveSettings().then(() => this.update());
           }),
       );
     };
@@ -169,12 +166,13 @@ export class TransmuteSettingTab extends PluginSettingTab {
             ...this.plugin.settings.presets,
             { id: `preset-${Date.now()}-${this.plugin.settings.presets.length}`, name: "", regex: "", flags: "", replacement: "" },
           ];
-          void this.plugin.saveSettings().then(() => this.refreshUi());
+          void this.plugin.saveSettings().then(() => this.update());
         }),
     );
   }
 
-  private renderConnection(setting: Setting): void {
+  /** Gibt den Abbau zurueck: der Host ruft ihn bei update(), Tabwechsel und Schliessen. */
+  private renderConnection(setting: Setting): () => void {
     const host = settingBodyHost(setting);
     // Zwei Geschwister: die Verbindung leert ihren Container bei jedem Neuzeichnen, der Hinweis darf das nicht verlieren.
     const connectionEl = host.createDiv({ cls: "transmute-connection" });
@@ -182,49 +180,26 @@ export class TransmuteSettingTab extends PluginSettingTab {
     this.plugin.llm.renderSettings(connectionEl, { lang: getLang() });
     // Der Kurzbefehl-Hinweis haengt an der aufgeloesten Quelle (asynchron, die Verbindung merkt sie sich) und folgt
     // einer Wahl im offenen Tab: die Verbindung zeichnet ihren Container nach jeder Wahl neu, daran haengt der Beobachter.
+    let gone = false;
     const updateHint = (): void => {
       void this.plugin.llm.resolve().then((src) => {
-        if (!hintEl.isConnected) return;
+        if (gone || !hintEl.isConnected) return;
         hintEl.empty();
         if (src.transport === "shortcuts") new Setting(hintEl).setDesc(t("src.appleHint"));
       }).catch(() => undefined);
     };
     updateHint();
-    if (typeof MutationObserver !== "undefined") {
-      const observer = new MutationObserver(() => {
-        if (!hintEl.isConnected) { observer.disconnect(); return; }
-        updateHint();
-      });
-      observer.observe(connectionEl, { childList: true });
-    }
+    const observer = typeof MutationObserver === "undefined" ? null : new MutationObserver(() => updateHint());
+    observer?.observe(connectionEl, { childList: true });
+    return () => {
+      gone = true;
+      observer?.disconnect();
+    };
   }
 
   /** Die Verbindung haelt Modell-Listen fuer den Tab — beim Schliessen verwerfen. */
   hide(): void {
     this.plugin.llm.hideSettings();
-  }
-
-  /** Auf ≥1.13 rendert das Framework deklarativ und ruft display() nie. */
-  display(): void {
-    this.renderImperative();
-  }
-
-  private refreshUi(): void {
-    refreshSettingsTab(this, () => this.renderImperative());
-  }
-
-  private cleanupPrevious: () => void = () => {};
-
-  private renderImperative(): void {
-    this.cleanupPrevious();
-    const { containerEl } = this;
-    containerEl.empty();
-    this.cleanupPrevious = renderSettingDefinitions(
-      containerEl,
-      this.getSettingDefinitions(),
-      this,
-      this.app,
-    );
   }
 
   getControlValue(key: string): string | number | boolean | undefined {
@@ -268,7 +243,6 @@ export class TransmuteSettingTab extends PluginSettingTab {
         break;
       case "confirmThreshold":
         s.confirmThreshold = Math.max(1, asInt(s.confirmThreshold));
-        break;
         break;
       case "showTargetField":
         s.showTargetField = Boolean(value);
