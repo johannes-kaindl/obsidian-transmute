@@ -4,7 +4,7 @@
 
 **Describe what to replace in plain language — a local LLM writes the regular expression, and you review every match before anything is written.**
 
-[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](https://github.com/johannes-kaindl/obsidian-transmute/blob/main/LICENSE) [![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](https://github.com/johannes-kaindl/obsidian-transmute/blob/main/LICENSE-DOCS) [![Release](https://img.shields.io/github/v/release/johannes-kaindl/obsidian-transmute?label=release)](https://github.com/johannes-kaindl/obsidian-transmute/releases) ![Platform](https://img.shields.io/badge/platform-Obsidian%201.8.7%2B%20·%20desktop%20%26%20mobile-7c3aed)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](https://github.com/johannes-kaindl/obsidian-transmute/blob/main/LICENSE) [![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](https://github.com/johannes-kaindl/obsidian-transmute/blob/main/LICENSE-DOCS) [![Release](https://img.shields.io/github/v/release/johannes-kaindl/obsidian-transmute?label=release)](https://github.com/johannes-kaindl/obsidian-transmute/releases) ![Platform](https://img.shields.io/badge/platform-Obsidian%201.15.1%2B%20·%20desktop%20%26%20mobile-7c3aed)
 
 <p align="center"><img src="https://raw.githubusercontent.com/johannes-kaindl/obsidian-transmute/main/docs/images/preview.png" width="600" alt="The Transmute panel next to a note: the pattern, the replacement, and every match shown before and after, each with its own checkbox"></p>
 
@@ -64,6 +64,51 @@ Then copy `main.js`, `manifest.json`, and `styles.css` into `<vault>/.obsidian/p
 6. Click **"Apply"** — **Cmd+Z** reverts it in one step; a vault-wide run writes a snapshot first and offers **"Undo"**.
 
 The full walkthrough, the vault-scope differences and every setting: [Features and usage](https://github.com/johannes-kaindl/obsidian-transmute/blob/main/docs/manual/features-and-usage.md).
+
+## Command line
+
+The plugin adds commands to Obsidian's command line interface (it has to be switched on in Obsidian's general settings; the plugin needs Obsidian 1.15.1 anyway). They run as `obsidian <command>`, work against the running desktop app and answer in English. **All of them only read.** There is no command that applies a rule: you review every match before anything is written, and that happens in the panel.
+
+A command of a plugin in a vault that is not the default one is only reached with `vault=<name>` **in front of** the command; without it the CLI answers `Error: Command … not found`. Add `format=json` for scripts and read `ok` in that answer: the exit code of the CLI is 0 for errors too (`obsidian-shell run` turns such an answer into exit code 20).
+
+| Command | Parameters | What it does |
+|---|---|---|
+| `transmute:status` | | Lists the commands and a few settings and counts; no endpoint address, no key |
+| `transmute:presets` | `limit=` | Lists the saved rules: id, name, pattern, flags, replacement |
+| `transmute:candidates` | `folder=` or `all` (neither means the whole vault); `no-subfolders`, `tag=`, `field=` with `field-value=`, `limit=` | Lists the notes in a scope, with the filters of the panel; runs no rule |
+| `transmute:preview` | `path=` or `file=`; `regex=`; `flags=`, `replacement=`, `allow-risky`, `limit=` | Shows every match of a pattern in one note and what would replace it |
+| `transmute:preset-preview` | `id=`; `path=` or `file=`; `allow-risky`, `limit=` | The same for a saved rule |
+
+`path=` is an exact path from the vault root, `file=` is resolved like a wikilink. Quote patterns and replacements for your shell; backslashes and `$1` arrive as typed. Matches are listed up to `limit=` (50 unless given), `count` is the number of all matches.
+
+```text
+$ obsidian transmute:preset-preview id=rule-old path=shelf/Garden.md
+3 matches of /old (\w+)/g in shelf/Garden.md. Nothing was written.
+line 6: "old rose" -> "new rose" in "old rose"
+line 8: "old tulip" -> "new tulip" in "old tulip and old lily"
+line 8: "old lily" -> "new lily" in "old tulip and old lily"
+```
+
+The same rule typed on the command line (answer shortened to the fields that carry the result):
+
+```text
+$ obsidian transmute:preview path=shelf/Garden.md 'regex=old (\w+)' 'replacement=new $1' format=json
+{"ok":true,"effect":"none","data":{"note":"shelf/Garden.md","flags":"g","count":3,"complete":true,"hits":[{"line":6,"offset":36,"match":"old rose","replacement":"new rose", …}, …]}, …}
+
+$ obsidian transmute:candidates folder=shelf format=json
+{"ok":true,"effect":"none","data":{"count":2,"vault_notes":6,"notes":["shelf/parts/Seeds.md","shelf/Garden.md"]}, …}
+```
+
+A pattern the panel would warn about is refused, as is one with more than 500 matches:
+
+```text
+$ obsidian transmute:preset-preview id=rule-risky path=shelf/Garden.md format=json
+{"ok":false,"error":{"code":"refused","message":"the pattern was not run, it can hang the app (nested-quantifier)","hint":"Simplify it, or give allow-risky to run it after a short probe."}, …}
+```
+
+- **`allow-risky`** is the "Run it anyway" of the panel: the pattern is first timed on a short sample and not run if that is too slow. A running match cannot be stopped, so a pattern that passes the probe and is still slow on the whole note blocks the app.
+- **The saved note is read**, not the editor and not a selection. The panel and its history are not touched, and no model is asked.
+- **A multi-line pattern** (flag `s` or `m`, or `\n` in the pattern) has no line numbers in the answer (`"line": null`), only the `offset`.
 
 ## Configuration
 

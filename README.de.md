@@ -4,7 +4,7 @@
 
 **Beschreibe in normaler Sprache, was ersetzt werden soll — ein lokales LLM schreibt die Regex, du prüfst jeden Treffer, bevor irgendetwas geschrieben wird.**
 
-[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](https://github.com/johannes-kaindl/obsidian-transmute/blob/main/LICENSE) [![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](https://github.com/johannes-kaindl/obsidian-transmute/blob/main/LICENSE-DOCS) [![Release](https://img.shields.io/github/v/release/johannes-kaindl/obsidian-transmute?label=release)](https://github.com/johannes-kaindl/obsidian-transmute/releases) ![Platform](https://img.shields.io/badge/platform-Obsidian%201.8.7%2B%20·%20desktop%20%26%20mobile-7c3aed)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](https://github.com/johannes-kaindl/obsidian-transmute/blob/main/LICENSE) [![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](https://github.com/johannes-kaindl/obsidian-transmute/blob/main/LICENSE-DOCS) [![Release](https://img.shields.io/github/v/release/johannes-kaindl/obsidian-transmute?label=release)](https://github.com/johannes-kaindl/obsidian-transmute/releases) ![Platform](https://img.shields.io/badge/platform-Obsidian%201.15.1%2B%20·%20desktop%20%26%20mobile-7c3aed)
 
 <p align="center"><img src="https://raw.githubusercontent.com/johannes-kaindl/obsidian-transmute/main/docs/images/preview.png" width="600" alt="Das Transmute-Panel neben einer Notiz: Muster, Ersetzung und jeder Treffer mit Vorher- und Nachher-Zeile, jeder einzeln abwählbar"></p>
 
@@ -66,6 +66,51 @@ Danach `main.js`, `manifest.json` und `styles.css` nach `<vault>/.obsidian/plugi
 6. **„Anwenden“** klicken — **Cmd+Z** macht es in einem Schritt rückgängig.
 
 Der ganze Weg und alle Einstellungen: [Funktionen und Verwendung](https://github.com/johannes-kaindl/obsidian-transmute/blob/main/docs/manual/features-and-usage.de.md).
+
+## Kommandozeile
+
+Das Plugin ergänzt die Kommandozeile von Obsidian um eigene Befehle (sie wird in den allgemeinen Einstellungen von Obsidian eingeschaltet; Obsidian 1.15.1 braucht das Plugin ohnehin). Sie laufen als `obsidian <befehl>`, arbeiten gegen die laufende Desktop-App und antworten auf Englisch. **Alle lesen nur.** Einen Befehl, der eine Regel anwendet, gibt es nicht: Du prüfst jeden Treffer, bevor irgendetwas geschrieben wird, und das geschieht im Panel.
+
+Ein Plugin-Befehl in einem Vault, der nicht der Standard-Vault ist, wird nur mit `vault=<Name>` **vor** dem Befehl erreicht; ohne das antwortet das CLI `Error: Command … not found`. Für Skripte `format=json` anhängen und in der Antwort `ok` lesen: Der Exit-Code des CLI ist auch bei Fehlern 0 (`obsidian-shell run` macht aus einer solchen Antwort Exit-Code 20).
+
+| Befehl | Parameter | Was er tut |
+|---|---|---|
+| `transmute:status` | | Nennt die Befehle und einige Einstellungen und Anzahlen; keine Endpunkt-Adresse, keinen Schlüssel |
+| `transmute:presets` | `limit=` | Listet die gespeicherten Regeln: Kennung, Name, Muster, Flags, Ersetzung |
+| `transmute:candidates` | `folder=` oder `all` (ohne beides: der ganze Vault); `no-subfolders`, `tag=`, `field=` mit `field-value=`, `limit=` | Listet die Notizen eines Umfangs mit den Filtern des Panels; führt keine Regel aus |
+| `transmute:preview` | `path=` oder `file=`; `regex=`; `flags=`, `replacement=`, `allow-risky`, `limit=` | Zeigt jeden Treffer eines Musters in einer Notiz und was ihn ersetzen würde |
+| `transmute:preset-preview` | `id=`; `path=` oder `file=`; `allow-risky`, `limit=` | Dasselbe für eine gespeicherte Regel |
+
+`path=` ist ein genauer Pfad ab der Vault-Wurzel, `file=` wird wie ein Wikilink aufgelöst. Muster und Ersetzung für die Shell in Anführungszeichen setzen; Backslashes und `$1` kommen so an, wie getippt. Treffer werden bis `limit=` gelistet (ohne Angabe 50), `count` ist die Zahl aller Treffer.
+
+```text
+$ obsidian transmute:preset-preview id=rule-old path=shelf/Garden.md
+3 matches of /old (\w+)/g in shelf/Garden.md. Nothing was written.
+line 6: "old rose" -> "new rose" in "old rose"
+line 8: "old tulip" -> "new tulip" in "old tulip and old lily"
+line 8: "old lily" -> "new lily" in "old tulip and old lily"
+```
+
+Dieselbe Regel auf der Kommandozeile getippt (Antwort auf die tragenden Felder gekürzt):
+
+```text
+$ obsidian transmute:preview path=shelf/Garden.md 'regex=old (\w+)' 'replacement=new $1' format=json
+{"ok":true,"effect":"none","data":{"note":"shelf/Garden.md","flags":"g","count":3,"complete":true,"hits":[{"line":6,"offset":36,"match":"old rose","replacement":"new rose", …}, …]}, …}
+
+$ obsidian transmute:candidates folder=shelf format=json
+{"ok":true,"effect":"none","data":{"count":2,"vault_notes":6,"notes":["shelf/parts/Seeds.md","shelf/Garden.md"]}, …}
+```
+
+Ein Muster, vor dem das Panel warnen würde, wird abgelehnt, ebenso eines mit mehr als 500 Treffern:
+
+```text
+$ obsidian transmute:preset-preview id=rule-risky path=shelf/Garden.md format=json
+{"ok":false,"error":{"code":"refused","message":"the pattern was not run, it can hang the app (nested-quantifier)","hint":"Simplify it, or give allow-risky to run it after a short probe."}, …}
+```
+
+- **`allow-risky`** ist das „Trotzdem ausführen“ des Panels: Das Muster wird erst an einem kurzen Ausschnitt gemessen und nicht ausgeführt, wenn das zu langsam ist. Ein laufender Treffer-Lauf lässt sich nicht abbrechen; ein Muster, das die Probe besteht und auf der ganzen Notiz doch langsam ist, blockiert die App.
+- **Gelesen wird die gespeicherte Notiz**, nicht der Editor und keine Auswahl. Das Panel und sein Verlauf bleiben unberührt, ein Modell wird nicht gefragt.
+- **Ein mehrzeiliges Muster** (Flag `s` oder `m`, oder `\n` im Muster) hat in der Antwort keine Zeilennummern (`"line": null`), nur den `offset`.
 
 ## Konfiguration
 
