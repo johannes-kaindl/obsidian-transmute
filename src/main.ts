@@ -13,9 +13,11 @@ import { createShortcutsChatTransport, requestUrlTransport } from "./vendor/kit-
 import { createShortcutsBridge, type ShortcutsBridge } from "./vendor/kit-obsidian/shortcuts-bridge";
 import { logToLab } from "./vendor/kit-obsidian/lab-client";
 import { initPluginLanguage } from "./vendor/kit-obsidian/plugin-language";
+import { cliState, transmuteCliActions } from "./obsidian/cli";
 import { TransmuteSettingTab } from "./obsidian/settings-tab";
 import { TransmuteView, VIEW_TYPE_TRANSMUTE } from "./obsidian/view";
 import { openSidebarView } from "./vendor/kit-obsidian/sidebar-view";
+import { registerCliActions } from "./vendor/kit-obsidian/cli-actions";
 
 export default class TransmutePlugin extends Plugin {
   settings: TransmuteSettings = DEFAULT_SETTINGS;
@@ -150,6 +152,10 @@ export default class TransmutePlugin extends Plugin {
     });
 
     this.addSettingTab(new TransmuteSettingTab(this.app, this));
+
+    // Die Befehle am Obsidian-CLI (`transmute:status` und die Aktionen aus `obsidian/cli.ts`), alle nur lesend: angewendet wird im Panel,
+    // wo jeder Treffer geprueft wird. Auf einer App ohne diese API geschieht nichts.
+    registerCliActions(this, transmuteCliActions(() => this.settings), { state: () => cliState(this.settings) });
   }
 
   /** Kein Leaf-Detach hier (PROF-OBS-13) — Obsidian raeumt registrierte Views selbst ab. */
