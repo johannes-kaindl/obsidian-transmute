@@ -650,8 +650,17 @@ export class TransmuteView extends ItemView {
 
   private async undoVault(): Promise<void> {
     if (this.lastSnapshot === null) return;
+    const before = this.vault.run;
     this.setRun(runPhaseChanged(runStarted(1), "restoring"));
-    const got = await undoVaultRun(this.app, this.lastSnapshot);
+    let got: Awaited<ReturnType<typeof undoVaultRun>>;
+    try {
+      got = await undoVaultRun(this.app, this.lastSnapshot);
+    } catch (err) {
+      // Wirft, bevor etwas geschrieben ist (Kit `restoreRun`, etwa bei seit dem Lauf verändertem Manifest). Ergebnis und Rückgängig bleiben stehen.
+      this.setRun(before);
+      new Notice(t("error.restoreFailed", errorMessage(err)));
+      return;
+    }
     this.setRun(runFinished(this.vault.run, got.restored, 0));
 
     new Notice(t("view.undone", String(got.restored)));

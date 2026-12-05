@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.116.0"
+      "ref": "0.127.1"
     },
     "code-kit": {
-      "ref": "0.97.0"
+      "ref": "0.106.1"
     }
   },
   "targets": [
@@ -51,15 +51,10 @@
         "regexp-escape",
         "fnv1a",
         "run-manifest",
+        "sha256",
         "bytes-equal",
-        {
-          "name": "is-record",
-          "ref": "0.103.0"
-        },
-        {
-          "name": "cli-contract",
-          "ref": "0.103.0"
-        }
+        "is-record",
+        "cli-contract"
       ]
     },
     {
@@ -89,7 +84,9 @@
         "endpoint-source",
         "override-guard",
         "shortcut-failure",
-        "plugin-id"
+        "plugin-id",
+        "vault-write-guard",
+        "vault-path"
       ],
       "rewrite": [
         [
@@ -145,10 +142,7 @@
         "file-snapshot",
         "path-reservation",
         "sidebar-view",
-        {
-          "name": "cli-actions",
-          "ref": "0.121.0"
-        }
+        "cli-actions"
       ],
       "rewrite": [
         [
@@ -171,10 +165,7 @@
       "from": "src/testing",
       "modules": [
         "kit-css",
-        {
-          "name": "obsidian-mock",
-          "ref": "0.121.0"
-        },
+        "obsidian-mock",
         "linear-probe",
         "dom-guard-probe"
       ]

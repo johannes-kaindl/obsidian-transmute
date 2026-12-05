@@ -121,6 +121,15 @@ describe("undoVaultRun", () => {
     expect(notes).toEqual({ "a.md": "alt", "b.md": "von Hand" });
   });
 
+  it("wirft und schreibt nichts, wenn der Vorabstand seit dem Lauf verändert wurde", async () => {
+    const { app, notes, disk } = fakeApp({ "a.md": "alt" });
+    const run = await lauf(app, notes, ["a.md"]);
+    await run.finish();
+    disk[`.obsidian/plugins/transmute/${run.id}/files/a.md`] = "untergeschoben";
+    await expect(undoVaultRun(app, run.id)).rejects.toThrow(/nothing restored/);
+    expect(notes).toEqual({ "a.md": "neu" });
+  });
+
   it("zählt eine gelöschte Datei nicht als bearbeitet und legt sie nicht neu an", async () => {
     const { app, notes } = fakeApp({ "a.md": "alt" });
     const run = await lauf(app, notes, ["a.md"]);

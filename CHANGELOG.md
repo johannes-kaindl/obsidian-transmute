@@ -4,11 +4,19 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Security
+- "Undo" of a vault-wide replacement is restricted to what the replacement itself wrote. Versions 0.21.0 and 0.22.0 are affected: if the stored snapshot had been altered after the replacement, "Undo" could overwrite other files, also outside your vault. An altered snapshot is now refused and nothing is changed; a snapshot from an earlier session only restores visible vault content. Updating is recommended.
+- The guard that cleans model output before it is shown is hardened further.
+
 ### Added
 - Commands at Obsidian's command line interface, all of them reading only: `transmute:status`, `transmute:presets`, `transmute:candidates`, `transmute:preview` and `transmute:preset-preview`. There is no command that applies a rule; you review every match in the panel. See "Command line" in the README.
 
 ### Changed
-- Shared library: the CLI modules from code-kit 0.103.0 and obsidian-kit 0.121.0.
+- Shared library updated (obsidian-kit 0.127.1, code-kit 0.106.1).
+
+### Fixed
+- When "Undo" is refused, a notice says why and the result stays on screen with its "Undo" button, instead of the panel staying at "Restoring".
+- Settings: the connection and preset blocks have the same inner spacing as the rows around them.
 
 ## [0.22.0] — 2026-12-02
 
