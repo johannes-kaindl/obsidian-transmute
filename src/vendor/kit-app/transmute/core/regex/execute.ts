@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.126.0, src/apps/transmute/core/regex/execute.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.0, src/apps/transmute/core/regex/execute.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { Hit } from "../types";
 
 export type ExecuteResult = { hits: Hit[]; timedOut: boolean; timedOutAtLine: number | null; tooMany: boolean };

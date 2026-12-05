@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.126.0, src/apps/transmute/obsidian/view-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.0, src/apps/transmute/obsidian/view-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { setIcon } from "obsidian";
 import { versionAt, type SessionState } from "../core/session";
 import type { PresetDef, ScopeKind } from "../core/settings";

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.126.0, src/apps/transmute/obsidian/view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.0, src/apps/transmute/obsidian/view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { ItemView, MarkdownView, Notice, Scope, type WorkspaceLeaf } from "obsidian";
 import type { TransmuteSession } from "../core/session";
 import type { PresetDef, ScopeKind } from "../core/settings";
