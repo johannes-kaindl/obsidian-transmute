@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.24.0] — 2026-12-05
+
 ### Added
 
 - Review every change before it is applied to a note: "Apply" in a note or selection now opens "Review changes", where you accept, reject or comment on each change. "Don't write, revise" sends your comments to the model as the next refinement.
