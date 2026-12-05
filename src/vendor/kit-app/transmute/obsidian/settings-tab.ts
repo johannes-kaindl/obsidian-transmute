@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.0, src/apps/transmute/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.128.0, src/apps/transmute/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { App, PluginSettingTab, Setting, type Plugin, type SettingDefinitionItem } from "obsidian";
 import type { LlmConnection } from "../../../kit-obsidian/llm-connection";
 import type { PresetDef, ScopeKind, TransmuteSettings } from "../core/settings";

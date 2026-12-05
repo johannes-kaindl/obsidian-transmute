@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.0, src/apps/transmute/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.128.0, src/apps/transmute/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Transmute — UI-Texte (EN kanonisch, DE Uebersetzung; Kit-Konvention `…_STRINGS_EN/DE`). Aus obsidian-transmute `src/core/i18n/strings.ts` gehoben (Welle 42); registriert werden sie von `mountTransmute`.
 export const TRANSMUTE_STRINGS_EN = {
   "view.title": "Search and replace",
@@ -36,6 +36,7 @@ export const TRANSMUTE_STRINGS_EN = {
   "error.snapshotFailed": "The snapshot could not be written, so nothing was changed: {0}",
   "error.writeFailed": "Stopped after {0} of {1} files: {2}. Use undo to restore.",
   "error.restoreChanged": "{0} files were edited after the replacement and were left alone.",
+  "error.restoreFailed": "Undo failed, nothing was changed: {0}",
   "set.confirmThreshold": "Ask before this many files",
   "set.confirmThresholdDesc": "A vault-wide replacement above this number asks once more before writing.",
   "view.target": "Replace with",
@@ -215,6 +216,7 @@ export const TRANSMUTE_STRINGS_DE = {
   "error.snapshotFailed": "Der Snapshot ließ sich nicht schreiben, deshalb wurde nichts geändert: {0}",
   "error.writeFailed": "Nach {0} von {1} Dateien gestoppt: {2}. Mit Rückgängig wiederherstellen.",
   "error.restoreChanged": "{0} Dateien wurden nach der Ersetzung bearbeitet und blieben unangetastet.",
+  "error.restoreFailed": "Rückgängig ist fehlgeschlagen, geändert wurde nichts: {0}",
   "set.confirmThreshold": "Ab wie vielen Dateien nachfragen",
   "set.confirmThresholdDesc": "Eine vault-weite Ersetzung über dieser Zahl fragt vor dem Schreiben noch einmal nach.",
   "view.target": "Ersetzen durch",

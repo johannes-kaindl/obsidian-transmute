@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "50345bbc53bd1c887528d882b8ecf84409f4500a"
+      "ref": "0.128.0"
     },
     "code-kit": {
-      "ref": "0.106.0"
+      "ref": "0.106.1"
     }
   },
   "targets": [
@@ -51,6 +51,8 @@
         "regexp-escape",
         "fnv1a",
         "run-manifest",
+        "sha256",
+        "text-window",
         "bytes-equal",
         "is-record",
         "cli-contract"
@@ -83,7 +85,11 @@
         "endpoint-source",
         "override-guard",
         "shortcut-failure",
-        "plugin-id"
+        "plugin-id",
+        "vault-write-guard",
+        "vault-path",
+        "block-writer",
+        "note-edit"
       ],
       "rewrite": [
         [
@@ -137,6 +143,7 @@
         "main-markdown-view",
         "run-snapshot",
         "file-snapshot",
+        "write-ports",
         "path-reservation",
         "sidebar-view",
         "cli-actions"

@@ -1,16 +1,16 @@
-// vendored from obsidian-kit@0.127.0, src/apps/transmute/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.128.0, src/apps/transmute/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The plugin's actions at the Obsidian CLI (`transmute:<name>`), under the contract of the kit (`cli-actions`).
 // Every action only reads. The plugin promises that you review every match before anything is written, so the command line has previews
 // and no action that applies a rule: applying stays in the panel. Each action translates parameters into the call the panel makes and the
 // result into an answer. The answers are English and do not go through the plugin's i18n.
-import type { App, TFile } from "obsidian";
+import type { App } from "obsidian";
 import { effectiveFlags, isMultilinePattern } from "../core/regex/compile";
 import { TransmuteSession, type SessionOptions } from "../core/session";
 import { MAX_HITS, type TransmuteSettings } from "../core/settings";
 import type { Hit, RuleDraft, RuleProblem, Version } from "../core/types";
 import { clipContext } from "../../../kit/clip-context";
 import { CliActionError, cliNumberParam, cliStateText, type CliOutcome } from "../../../kit/cli-contract";
-import { cliTargetLabel, type CliAction, type CliCall } from "../../../kit-obsidian/cli-actions";
+import { cliTargetLabel, cliTargetNote, type CliAction, type CliCall } from "../../../kit-obsidian/cli-actions";
 import { listCandidates, makeReader } from "./vault-io";
 
 /** What `transmute:status` shows: settings and counts. No endpoint address, no key, no model, nothing from a note or a saved rule. */
@@ -79,13 +79,6 @@ function candidates(app: App, call: CliCall): CliOutcome {
   };
 }
 
-function targetNote(call: CliCall): TFile {
-  if (call.target?.kind !== "file") throw new CliActionError("usage", "this action needs one note", "Give path= or file=.");
-  const file = call.target.file;
-  if (file.extension !== "md") throw new CliActionError("usage", `${file.path} is not a Markdown note`, "Give a note (.md).");
-  return file;
-}
-
 /**
  * The rule against one text, through the same steps as a rule typed or loaded in the panel: a session of its own (the panel's session is not
  * touched, no model is asked), and for `allow-risky` the "Run it anyway" step, which probes the pattern on a short sample first.
@@ -135,7 +128,7 @@ async function previewRule(
   extra: Record<string, unknown> = {},
 ): Promise<CliOutcome> {
   const limit = cliNumberParam(call.values, "limit", { fallback: 50, min: 1, max: MAX_HITS, whole: true });
-  const file = targetNote(call);
+  const file = cliTargetNote(call);
   const text = await makeReader(call.app)(file.path);
   if (text === null) throw new CliActionError("failed", `${file.path} cannot be read`);
   const version = asInThePanel(rule, text, call.flags["allow-risky"] === true, {

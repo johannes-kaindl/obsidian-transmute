@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.0, src/apps/transmute/core/vault/sample.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.128.0, src/apps/transmute/core/vault/sample.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 export type SampleSource =
   | { kind: "active"; path: string }
   | { kind: "candidates"; paths: string[] }
