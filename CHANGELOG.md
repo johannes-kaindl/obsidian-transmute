@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.23.0] — 2026-12-05
+
 ### Security
 - "Undo" of a vault-wide replacement is restricted to what the replacement itself wrote. Versions 0.21.0 and 0.22.0 are affected: if the stored snapshot had been altered after the replacement, "Undo" could overwrite other files, also outside your vault. An altered snapshot is now refused and nothing is changed; a snapshot from an earlier session only restores visible vault content. Updating is recommended.
 - The guard that cleans model output before it is shown is hardened further.
