@@ -59,6 +59,10 @@ Der Grund ist ein gemessener Fehlschlag, kein Vorsichtsprinzip: `manifest.versio
 
 ## Durchläufe
 
+### 2026-12-05 — Obsidian 1.15.1, Welle 42 (Merge des Umzugs, Pin obsidian-kit 0.128.0 / code-kit 0.106.1) · **71 grün · 0 rot · 1 übersprungen · 1 nichts gemessen von 73**
+
+Stand `038fe5f`, Zweitinstanz, Fokus-Lock; dreimal dieselbe Bilanz bei Last 25 bis 89. „Renderer atmet“ blieb ohne Messung: der Lauf über die 6000 kleinen Notizen war vor der ersten Abfrage durch (0 Freigaben, Ergebnis stand). Vierter Lauf am selben `main.js` mit lokal vergrößerten Notizen (30 Zusatzzeilen je Notiz, Treiber danach zurückgesetzt, nicht committet): **72 grün · 0 rot · 1 übersprungen · 0 nichts gemessen**, 2 UI-Freigaben in 1260 ms. Ein Versuch mit 18 000 Notizen brach beim Anlegen an der Zeitüberschreitung ab (71/0/0/2, Last 89). CLI-Aktionen (5, Beschreibungen und Flags) und Befehle gleich dem Stand vor dem Merge.
+
 ### 2026-12-05 — Obsidian 1.15.1, Welle 42 (Umzug ins Kit, Pin obsidian-kit `50345bbc` = 0.127.0 plus App, code-kit 0.106.0) · **72 grün · 0 rot · 1 übersprungen · 0 nichts gemessen von 73**
 
 Zweitinstanz Port 9816, Staging-Vault als Kopie `transmute-w42` (`--vault`). Gleiche Bilanz wie am 2026-11-18. Ein Lauf am Zwischenpin (kit 0.126.0) hatte „Renderer atmet“ als nichts gemessen (71/0/1/1), die Wiederholung am selben Stand 72/0/1/0. „Abbrechen“ bleibt übersprungen.
