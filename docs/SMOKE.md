@@ -59,6 +59,10 @@ Der Grund ist ein gemessener Fehlschlag, kein Vorsichtsprinzip: `manifest.versio
 
 ## Durchläufe
 
+### 2026-12-05 — Obsidian 1.15.1, Welle 42 (Umzug ins Kit, Pin obsidian-kit `50345bbc` = 0.127.0 plus App, code-kit 0.106.0) · **72 grün · 0 rot · 1 übersprungen · 0 nichts gemessen von 73**
+
+Zweitinstanz Port 9816, Staging-Vault als Kopie `transmute-w42` (`--vault`). Gleiche Bilanz wie am 2026-11-18. Ein Lauf am Zwischenpin (kit 0.126.0) hatte „Renderer atmet“ als nichts gemessen (71/0/1/1), die Wiederholung am selben Stand 72/0/1/0. „Abbrechen“ bleibt übersprungen.
+
 ### 2026-11-18 — Obsidian 1.15.1, Welle 36 (Pin obsidian-kit 0.95.0 / code-kit 0.75.0, Makrotask-Pause) · **72 grün · 0 rot · 1 übersprungen · 0 nichts gemessen von 73**
 
 Die UI-Freigabe des Vault-Laufs ist die Kit-Pause `createMacrotaskPause` statt `setTimeout(resolve, 0)`. Gemessen in einer Zweitinstanz (Port 9763, Profil frisch, 40 aufeinanderfolgende Pausen je Arm): sichtbar 4,3 ms je `setTimeout(0)`-Pause, versteckt (Prozess per System Events versteckt, `visibilityState` hidden) 125 bis 135 ms, bei +2 s, +1 min, +5 min und +6 min gleich; die `MessageChannel`-Pause kostet in allen fünf Armen 0,005 bis 0,013 ms. Der Zähler des Punktes „Renderer atmet“ zählt jetzt Nachrichten (`null`) an einen `MessagePort`. Mutationsprobe: mit der alten `setTimeout`-Pause im Plugin ist der Punkt rot (0 UI-Freigaben in 1216 ms), mit der Kit-Pause grün (2 UI-Freigaben). Baseline davor 71 grün · 0 rot · 1 übersprungen · 1 nichts gemessen (der Punkt „Renderer atmet“ erkannte den Lauf nicht, derselbe Befund wie in den Läufen davor). „Abbrechen beendet den Lauf“ bleibt übersprungen: der Lauf ist beim Klick fertig.
