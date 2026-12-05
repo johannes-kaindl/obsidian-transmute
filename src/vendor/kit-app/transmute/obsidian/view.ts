@@ -44,8 +44,6 @@ export class TransmuteView extends ItemView {
   private editTimer: number | null = null;
   /** Getipptes, das noch nicht in der Regel steht, samt der Regel, an der es begann: übersteht ein Neuzeichnen des Editors innerhalb der Tipppause. */
   private unflushed: { base: string; patch: Partial<RuleDraft> } | null = null;
-  /** Der gezeichnete Vault-Rumpf samt dem Stand, aus dem er stammt, und den Sperren seiner Knöpfe. */
-  private vaultDrawn: { key: readonly unknown[]; el: HTMLElement; locks: [HTMLButtonElement, boolean][]; apply: HTMLButtonElement | null } | null = null;
   private readonly cheatsheet = { open: false };
   private hitFocus: HitFocus = null;
 
@@ -128,7 +126,6 @@ export class TransmuteView extends ItemView {
     this.hub = null;
     this.libraryEl = null;
     this.vaultBody = null;
-    this.vaultDrawn = null;
     this.scopeBlock = null;
   }
 
@@ -251,13 +248,7 @@ export class TransmuteView extends ItemView {
     const desk = this.desk;
     renderProblem(host, round, () => desk.acceptRisk());
     if (desk.session().scope === "vault") {
-      const kept = this.vaultDrawn;
-      if (kept !== null && this.sameVault(kept.key)) {
-        host.appendChild(kept.el);
-        this.vaultBody = kept.el;
-      } else {
-        this.vaultBody = host.createDiv({ cls: "transmute-vault-body" });
-      }
+      this.vaultBody = host.createDiv({ cls: "transmute-vault-body" });
       this.drawVaultBody(busy);
     } else {
       const focus = this.hitFocus;
@@ -270,28 +261,10 @@ export class TransmuteView extends ItemView {
     renderDiagnosis(host, round, { onDiagnose: () => desk.diagnose(), onApplyFix: () => desk.applyFix() });
   }
 
-  /** Woraus der Vault-Rumpf besteht. `expanded` wird an Ort und Stelle geändert, darum als Text. */
-  private vaultKey(): readonly unknown[] {
-    const v = this.desk.vault;
-    return [v.run, v.files, v.totalHits, v.outcome, [...v.expanded].join("\n")];
-  }
-
-  private sameVault(key: readonly unknown[]): boolean {
-    return this.vaultKey().every((part, i) => Object.is(part, key[i]));
-  }
-
-  /** Der Rumpf des Vault-Laufs: Fortschritt, Trefferliste, Knopf zum Schreiben und Ergebnis. Neu gezeichnet wird er allein (Fortschritt, Häkchen), nie die Regel. Der Rahmen zeichnet „Änderungen“ nach
-   *  einem Lauf mehrmals; bei unverändertem Stand bleibt der Rumpf stehen (gemessen 2026-12-05: dreimaliger Neubau nach jeder Vorschau, bei 6000 Dateien Sekunden). Nur die Sperren der Knöpfe werden
-   *  zurückgesetzt, denn der Rahmen sperrt im Lauf zu und gibt nie frei. */
+  /** Der Rumpf des Vault-Laufs: Fortschritt, Trefferliste, Knopf zum Schreiben und Ergebnis. Neu gezeichnet wird er allein (Fortschritt, Häkchen), nie die Regel. */
   private drawVaultBody(busy: boolean = this.desk.panelHost.busy()): void {
     const host = this.vaultBody;
     if (host === null) return;
-    const kept = this.vaultDrawn;
-    if (kept !== null && kept.el === host && this.sameVault(kept.key)) {
-      for (const [button, disabled] of kept.locks) button.disabled = disabled;
-      if (kept.apply !== null) kept.apply.disabled = busy;
-      return;
-    }
     const desk = this.desk;
     host.empty();
     renderVaultBody(host, desk.vault, {
@@ -301,14 +274,14 @@ export class TransmuteView extends ItemView {
       onSetAll: (value) => desk.setAllVault(value),
       onUndo: () => { void desk.undoVault(); },
     });
-    const locks = Array.from(host.querySelectorAll<HTMLButtonElement>("button")).map((b): [HTMLButtonElement, boolean] => [b, b.disabled === true]);
-    let apply: HTMLButtonElement | null = null;
-    if (desk.vault.run.status !== "running" && countSelected(desk.vault.files).files > 0) {
-      apply = host.createEl("button", { text: t("view.apply"), cls: "mod-cta transmute-vault-apply", attr: { type: "button" } });
-      apply.disabled = busy;
-      apply.addEventListener("click", () => desk.applyVault());
-    }
-    this.vaultDrawn = { key: this.vaultKey(), el: host, locks, apply };
+    // Der Rahmen sperrt im Lauf nur, was beim Sperren dasteht; ein Neubau aus „body“ (Häkchen) gäbe „Alle“ und „Keine“ sonst frei. Frei werden sie mit dem Neuzeichnen nach dem Lauf.
+    if (busy) for (const button of Array.from(host.querySelectorAll<HTMLButtonElement>("button"))) button.disabled = true;
+    if (desk.vault.run.status === "running") return;
+    const counted = countSelected(desk.vault.files);
+    if (counted.files === 0) return;
+    const apply = host.createEl("button", { text: t("view.apply"), cls: "mod-cta transmute-vault-apply", attr: { type: "button" } });
+    apply.disabled = busy;
+    apply.addEventListener("click", () => desk.applyVault());
   }
 
   /** Neue Kandidaten: die Bedienteile neu, und falls ein Filterfeld den Fokus hält (dann verschiebt der Rahmen das), wenigstens Zahl und Knopf sofort. */
