@@ -65,12 +65,12 @@ for (let i = 0; i < count; i++) {
 
 // Zwei Sonderfaelle, die im GUI-Durchlauf regelmaessig etwas finden.
 writeFileSync(
-  join(out, "10_Notizen", "Sonderzeichen & Klammern (v2).md"),
+  join(out, ORDNER[0], "Sonderzeichen & Klammern (v2).md"),
   "---\nstatus: aktiv\n---\n\nalte Schreibweise mit Sonderzeichen im Dateinamen.\n",
   "utf8",
 );
 writeFileSync(
-  join(out, "90_Archiv", "Ohne Treffer.md"),
+  join(out, "Archiv", "Ohne Treffer.md"),
   "---\nstatus: ruht\n---\n\nHier steht nichts dergleichen.\n",
   "utf8",
 );
