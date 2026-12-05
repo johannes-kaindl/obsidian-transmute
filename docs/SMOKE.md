@@ -59,6 +59,12 @@ Der Grund ist ein gemessener Fehlschlag, kein Vorsichtsprinzip: `manifest.versio
 
 ## Durchläufe
 
+### 2026-12-05 — Obsidian 1.15.1, Welle 42 (Runde A, Pin obsidian-kit 0.130.0 / code-kit 0.108.0) · **84 grün · 0 rot · 1 übersprungen · 0 nichts gemessen von 85**
+
+Stand `1e577ee`, Zweitinstanz, frisches Profil, eigener Staging-Vault (`lab:vault --notes 400`, `--vault`). Neu im Treiber: PR1–PR5 (Prüfdialog), ST1–ST4 (Stände), LF1–LF3 (Läufe). „Abbrechen beendet den Lauf“ bleibt übersprungen.
+
+Zusätzlich eine einmalige Probe an einem eigenen Vault mit einem Lauf, den der Build von 0.23.0 geschrieben hat: Der neue Stand listet ihn unter „Saved runs“ und holt beide Dateien zurück. Eine Latin-1-Notiz darin hatte 0.23.0 beim Ersetzen beschädigt (Byte `fc` wurde `ef bf bd`); zurück kommt nur dieser beschädigte Text. Der neue Stand schreibt bei einem Lauf, der eine solche Notiz enthält, nichts; nach dem Abwählen läuft er über die übrigen.
+
 ### 2026-12-05 — Obsidian 1.15.1, Welle 42 (Merge des Umzugs, Pin obsidian-kit 0.128.0 / code-kit 0.106.1) · **71 grün · 0 rot · 1 übersprungen · 1 nichts gemessen von 73**
 
 Stand `038fe5f`, Zweitinstanz, Fokus-Lock; dreimal dieselbe Bilanz bei Last 25 bis 89. „Renderer atmet“ blieb ohne Messung: der Lauf über die 6000 kleinen Notizen war vor der ersten Abfrage durch (0 Freigaben, Ergebnis stand). Vierter Lauf am selben `main.js` mit lokal vergrößerten Notizen (30 Zusatzzeilen je Notiz, Treiber danach zurückgesetzt, nicht committet): **72 grün · 0 rot · 1 übersprungen · 0 nichts gemessen**, 2 UI-Freigaben in 1260 ms. Ein Versuch mit 18 000 Notizen brach beim Anlegen an der Zeitüberschreitung ab (71/0/0/2, Last 89). CLI-Aktionen (5, Beschreibungen und Flags) und Befehle gleich dem Stand vor dem Merge.
