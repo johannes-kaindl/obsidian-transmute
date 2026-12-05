@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.130.0, src/apps/transmute/obsidian/snapshot-io.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.131.0, src/apps/transmute/obsidian/snapshot-io.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { App } from "obsidian";
 import type { RuleDraft } from "../core/types";
 import { getLang, t } from "../../../kit/i18n";

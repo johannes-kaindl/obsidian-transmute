@@ -14,16 +14,16 @@ describe("main.ts", () => {
     app.vault.adapter = { exists: () => Promise.resolve(false), list: () => Promise.resolve({ files: [], folders: [] }), read: () => Promise.resolve("") };
     const Ctor = TransmutePlugin as unknown as new (a: unknown, m: unknown) => TransmutePlugin;
     const plugin = new Ctor(app, { id: "transmute", name: "Transmute", version: "0", minAppVersion: "1.15.1" });
-    const seam = plugin as unknown as { loadData: () => Promise<unknown>; saveData: () => Promise<void>; commands: { id: string }[]; views: Record<string, unknown>; settingTabs: unknown[]; settings: unknown; llm: unknown; sessionInstance: unknown; cliHandlers: Record<string, unknown> };
+    const seam = plugin as unknown as { loadData: () => Promise<unknown>; saveData: () => Promise<void>; commands: { id: string }[]; views: Record<string, unknown>; settingTabs: unknown[]; settings: unknown; llm: unknown; desk: unknown; cliHandlers: Record<string, unknown> };
     seam.loadData = () => Promise.resolve({});
     seam.saveData = () => Promise.resolve();
     await plugin.onload();
-    expect(seam.commands.map((c) => c.id)).toEqual(["open-panel", "reset-panel", "file-versions", "restore-run"]);
+    expect(seam.commands.map((c) => c.id)).toEqual(["open-panel", "reset-panel", "toggle-thinking", "file-versions", "restore-run"]);
     expect(Object.keys(seam.views)).toEqual(["transmute-panel"]);
     expect(seam.settingTabs).toHaveLength(1);
     expect(seam.settings).toBeDefined();
     expect(seam.llm).toBeDefined();
-    expect(seam.sessionInstance).toBeDefined();
+    expect(seam.desk).toBeDefined();
     // Obsidian-CLI: Status und vier lesende Aktionen sind angemeldet, der Status haelt den Vertrag, jede Aktion lehnt einen unbekannten Parameter ab.
     const actions = ["status", "presets", "candidates", "preview", "preset-preview"];
     expect(Object.keys(seam.cliHandlers)).toEqual(actions.map((a) => `transmute:${a}`));

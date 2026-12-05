@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.130.0, src/apps/transmute/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.131.0, src/apps/transmute/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { mergeSettings } from "../../../kit/settings";
 import { fillMissingRowModels, migrateEndpointList, type EndpointConfig } from "../../../kit/endpoint_config";
 import type { EndpointChoice } from "../../../kit/endpoint-source";
@@ -36,6 +36,8 @@ export type TransmuteSettings = {
   confirmThreshold: number;
   /** In den Einstellungen angelegt, in der Sidebar per Klick abfeuerbar. */
   presets: PresetDef[];
+  /** Eintrag in der Statusleiste, solange ein Lauf ohne Fenster läuft oder sein Ergebnis wartet (UI-STANDARD §8, Vorgabe an). */
+  showStatusBar: boolean;
 };
 
 /**
@@ -58,6 +60,7 @@ export const DEFAULT_SETTINGS: TransmuteSettings = {
   showTargetField: false,
   confirmThreshold: 50,
   presets: [],
+  showStatusBar: true,
 };
 
 export function loadSettings(raw: unknown): TransmuteSettings {
@@ -85,7 +88,8 @@ export function loadSettings(raw: unknown): TransmuteSettings {
         ...(rawChoice.model ? { model: String(rawChoice.model) } : {}),
       }
     : {};
-  return { ...merged, endpoints: fillMissingRowModels(migrateEndpointList(undefined, rawList), legacyModel), presets, choice, request: migrateRequest(raw) };
+  const showStatusBar = typeof merged.showStatusBar === "boolean" ? merged.showStatusBar : DEFAULT_SETTINGS.showStatusBar;
+  return { ...merged, endpoints: fillMissingRowModels(migrateEndpointList(undefined, rawList), legacyModel), presets, choice, request: migrateRequest(raw), showStatusBar };
 }
 
 /** `request` aus der data.json — und die beiden Einstellungen, die der Verbindungs-Tausch (Welle 15) abloest:

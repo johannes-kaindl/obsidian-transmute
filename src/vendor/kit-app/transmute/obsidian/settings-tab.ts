@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.130.0, src/apps/transmute/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.131.0, src/apps/transmute/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { App, PluginSettingTab, Setting, type Plugin, type SettingDefinitionItem } from "obsidian";
 import type { LlmConnection } from "../../../kit-obsidian/llm-connection";
 import type { PresetDef, ScopeKind, TransmuteSettings } from "../core/settings";
@@ -6,12 +6,15 @@ import { t } from "../../../kit/i18n";
 import { settingBodyHost } from "../../../kit-obsidian/setting-body-host";
 import { getLang } from "../../../kit/i18n";
 import { githubHelpUrls, helpSettingDefinition } from "../../../kit-obsidian/help-setting";
+import { statusBarSettingDefinition } from "../../../kit-obsidian/status-bar-item";
 
 /** Was der Tab von der App braucht (Welle 42: die Einstellungen liegen in `TransmuteApp`, nicht mehr in der Plugin-Klasse). */
 export interface TransmuteSettingsHost {
   settings: TransmuteSettings;
   llm: LlmConnection;
   saveSettings(): Promise<void>;
+  /** Der Schalter „Statusleiste“ wurde umgelegt (Eintrag anlegen oder abhängen). */
+  setStatusBar?(on: boolean): void;
 }
 
 type ControlDef = {
@@ -86,6 +89,15 @@ export class TransmuteSettingTab extends PluginSettingTab {
           { name: t("set.budgetMs"), desc: t("set.budgetMsDesc"), control: { type: "number", key: "budgetMs", min: 200 } },
           { name: t("set.confirmThreshold"), desc: t("set.confirmThresholdDesc"), control: { type: "number", key: "confirmThreshold", min: 1 } },
           { name: t("set.showTargetField"), desc: t("set.showTargetFieldDesc"), control: { type: "toggle", key: "showTargetField" } },
+          statusBarSettingDefinition({
+            value: this.owner.settings.showStatusBar,
+            strings: { lang: getLang() === "de" ? "de" : "en" },
+            onChange: async (value) => {
+              this.owner.settings.showStatusBar = value;
+              this.owner.setStatusBar?.(value);
+              await this.owner.saveSettings();
+            },
+          }) as ItemDef,
         ],
       },
       {

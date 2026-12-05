@@ -6,14 +6,22 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
-- Review every change before it is applied to a note: "Apply" in a note or selection now opens "Review changes", where you accept, reject or comment on each change. "Don't write, revise" sends your comments to the model as the next refinement.
-- "Versions of this file": the whole note is saved before every apply. The command "Versions of this file" or the "Versions" button next to "Working on" shows the saved versions, compares them and restores one.
+- A run can be stopped, and the model's answer and thinking appear while they arrive. One run at a time; a run keeps going when you close the panel.
+- Every instruction or hand edit is kept as a round you can go back to. A saved pattern from the library adds a round instead of replacing what you had.
+- The command "Toggle thinking" and a status bar item that shows a running request (can be switched off in the settings).
+- Review every change before it is applied to a note: "Apply" in a note or selection now opens "Review changes", where you accept, reject or comment on each change. "Don't write, revise" puts your comments into the instruction field, from where you send them as the next refinement.
+- "Versions of this file": the whole note is saved before every apply. The command "Versions of this file" or the button in the panel footer shows the saved versions, compares them and restores one.
 - "Saved runs": the snapshots of vault-wide replacements, including those of earlier versions, are listed and can be restored, with the command "Restore a run" or the "Saved runs" link in the vault scope.
 
 ### Changed
 
+- The panel uses the same request window as the sibling plugins: target and "New" at the top, model line, instruction field, and a footer with "Apply", "Copy pattern", the versions of the file and "Discard".
+- Matches in a note or selection are shown as a checklist with "Replace" and "Keep". Review comments are put into the instruction field; you send them yourself.
+- The command "Reset search and replace" asks before it clears the rounds. After "Apply" the rule stays; "New" clears it.
+- The model reads a note with open CriticMarkup suggestions as if they had been rejected; matching, review and writing use the note as it is.
+- An unusable model answer stays visible in the answer area.
 - "Undo" after a vault-wide replacement opens the dialog "Restore a run" with a checkbox per file. A file you edited since the replacement is not ticked and says why; if you tick it, its current content is saved before it is overwritten.
-- Internal: the code of the plugin now lives in the shared library obsidian-kit and is copied into this repository at a pinned version (obsidian-kit 0.130.0, code-kit 0.108.0). Settings and command line actions are unchanged.
+- Internal: the code of the plugin now lives in the shared library obsidian-kit and is copied into this repository at a pinned version (pinned in `tools/kit-sync.json`). Command line actions are unchanged.
 
 ### Fixed
 

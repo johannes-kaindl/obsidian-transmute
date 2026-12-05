@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.130.0, src/apps/transmute/core/regex/evaluate.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.131.0, src/apps/transmute/core/regex/evaluate.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { Hit, RuleDraft, RuleProblem } from "../types";
 import { compileRule, isMultilinePattern } from "./compile";
 import { runRule } from "./execute";

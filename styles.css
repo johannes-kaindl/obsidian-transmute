@@ -1,4 +1,4 @@
-/* Transmute — styles. Kopie der Kit-Konstante TRANSMUTE_CSS (obsidian-kit 0.130.0, src/apps/transmute/styles.ts); nicht hier aendern, sondern im Kit, dann `npm run styles`. */
+/* Transmute — styles. Kopie der Kit-Konstante TRANSMUTE_CSS (obsidian-kit 0.131.0, src/apps/transmute/styles.ts); nicht hier aendern, sondern im Kit, dann `npm run styles`. */
 /* Nur Theme-CSS-Variablen (UI-STANDARD). Kein Styling auf .setting-item*, kein !important. */
 
 .transmute-panel {
@@ -28,20 +28,6 @@
   font-weight: var(--font-semibold);
 }
 
-.transmute-instruction,
-.transmute-refine textarea {
-  width: 100%;
-  resize: vertical;
-  min-height: 4.5em;
-  font-family: var(--font-text);
-  font-size: var(--font-ui-small);
-  line-height: var(--line-height-tight);
-}
-
-.transmute-refine {
-  margin-top: var(--size-4-2);
-}
-
 .transmute-label {
   font-size: var(--font-ui-smaller);
   color: var(--text-muted);
@@ -51,41 +37,10 @@
   width: 100%;
 }
 
-.transmute-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--size-4-2);
-}
-
 .transmute-pinned {
   color: var(--text-muted);
   font-size: var(--font-smaller);
   margin-bottom: var(--size-4-2);
-}
-
-.transmute-pattern {
-  padding: var(--size-4-2);
-  border-radius: var(--radius-s);
-  background-color: var(--background-secondary);
-}
-
-.transmute-pattern code {
-  font-family: var(--font-monospace);
-  font-size: var(--font-smaller);
-  word-break: break-all;
-}
-
-.transmute-replacement {
-  display: flex;
-  gap: var(--size-4-2);
-  align-items: baseline;
-  margin-top: var(--size-4-1);
-}
-
-.transmute-replacement-label {
-  color: var(--text-muted);
-  font-size: var(--font-smaller);
-  flex-shrink: 0;
 }
 
 .transmute-explanation {
@@ -101,14 +56,6 @@
 
 .transmute-empty {
   color: var(--text-muted);
-}
-
-.transmute-hits-head {
-  display: flex;
-  align-items: baseline;
-  gap: var(--size-4-2);
-  color: var(--text-muted);
-  font-size: var(--font-smaller);
 }
 
 .transmute-link {
@@ -127,36 +74,6 @@
   gap: var(--size-4-2);
   max-height: 50vh;
   overflow-y: auto;
-}
-
-.transmute-hit {
-  display: flex;
-  gap: var(--size-4-2);
-  align-items: flex-start;
-  padding-bottom: var(--size-4-2);
-  border-bottom: 1px solid var(--background-modifier-border);
-}
-
-.transmute-hit-body {
-  flex: 1;
-  min-width: 0;
-}
-
-.transmute-lineno {
-  color: var(--text-faint);
-  font-size: var(--font-smallest);
-}
-
-.transmute-before,
-.transmute-after {
-  font-family: var(--font-monospace);
-  font-size: var(--font-smaller);
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-.transmute-before {
-  color: var(--text-muted);
 }
 
 /* Kit-Redline (obsidian-kit src/obsidian/redline.ts, REDLINE_CSS, 0.89.0): Treffer und Ersetzung als Textton plus Form, ohne Hintergrundflaeche. */
@@ -206,99 +123,8 @@
 .theme-dark .okit-redline-del[data-author="0"], .theme-dark .okit-redline-ins[data-author="0"] { color: color-mix(in srgb, var(--color-blue) 75%, var(--text-normal)); }
 .theme-dark .okit-redline-del[data-author="5"], .theme-dark .okit-redline-ins[data-author="5"] { color: color-mix(in srgb, var(--color-pink) 90%, var(--text-normal)); }
 
-.transmute-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--size-2-3);
-}
-
-.transmute-actions button {
-  flex: 1 1 auto;
-  min-width: fit-content;
-}
-
-.transmute-error {
-  color: var(--text-error);
-}
-
-.transmute-error pre {
-  white-space: pre-wrap;
-  font-size: var(--font-smallest);
-  color: var(--text-muted);
-}
-
-.transmute-busy {
-  display: flex;
-  align-items: baseline;
-  gap: var(--size-4-2);
-  color: var(--text-muted);
-}
-
-.transmute-busy .svg-icon {
-  animation: transmute-spin 1s linear infinite;
-  flex-shrink: 0;
-}
-
 /* Ohne Bewegung bleibt das Symbol stehen — die Meldung traegt die Information ohnehin. */
-@media (prefers-reduced-motion: reduce) {
-  .transmute-busy .svg-icon {
-    animation: none;
-  }
-}
-
-@keyframes transmute-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.transmute-versions {
-  display: flex;
-  flex-direction: column;
-  gap: var(--size-2-1);
-  margin-bottom: var(--size-4-2);
-}
-
-.transmute-version {
-  display: flex;
-  align-items: baseline;
-  gap: var(--size-4-1);
-  width: 100%;
-  text-align: left;
-  padding: var(--size-2-2) var(--size-4-1);
-  background-color: transparent;
-  box-shadow: none;
-  font-size: var(--font-smaller);
-  color: var(--text-muted);
-}
-
-.transmute-version.is-active {
-  background-color: var(--background-modifier-hover);
-  color: var(--text-normal);
-}
-
-.transmute-version-no {
-  color: var(--text-faint);
-  flex-shrink: 0;
-}
-
-.transmute-version-label {
-  flex-grow: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.transmute-version-count {
-  color: var(--text-faint);
-  flex-shrink: 0;
-}
-
 /* Behaelter der Modellzeile (Kit-Baustein, MODEL_BAR_CSS unten): steht ueber dem Arbeitsbereich und bekommt dieselben Seitenraender. */
-.transmute-model-host {
-  padding: var(--size-4-3) var(--size-4-4) 0;
-}
-
 /* Denk-Knopf: Kit-Baustein (THINKING_CONTROL_CSS, obsidian-kit 0.89.0, wortgleich kopiert — Kit-Vertrag). */
 .okit-thinking-control { display: inline-flex; align-items: center; }
 .okit-thinking-toggle {
@@ -315,21 +141,7 @@
 .okit-thinking-icon { display: inline-flex; align-items: center; margin-inline-end: var(--size-2-1); color: var(--icon-color); }
 .okit-thinking-icon svg { width: var(--icon-xs); height: var(--icon-xs); }
 
-.transmute-history-label {
-  color: var(--text-faint);
-  font-size: var(--font-smallest);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  margin-bottom: var(--size-2-2);
-}
-
 /* --- 0.3.0: Regel-Formular --------------------------------------------- */
-
-.transmute-regex-row {
-  display: flex;
-  gap: var(--size-4-1);
-  align-items: center;
-}
 
 .transmute-regex,
 .transmute-replacement-input {
@@ -424,12 +236,6 @@
 
 /* --- 0.3.0: Regel-Formular --------------------------------------------- */
 
-.transmute-regex-row {
-  display: flex;
-  gap: var(--size-4-1);
-  align-items: center;
-}
-
 .transmute-regex,
 .transmute-replacement-input {
   width: 100%;
@@ -471,13 +277,6 @@
 .transmute-manual-link {
   display: block;
   margin-top: var(--size-2-2);
-}
-
-.transmute-presets {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--size-4-2);
-  margin-top: var(--size-4-2);
 }
 
 .transmute-preset-btn {
@@ -561,16 +360,6 @@
 .transmute-cheat-row code {
   min-width: 5em;
   flex-shrink: 0;
-}
-
-.transmute-reasoning {
-  margin: var(--size-4-2) 0;
-}
-
-.transmute-reasoning pre {
-  white-space: pre-wrap;
-  font-size: var(--font-ui-smaller);
-  color: var(--text-muted);
 }
 
 .transmute-diagnosis {
@@ -983,12 +772,6 @@ button.okit-hub-more.is-hidden { display: none; }
 @container okit-model-bar (width < 340px) { .okit-model-bar .okit-thinking-control select { width: calc(var(--size-2-3) + var(--size-4-6) + 1.2em); min-width: 0; padding-inline: var(--size-2-3) var(--size-4-6); text-overflow: clip; } }
 @container okit-model-bar (width < 200px) { .okit-model-bar-row { flex-wrap: wrap; } }
 .okit-model-bar-status { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; white-space: nowrap; }
-
-/* Denktext des Modells: ein vom Wächter gekappter Link (ohne href) sieht aus wie Text. Die zwei Regeln von STREAM_AREA_CSS (obsidian-kit 0.72.0,
-   dort unter .okit-stream-body) mit eigenem Vorfahren; ein Link mit href bleibt unverändert. */
-.transmute-reasoning-body a:not([href]) { color: inherit; text-decoration: none; cursor: inherit; }
-.transmute-reasoning-body a.external-link:not([href]) { background-image: none; padding-right: 0; }
-
 /* Kit-Status-Indikator (obsidian-kit src/obsidian/status-indicator.ts, STATUS_INDICATOR_CSS, 0.95.0): von request-section mitgezogen. */
 .okit-status { display: flex; gap: var(--size-2-2); align-items: center; font-size: var(--font-ui-small); color: var(--text-muted); }
 .okit-status-icon { display: inline-flex; align-items: center; }
@@ -1459,7 +1242,284 @@ textarea.okit-prompt-field { resize: vertical; min-height: calc(var(--size-4-12)
 .okit-prompt-field[aria-invalid="true"]:focus { box-shadow: 0 0 0 2px var(--text-error); }
 /* Die Meldung ist Text (der zweite Kanal neben der Randfarbe); leer behält sie ihren Platz nicht, der Dialog darf beim ersten Fehler wachsen. */
 .okit-prompt-error { margin: var(--size-4-1) 0 0; color: var(--text-error); font-size: var(--font-ui-small); }
-.okit-prompt-error:empty { display: none; }.transmute-pinned-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--size-4-2); }.transmute-runs-link { align-self: flex-start; }
+.okit-prompt-error:empty { display: none; }/* Auftrags-Fenster (buildPromptPanel) samt seinen Bausteinen; die eigenen Regeln dazu stehen darunter. */
+/* Auftrags-Fenster (buildPromptPanel): nur Theme-Variablen und Obsidians Größenvariablen. Die Kit-Bausteine darin (Modellzeile, Antwortbereich, Rundenliste, Status) bringen ihr Aussehen aus ihren eigenen Konstanten mit. */
+/* Obsidian blendet is-hidden nicht global aus: jeder Baustein setzt die Regel selbst. */
+.okit-prompt-panel .is-hidden {
+  display: none;
+}
+
+/* Zahlenfeld am Handy (iPhone, gemessen 2026-11-05): Die Dezimaltastatur hat keine Fertig-Taste und Obsidian verkleinert das Blatt der Seitenleiste nicht, Übernehmen lag unter der Tastatur. Der Abstand
+   unten in Höhe der Tastatur macht den Rest erreichbar (keyboard-height ist 0px, solange keine Tastatur offen ist). Vier Klassen schlagen Obsidians workspace-leaf-content view-content. */
+.is-mobile .workspace-leaf-content .view-content.okit-prompt-panel-host {
+  padding-bottom: max(var(--size-4-8), var(--safe-area-inset-bottom, 0px), var(--keyboard-height, 0px));
+}
+
+.okit-prompt-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+}
+
+.okit-prompt-panel-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+}
+
+.okit-prompt-panel-target {
+  font-weight: var(--font-semibold);
+  overflow-wrap: anywhere;
+}
+
+.okit-prompt-panel-hint {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.okit-prompt-panel-hint:empty {
+  display: none;
+}
+
+.okit-prompt-panel-notices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+}
+
+.okit-prompt-panel-notices:empty {
+  display: none;
+}
+
+.okit-prompt-panel-controls:empty {
+  display: none;
+}
+
+.okit-prompt-panel-queue:empty {
+  display: none;
+}
+
+/* Der Editor-Slot (Eingabefelder, die beim Tippen stehen bleiben). */
+.okit-prompt-panel-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+}
+
+.okit-prompt-panel-editor:empty {
+  display: none;
+}
+
+/* Der Kopier-Knopf unter der Antwort (Station 4); sein Aussehen und die Tippfläche am Handy bringt COPY_BUTTON_CSS mit. */
+.okit-prompt-panel-answer-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.okit-prompt-panel-accept-hints {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-1);
+}
+
+.okit-prompt-panel-accept-hint {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Der Hinweis ist ein Knopf, sieht aber aus wie eine Zeile Text: Obsidians Knopfregeln (button not clickable-icon, Hover) setzen Höhe, Rand, Grund und Schatten, deshalb drei Selektorteile. Der Fokusring bleibt (Tastatur). */
+.okit-prompt-panel-end button.okit-prompt-panel-accept-hint {
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  text-align: start;
+  cursor: pointer;
+}
+
+.okit-prompt-panel-end button.okit-prompt-panel-accept-hint:hover {
+  background: transparent;
+  color: var(--text-normal);
+}
+
+.okit-prompt-panel-end button.okit-prompt-panel-accept-hint:focus-visible {
+  box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
+}
+
+.okit-prompt-panel-end button.okit-prompt-panel-accept-hint.is-open {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+/* Ein leerer Hinweis ist weder sichtbar noch fokussierbar: dieselbe Kette wie die Regel oben (drei Selektorteile), sonst gewinnt deren display block (Welle 38, Teil C). Der Rahmen setzt zusätzlich hidden und disabled. */
+.okit-prompt-panel-end button.okit-prompt-panel-accept-hint:empty,
+.okit-prompt-panel-end button.okit-prompt-panel-accept-hint[hidden] {
+  display: none;
+}
+
+.okit-prompt-panel-input {
+  width: 100%;
+  resize: vertical;
+}
+
+.okit-prompt-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+}
+
+.okit-prompt-panel-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+}
+
+.okit-prompt-panel-empty,
+.okit-prompt-panel-empty-endpoint {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+  padding: var(--size-4-2) var(--size-4-3);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.okit-prompt-panel-empty-detail {
+  color: var(--text-faint);
+}
+
+.okit-prompt-panel-example {
+  height: auto;
+  white-space: normal;
+  text-align: start;
+}
+
+/* Der Antwortbereich schrumpft nicht unter sechs Zeilen: in einer Spalte mit viel Inhalt (Vorschau, Änderungen, zwei Runden) fiele er sonst auf den Streifen der Statuszeile zusammen, und deren Inhalt
+   ragte über die Box (gemessen in 3d-codeblocks, Welle 23). Die Obergrenze hält ihn klein, der Rumpf des Antwortbereichs rollt selbst. */
+.okit-prompt-panel-stream {
+  min-height: 6em;
+  max-height: 16em;
+}
+
+/* Im Leerlauf (kein Lauf, kein Puffer) steht der Antwortbereich nur noch als Lesebereich im Baum: ein Pixel, unsichtbar, ohne Platz im Fluss (clip-path ist eine Store-Warnung, deshalb Deckkraft 0). Display none liesse die Ansage beim ersten Lauf unzuverlässig aus (aria-live). */
+.okit-prompt-panel-stream.is-idle {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  max-height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  opacity: 0;
+  white-space: nowrap;
+}
+
+.okit-prompt-panel-preview-caption {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  margin-bottom: var(--size-4-1);
+}
+
+/* Die Knopfzeile klebt unten: Übernehmen und Verwerfen bleiben bei langem Inhalt erreichbar, die Sperrgründe stehen mit darin, je eine Zeile (der volle Text steht im DOM und am Knopf über aria-describedby).
+   Sie trägt den Hintergrund des Blatts, auf dem das Fenster liegt (Schublade am Telefon, Seitenleiste, Tab), reicht über die ganze Breite des rollenden Bereichs und bis an seinen unteren Rand: der Rahmen misst
+   das am nächsten deckenden und am rollenden Vorfahren und setzt die Custom Properties (measureEndFit, Welle 38, Teil A); ohne Messung gelten die Vorgaben. */
+.okit-prompt-panel-end {
+  position: sticky;
+  bottom: calc(-1 * var(--okit-prompt-panel-end-bottom, 0px));
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-1);
+  margin-left: calc(-1 * var(--okit-prompt-panel-end-left, 0px));
+  margin-right: calc(-1 * var(--okit-prompt-panel-end-right, 0px));
+  padding: var(--size-4-2) var(--okit-prompt-panel-end-right, 0px) calc(var(--size-4-2) + var(--okit-prompt-panel-end-pad-bottom, 0px)) var(--okit-prompt-panel-end-left, 0px);
+  background: var(--okit-prompt-panel-end-bg, var(--background-primary));
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+/* Ohne Runde gibt es keine Fußzeile (der Rahmen setzt hidden): die Regel oben setzt display flex und schlüge sonst das hidden des Browsers. */
+.okit-prompt-panel-end[hidden] {
+  display: none;
+}
+
+/* Am Telefon nähme die klebende Zeile mehr als ein Fünftel des Blatts: sie steht am Ende des Inhalts (der Rahmen setzt is-static). */
+.okit-prompt-panel-end.is-static {
+  position: static;
+}
+
+/* Ohne Runde steht in der Fußzeile nur „Stände“: sie klebt nicht (sie läge sonst über den Bedienteilen), und die gesperrten Wege samt Hinweisen sind weg. */
+.okit-prompt-panel-end.is-only-stands {
+  position: static;
+}
+
+.okit-prompt-panel-end.is-only-stands .okit-prompt-panel-ways > :not(.okit-prompt-panel-stands),
+.okit-prompt-panel-end.is-only-stands .okit-prompt-panel-accept-hints {
+  display: none;
+}/* Host-Abstand im Hauptbereich auf dem Handy (0.76.0, Befund der Realprobe am iPhone: 215 px leere Fläche zwischen Senden und Tastatur). Die schwebende Navigationsleiste liegt über dem unteren Rand und braucht Platz
+   (--navbar-height plus die echte Safe-Area); bei offener Tastatur verkleinert Obsidian den App-Container selbst und die Leiste ist weg, dann braucht der Host nichts. Zwei Fallen: Obsidian setzt bei offener Tastatur
+   die Variable --safe-area-inset-bottom auf die Tastaturhöhe (328 px, darum env() statt der Variable: es bleibt der echte Wert), und es gibt keine Tastaturklasse, nur --keyboard-height (0px, offen die Tastaturhöhe):
+   die Zehn macht daraus einen Schalter (Leiste plus Safe-Area sind unter 100 px, 10 x Tastaturhöhe weit darüber, max() fängt es bei 0 ab). Mit der Host-Klasse und vier Klassen: die Regel schlägt Obsidians
+   .workspace-leaf-content .view-content (max(var(--safe-area-inset-bottom), var(--size-4-8))), die bei offener Tastatur selbst 328 px ergäbe. Nur im Hauptbereich; in einer Seitenleiste deckt die Schublade die Leiste ab.
+   Ungemessen: eine angedockte (nicht schwebende) Leiste, dort bleibt Obsidians Regel.
+   Mindestabstand seit Welle 39 (kw39b Teil C): Obsidian legt die schwebende Leiste um --navbar-bottom-offset minus 2 px über den Rand, und der ist max(var(--safe-area-inset-bottom), var(--size-4-3))
+   (gemessen im Paket 1.15.1 und im geladenen CSS der Zweitinstanz). Ohne Home-Leiste (iPhone SE, Android: Safe-Area 0) schwebt die Leiste also 10 px über dem Rand, die Reserve mit env() allein
+   war 52 statt 62 px, die Fußzeile lag 10 px unter der Leiste (Pilot model-bar-hinweis, 390 x 760 und 390 x 560). Darum max(env(), --size-4-3): am iPhone mit Home-Leiste (34 px) bleibt die Reserve 86 px wie in der
+   Realprobe, ohne Home-Leiste 64 px. Die Emulation setzt nur die Variable auf 34 px (body.emulate-mobile), env() bleibt dort 0: ein Pilot stellt die Variable auf env() zurück, sonst misst er ein Gerät, das es nicht gibt. */
+.is-mobile.is-floating-nav .mod-root .view-content.okit-chat-host { box-sizing: border-box; padding-bottom: max(0px, calc(var(--navbar-height) + max(env(safe-area-inset-bottom), var(--size-4-3)) - 10 * var(--keyboard-height, 0px))); }.okit-stream { display: flex; flex-direction: column; min-height: 0; gap: var(--size-4-2); }
+.okit-stream-body {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto;
+  font-size: var(--font-ui-small); line-height: var(--line-height-normal);
+}
+/* Rollt der Wirt selbst, ist der Body KEIN eigener Scroll-Container — sonst entstuende
+   ein zweiter Rollbereich im ersten. Wird per Wurzelklasse geschaltet, nicht vom Consumer. */
+.okit-stream--host-scroll .okit-stream-body { flex: 0 0 auto; min-height: auto; overflow-y: visible; }
+.okit-stream-block > :first-child { margin-top: 0; }
+.okit-stream-block > :last-child { margin-bottom: 0; }
+/* Ein gekappter Link (der Wächter hat das href entfernt, Klasse und Pfeil-Icon blieben) sieht nicht mehr nach Link aus: Textfarbe, kein Unterstrich, kein Zeiger, kein Icon. Beide Selektoren
+   tragen :not([href]), ein Link mit href ändert sich nicht (gemessen in Welle 28, Pilot link-schutz P13: berechnete Werte mit und ohne die Regel, ohne !important). */
+.okit-stream-body a:not([href]) { color: inherit; text-decoration: none; cursor: inherit; }
+.okit-stream-body a.external-link:not([href]) { background-image: none; padding-right: 0; }
+/* overflow-wrap: eine lange Zeile ohne Leerzeichen (JSON im Antwort-Tail) lief rechts aus dem Panel (3d-codeblocks, Welle 23). */
+.okit-stream-tail { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-muted); }
+.okit-stream-status {
+  flex: 0 0 auto;
+  display: flex; align-items: center; gap: var(--size-4-1);
+  font-size: var(--font-ui-smaller); color: var(--text-muted);
+}
+.okit-stream-reasoning {
+  flex: 0 0 auto;
+  font-size: var(--font-ui-smaller); color: var(--text-muted);
+}
+.okit-stream-reasoning > summary { cursor: var(--cursor); color: var(--text-faint); }
+/* Der Kopier-Knopf sitzt IN der Zusammenfassung, bleibt inline und nimmt der Zeile keine Höhe. Sein Aussehen steht in COPY_BUTTON_CSS (Baustein createCopyButton), die der Konsument einmal selbst kopiert. */
+.okit-stream-reasoning-copy { display: inline-flex; vertical-align: middle; margin-inline-start: var(--size-4-2); }
+.okit-stream-reasoning > pre {
+  max-height: 12em; overflow-y: auto; white-space: pre-wrap;
+  background: var(--background-secondary); padding: var(--size-4-2);
+}
+/* Ein leerer Slot bleibt Flex-Item und kostet einen gap — spürbar bei einem Wirt, der die
+   Statuszeile nicht nutzt (Befund aus der ersten Adoption, 2026-09-11). */
+.okit-stream-status:empty, .okit-stream-reasoning-slot:empty { display: none; }.okit-copy-button { color: var(--text-faint); height: auto; padding: var(--size-2-1) var(--size-2-2); }
+.okit-copy-button.is-copied { color: var(--text-success); }
+.okit-copy-button .svg-icon { width: var(--icon-xs); height: var(--icon-xs); }
+.is-mobile .okit-copy-button { position: relative; }
+.is-mobile .okit-copy-button::after { content: ""; position: absolute; top: 50%; left: 50%; width: calc(var(--size-4-10) + var(--size-4-1)); height: calc(var(--size-4-10) + var(--size-4-1)); transform: translate(-50%, -50%); }
+/* Regel-Felder im Editor-Platz und Auskunft im Vorschau-Platz: untereinander mit dem Abstand des Fensters. */
+.transmute-rule, .transmute-hits, .transmute-vault-body { display: flex; flex-direction: column; gap: var(--size-4-2); min-width: 0; }
+.transmute-vault-apply { align-self: flex-start; }
+.transmute-runs-link { align-self: flex-start; }
 
 /* Der Wirt steht in der Kartengruppe wie eine Zeile: seitlicher Abstand und Trennlinie wie bei den Nachbarn. flow-root hält die Abstände der Kinder im Wirt. */
 .setting-group .okit-setting-body:not(.setting-item) { display: flow-root; position: relative; padding-inline: var(--setting-items-padding-x); }

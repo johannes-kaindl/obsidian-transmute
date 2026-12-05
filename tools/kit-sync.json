@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.130.0"
+      "ref": "925bcc8aedf4c1de82d2e050e3c7f6626b873b36"
     },
     "code-kit": {
-      "ref": "0.108.0"
+      "ref": "0.109.0"
     }
   },
   "targets": [
@@ -64,7 +64,14 @@
         "critic-review",
         "diff",
         "format-bytes",
-        "word-diff"
+        "word-diff",
+        "editor-span",
+        "fences",
+        "filename-policy",
+        "machine-read",
+        "panel-host",
+        "panel-session",
+        "run-slot"
       ]
     },
     {
@@ -98,7 +105,9 @@
         "vault-write-guard",
         "vault-path",
         "block-writer",
-        "note-edit"
+        "note-edit",
+        "filename-sanitizer-source",
+        "link-retarget"
       ],
       "rewrite": [
         [
@@ -164,7 +173,20 @@
         "version-list",
         "change-review-strings",
         "prompt-text",
-        "segmented-control"
+        "segmented-control",
+        "capture-selection",
+        "chat-host",
+        "copy-button",
+        "create-note",
+        "insert-at-cursor",
+        "panel-accept",
+        "panel-accept-strings",
+        "prompt-panel",
+        "prompt-panel-host",
+        "prompt-panel-strings",
+        "safe-file-name",
+        "status-bar-item",
+        "stream-area"
       ],
       "rewrite": [
         [
