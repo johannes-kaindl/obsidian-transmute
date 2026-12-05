@@ -150,12 +150,21 @@ const ABSCHNITTE: Record<string, readonly string[]> = {
   Verbindung: [
     "V1 Schwaerzung: der Transport sieht den Platzhalter, die Regel kommt im Original an",
     "V2 Schluessel wandert in den Schluesselbund und erreicht den Server trotzdem",
-    "V3 Anfrage: ohne Stream, Temperatur 0, ohne Denken",
+    "V3 Anfrage: mit Strom, Temperatur 0, ohne Denken",
     "V4 Schwaerzung mit PEM: das JSON bleibt gueltig, das mehrzeilige Original ist da",
   ],
   Gemma: ["K1 Gemma-Stub: Denken ohne Oeffner vor <channel|> im Antworttext, die Regel ist die Antwort, nicht ein Entwurf aus dem Denken"],
   Linkschutz: ["LK1 Denktext des Modells steht als reiner Text im Gedankenblock: Links und Bilder darin werden nie zu Elementen",
     "LK2 Unbrauchbare Antwort voller HTML steht als Rohtext im Antwortbereich: kein Element, kein Handler"],
+  Fenster: [
+    "AF1 Anwenden in einer langen Notiz: Cursor und Rollstand bleiben, ein Cmd+Z stellt den Vorzustand her",
+    "AF2 Anwenden auf die Auswahl: nur die Auswahl wird ersetzt, ein Cmd+Z stellt den Vorzustand her",
+    "AF3 Antwort laeuft mit und laesst sich abbrechen: Text waechst, Stop beendet den Lauf, keine Runde, Notiz unveraendert",
+    "AF4 Server ohne CORS: der Lauf faellt auf requestUrl zurueck und liefert die Regel",
+    "AF5 Panel waehrend des Laufs schliessen: der Lauf laeuft weiter, die Statusleiste nennt ihn, ihr Klick oeffnet das Panel mit dem Ergebnis",
+    "AF6 Statusleisten-Eintrag abgeschaltet: waehrend eines Laufs ohne Panel steht nichts in der Statusleiste",
+    "AF7 Befehl Denken umschalten schaltet die Stufe der Modellzeile und wieder zurueck",
+  ],
   Pflicht: [
     "P1 Tippen ins Regex-Feld behaelt den Fokus (das Panel zeichnet bei jedem Tastendruck neu)",
     "P1b Gegenprobe: ein Neuzeichnen mit Fokusverlust macht P1 rot",
@@ -853,6 +862,7 @@ const PRUEF_NEU = PRUEF_TEXT.split(ALT).join(NEU);
 /** Frische Notiz, offen, Panel im Bereich „Notiz“ mit der Handregel ALT → NEU. */
 async function pruefSzene(cdp: Cdp): Promise<void> {
   await alleDialogeZu(cdp);
+  await neuBeginnen(cdp);
   await cdp.evaluate(`
     const p = ${JSON.stringify(PRUEF_PFAD)};
     const vorhanden = app.vault.getAbstractFileByPath(p);
@@ -889,6 +899,11 @@ async function befehl(cdp: Cdp, id: string): Promise<void> {
 
 /** Die Fusszeile des Rahmens (Schreibwege, Staende, Verwerfen). */
 const FUSS = ".okit-prompt-panel-end";
+
+/** Seit Runde B leben Runden und Vault-Ergebnis im Halter und ueberstehen das Schliessen der Ansicht: eine neue Szene beginnt ausdruecklich neu. */
+async function neuBeginnen(cdp: Cdp): Promise<void> {
+  await cdp.evaluate(`app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}].desk.panelHost.startNew(); await new Promise((r) => setTimeout(r, 200)); return true;`);
+}
 
 async function abschnittPruefen(cdp: Cdp): Promise<void> {
   const [PR1, PR2, PR3, PR4, PR5] = ABSCHNITTE.Pruefen as [string, string, string, string, string];
@@ -942,10 +957,11 @@ async function abschnittPruefen(cdp: Cdp): Promise<void> {
     return true;
   `);
   await click(cdp, `${PRUEF} .modal-button-container button.mod-cta`);
-  const status = await text(cdp, `${PRUEF} .okit-change-review-status`);
-  const offenGeblieben = await exists(cdp, PRUEF);
+  // Seit B uebernimmt der Rahmen: der Dialog geht zu, nichts wird geschrieben, die Meldung steht im Fenster.
+  const zu4 = await pruefDialogWeg(cdp);
+  const meldung4 = await pollUntil<string>(cdp, `const t = (document.querySelector(".okit-prompt-panel")?.textContent ?? "") + " " + [...document.querySelectorAll(".notice")].map((n) => n.textContent).join(" "); const m = t.match(/[^.]*changed[^.]*\\./i); return m ? m[0].trim().slice(-160) : null;`, 5_000, 200);
   const nach = await dateiPufferInhalt(cdp, PRUEF_PFAD);
-  record(PR4, offenGeblieben && (status ?? "").length > 0 && nach === geaendert, `Dialog offen=${offenGeblieben}, Meldung „${status ?? ""}“, Notiz wie getippt=${nach === geaendert}`);
+  record(PR4, zu4 && meldung4 !== null && nach === geaendert, `Dialog zu=${zu4}, Meldung „${meldung4 ?? "(keine)"}“, Notiz wie getippt=${nach === geaendert}`);
   await alleDialogeZu(cdp);
 
   const MODELL = "stub-modell";
@@ -1052,6 +1068,7 @@ async function abschnittStaende(cdp: Cdp): Promise<void> {
 /** Vault-Lauf ueber die Smoke-Notizen anwenden (Bereich Vault, Handregel). */
 async function vaultLauf(cdp: Cdp): Promise<void> {
   await alleDialogeZu(cdp);
+  await neuBeginnen(cdp);
   await buehneAufbauen(cdp);
   await cdp.evaluate(`for (const l of app.workspace.getLeavesOfType(${JSON.stringify(VIEW_TYPE)})) l.detach(); return true;`);
   await panelOeffnen(cdp);
@@ -1417,6 +1434,154 @@ async function abschnittAbbruchMessen(cdp: Cdp, kandidaten: number): Promise<voi
   await fill(cdp, ".transmute-folder", SMOKE_DIR);
 }
 
+// --- Abschnitt: Auftrags-Fenster (Runde B) -----------------------------------
+
+const LANG_PFAD = `${SMOKE_DIR}/notiz-lang.md`;
+const LANG_TEXT = Array.from({ length: 220 }, (_, i) => (i === 150 || i === 160 ? `Zeile ${i} mit ${ALT} darin.` : `Zeile ${i} ohne Treffer.`)).join("\n") + "\n";
+const EDITOR = (pfad: string): string => `app.workspace.getLeavesOfType("markdown").find((l) => l.view.file?.path === ${JSON.stringify(pfad)}).view.editor`;
+const STATUSLEISTE = `[...document.querySelectorAll(".status-bar .okit-prompt-panel-statusbar")].filter((e) => getComputedStyle(e).display !== "none" && e.textContent.trim() !== "").map((e) => e.textContent.trim())`;
+
+async function langeSzene(cdp: Cdp, bereich: 0 | 1): Promise<void> {
+  await alleDialogeZu(cdp);
+  await neuBeginnen(cdp);
+  await cdp.evaluate(`
+    const p = ${JSON.stringify(LANG_PFAD)};
+    const f = app.vault.getAbstractFileByPath(p);
+    if (f) await app.vault.modify(f, ${JSON.stringify(LANG_TEXT)}); else await app.vault.create(p, ${JSON.stringify(LANG_TEXT)});
+    return true;
+  `);
+  await closeExtraLeaves(cdp);
+  await dateiOeffnen(cdp, LANG_PFAD);
+  await panelOeffnen(cdp);
+  await cdp.evaluate(`
+    const leaf = app.workspace.getLeavesOfType("markdown").find((l) => l.view.file?.path === ${JSON.stringify(LANG_PFAD)});
+    app.workspace.setActiveLeaf(leaf, { focus: true });
+    const ed = leaf.view.editor;
+    ed.setValue(${JSON.stringify(LANG_TEXT)});
+    await new Promise((r) => setTimeout(r, 300));
+    if (${bereich} === 1) ed.setSelection({ line: 150, ch: 0 }, { line: 151, ch: 0 }); else ed.setCursor({ line: 150, ch: 3 });
+    ed.scrollIntoView({ from: { line: 150, ch: 0 }, to: { line: 150, ch: 0 } }, true);
+    await new Promise((r) => setTimeout(r, 400));
+    return true;
+  `);
+  await click(cdp, ".transmute-scope-btn", bereich);
+  if (!(await click(cdp, ".transmute-manual-link"))) throw new Vorbedingung("Knopf „oder Regex selbst schreiben“ nicht gefunden");
+  await fill(cdp, ".transmute-regex", ALT);
+  await fill(cdp, ".transmute-replacement-input", NEU);
+  await cdp.evaluate("await new Promise((r) => setTimeout(r, 700)); return true;");
+}
+
+async function abschnittFenster(cdp: Cdp): Promise<void> {
+  const [AF1, AF2, AF3, AF4, AF5, AF6, AF7] = ABSCHNITTE.Fenster as [string, string, string, string, string, string, string];
+  type Stand = { text: string; cursor: { line: number; ch: number }; top: number };
+  const stand = (): Promise<Stand> => cdp.evaluate<Stand>(`const ed = ${EDITOR(LANG_PFAD)}; return { text: ed.getValue(), cursor: ed.getCursor(), top: ed.getScrollInfo().top };`);
+
+  await langeSzene(cdp, 0);
+  const v1 = await stand();
+  await anwendenKlicken(cdp);
+  const d1 = await pruefDialogBestaetigen(cdp);
+  const n1 = await stand();
+  await cmdZ(cdp, LANG_PFAD);
+  const z1 = await stand();
+  record(AF1, d1 && n1.text === LANG_TEXT.split(ALT).join(NEU) && n1.cursor.line === v1.cursor.line && n1.cursor.ch === v1.cursor.ch && v1.top > 500 && Math.abs(n1.top - v1.top) <= 4 && z1.text === LANG_TEXT,
+    `Dialog=${d1}, ersetzt=${n1.text === LANG_TEXT.split(ALT).join(NEU)}, Cursor ${v1.cursor.line}:${v1.cursor.ch} → ${n1.cursor.line}:${n1.cursor.ch}, Rollstand ${v1.top} → ${n1.top}, ein Cmd+Z → Vorzustand=${z1.text === LANG_TEXT} (Cursor ${z1.cursor.line}:${z1.cursor.ch}, Rollstand ${z1.top})`);
+
+  await langeSzene(cdp, 1);
+  const v2 = await stand();
+  await anwendenKlicken(cdp);
+  const d2 = await pruefDialogBestaetigen(cdp);
+  const n2 = await stand();
+  await cmdZ(cdp, LANG_PFAD);
+  const z2 = await stand();
+  const erwartet2 = LANG_TEXT.replace(`Zeile 150 mit ${ALT}`, `Zeile 150 mit ${NEU}`);
+  record(AF2, d2 && n2.text === erwartet2 && v2.top > 500 && Math.abs(n2.top - v2.top) <= 4 && z2.text === LANG_TEXT,
+    `Dialog=${d2}, nur Zeile 150 ersetzt=${n2.text === erwartet2}, Cursor ${v2.cursor.line}:${v2.cursor.ch} → ${n2.cursor.line}:${n2.cursor.ch}, Rollstand ${v2.top} → ${n2.top}, ein Cmd+Z → Vorzustand=${z2.text === LANG_TEXT}`);
+
+  const MODELL = "stub-modell";
+  const REGEL = JSON.stringify({ regex: "foo", flags: "g", replacement: "bar", explanation: "Ersetzt foo durch bar, ausfuehrlich erklaert, damit die Antwort in vielen Stuecken ankommt." });
+  const vor = await cdp.evaluate<unknown>(`return app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}].settings.endpoints;`);
+  const PD = `app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}].desk`;
+  const starten = (): Promise<unknown> => cdp.evaluate(`await window.__tm.generate("Smoke: ersetze foo", "foo bar"); return true;`);
+  const fertig = (ms = 20_000): Promise<string | null> => pollUntil<string>(cdp, `const st = window.__tm.state(); return st.phase === "preview" ? st.versions[st.active].rule.regex : st.phase === "error" ? "FEHLER " + st.error : null;`, ms, 200);
+
+  const langsam = await startLlmStub({ models: [MODELL], antwort: () => ({ text: REGEL, laenge: 4, takt: 200, model: MODELL }) });
+  try {
+    await endpunktSetzen(cdp, langsam.url, MODELL);
+    await panelOeffnen(cdp);
+    await starten();
+    const lesen = `const e = document.querySelector(".okit-prompt-panel-stream .okit-stream-body"); return e && e.textContent.length > 5 ? e.textContent.length : null;`;
+    const l1 = await pollUntil<number>(cdp, lesen, 8_000, 100);
+    await cdp.evaluate("await new Promise((r) => setTimeout(r, 1000)); return true;");
+    const l2 = await pollUntil<number>(cdp, lesen, 1_000, 100);
+    await bild(cdp, "fenster-lauf");
+    const stop = await click(cdp, ".okit-prompt-panel-stop:not(.is-hidden)");
+    const ruhig = await pollUntil<boolean>(cdp, `return ${PD}.panelHost.busy() ? null : true;`, 4_000, 100);
+    await new Promise((r) => setTimeout(r, 500));
+    const nach = await cdp.evaluate<{ runden: number; notiz: string }>(`return { runden: ${PD}.session().rounds.rounds.length, notiz: await app.vault.read(app.vault.getAbstractFileByPath(${JSON.stringify(`${SMOKE_DIR}/notiz-modell.md`)})) };`);
+    record(AF3, (l1 ?? 0) > 5 && (l2 ?? 0) > (l1 ?? 0) && stop && ruhig === true && nach.runden === 0 && nach.notiz === "foo bar" && langsam.zaehler().clientGeschlossen >= 1,
+      `Antwort ${l1} → ${l2} Zeichen, Stop geklickt=${stop}, Lauf zu Ende=${ruhig === true}, Runden ${nach.runden}, Notiz „${nach.notiz}“, Stub: vom Client geschlossen ${langsam.zaehler().clientGeschlossen}`);
+  } finally {
+    await langsam.stop().catch(() => undefined);
+  }
+
+  const ohneCors = await startLlmStub({ models: [MODELL], cors: false, antwort: () => ({ text: REGEL, model: MODELL }) });
+  try {
+    await endpunktSetzen(cdp, ohneCors.url, MODELL);
+    await panelOeffnen(cdp);
+    await starten();
+    const regel = await fertig();
+    const anfragen = ohneCors.anfragen().filter((a) => a.route === "chat");
+    record(AF4, regel === "foo" && anfragen.length >= 1, `Ergebnis „${regel}“, Chat-Anfragen am Stub ${anfragen.length}, stream je Anfrage ${JSON.stringify(anfragen.map((a) => a.stream))}`);
+  } finally {
+    await ohneCors.stop().catch(() => undefined);
+  }
+
+  const wartend = await startLlmStub({ models: [MODELL], antwort: () => ({ text: REGEL, verzoegerungMs: 3000, model: MODELL }) });
+  try {
+    await endpunktSetzen(cdp, wartend.url, MODELL);
+    await panelOeffnen(cdp);
+    await starten();
+    await cdp.evaluate(`for (const l of app.workspace.getLeavesOfType(${JSON.stringify(VIEW_TYPE)})) l.detach(); await new Promise((r) => setTimeout(r, 400)); return true;`);
+    const imLauf = await cdp.evaluate<{ busy: boolean; leiste: string[] }>(`return { busy: ${PD}.panelHost.busy(), leiste: ${STATUSLEISTE} };`);
+    await bild(cdp, "fenster-statusleiste");
+    const regel = await fertig();
+    const danach = await cdp.evaluate<string[]>(`await new Promise((r) => setTimeout(r, 300)); return ${STATUSLEISTE};`);
+    const geklickt = await click(cdp, ".status-bar .okit-prompt-panel-statusbar");
+    await cdp.evaluate("await new Promise((r) => setTimeout(r, 800)); return true;");
+    const offen = await cdp.evaluate<{ blaetter: number; regex: string | null }>(`return { blaetter: app.workspace.getLeavesOfType(${JSON.stringify(VIEW_TYPE)}).length, regex: document.querySelector(".transmute-regex")?.value ?? null };`);
+    record(AF5, imLauf.busy && imLauf.leiste.length === 1 && regel === "foo" && danach.length === 1 && geklickt && offen.blaetter === 1 && offen.regex === "foo",
+      `ohne Panel: Lauf aktiv=${imLauf.busy}, Leiste ${JSON.stringify(imLauf.leiste)}; Ende „${regel}“, Leiste ${JSON.stringify(danach)}; Klick=${geklickt} → ${offen.blaetter} Blatt, Muster „${offen.regex}“`);
+
+    await cdp.evaluate(`const p = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}]; p.settings.showStatusBar = false; p.setStatusBar(false); await p.saveSettings(); return true;`);
+    await starten();
+    await cdp.evaluate(`for (const l of app.workspace.getLeavesOfType(${JSON.stringify(VIEW_TYPE)})) l.detach(); await new Promise((r) => setTimeout(r, 400)); return true;`);
+    const aus = await cdp.evaluate<{ busy: boolean; leiste: string[] }>(`return { busy: ${PD}.panelHost.busy(), leiste: ${STATUSLEISTE} };`);
+    await fertig();
+    record(AF6, aus.busy && aus.leiste.length === 0, `Lauf aktiv=${aus.busy}, Leiste ${JSON.stringify(aus.leiste)}`);
+  } finally {
+    await wartend.stop().catch(() => undefined);
+    await cdp.evaluate(`const p = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}]; p.settings.showStatusBar = true; p.setStatusBar(true); await p.saveSettings(); return true;`).catch(() => undefined);
+  }
+
+  // Qwen: „aus“ ist moeglich (gpt-oss lehnt das Abschalten ab, dann meldet der Befehl es nur).
+  const denk = await startLlmStub({ models: ["qwen3-8b"], kontext: { geladen: 4096 }, standard: { text: "{}" } });
+  try {
+    const da = await denkPanel(cdp, denk.url, "qwen3-8b");
+    const a = await denkStufe(cdp);
+    await befehl(cdp, "toggle-thinking");
+    await new Promise((r) => setTimeout(r, 700));
+    const b = await denkStufe(cdp);
+    const anzeige = (await denkLese(cdp)).wert;
+    await befehl(cdp, "toggle-thinking");
+    await new Promise((r) => setTimeout(r, 700));
+    const c = await denkStufe(cdp);
+    record(AF7, da && a === "off" && b !== "off" && anzeige === b && c === "off", `Stufe ${a} → ${b} (Anzeige ${anzeige}) → ${c}; Notices: „${(await notices(cdp)).slice(0, 120)}“`);
+  } finally {
+    await denk.stop().catch(() => undefined);
+    await endpunktZurueck(cdp, vor);
+  }
+}
+
 // --- Abschnitt: Einstellungs-Setter ------------------------------------------
 
 /** Die Stelle, an der 0.5.0 fast danebengelegen haette: der Setter des
@@ -1628,7 +1793,7 @@ async function abschnittLlmLab(cdp: Cdp): Promise<void> {
 // --- Abschnitt: Gemma-Kanal (Welle 23) -------------------------------------------
 
 /** G1 — gemma-4 auf LM Studio ignoriert „none“ und schreibt sein Denken OHNE Oeffner in den Antworttext, beendet es mit `<channel|>`
- *  (gemessen 2026-10-14). Transmute fragt ohne Stream und liest die Regel als JSON aus dem Antworttext; ohne den Kanal-Leser im
+ *  (gemessen 2026-10-14). Transmute fragt mit Strom und liest die Regel als JSON aus dem Antworttext; ohne den Kanal-Leser im
  *  Chat-Client (Kit 0.60.3) steht das Denken vor dem JSON, und die Regel scheitert. Der Stub spielt das Format nach.
  *  Auf dem Stand vor der Hebung ist dieser Punkt rot — die Gegenprobe: das Denken enthaelt einen verworfenen JSON-Entwurf, den ein Leser ohne Kanal-Erkennung als Regel nimmt. */
 async function abschnittGemma(cdp: Cdp): Promise<void> {
@@ -1795,14 +1960,22 @@ async function abschnittPflicht(cdp: Cdp): Promise<void> {
       throw new Vorbedingung(`die Vorschau mit Denktext und Aktionsknoepfen kam nicht zustande (Phase ${phase})`);
     }
     // Den Denktext aufklappen: in einem zugeklappten <details> hat der Bereich keine Hoehe und nichts, das ueberlaufen koennte.
-    const offen = await prop<boolean>(cdp, ".okit-stream-reasoning", "open");
-    if (offen !== true) await click(cdp, ".okit-stream-reasoning summary");
-    if ((await prop<boolean>(cdp, ".okit-stream-reasoning", "open")) !== true) throw new Vorbedingung("der Denktext laesst sich nicht aufklappen");
+    // Der Rahmen klappt den Gedankenblock beim Ende des Laufs zu: erst danach oeffnen, sonst nimmt der Abschluss das Oeffnen zurueck.
+    await cdp.evaluate("await new Promise((r) => setTimeout(r, 600)); return true;");
+    const istOffen = async (): Promise<boolean> => (await prop<boolean>(cdp, ".okit-stream-reasoning", "open")) === true;
+    for (let i = 0; i < 3 && !(await istOffen()); i++) {
+      await click(cdp, ".okit-stream-reasoning summary");
+      await cdp.evaluate("await new Promise((r) => setTimeout(r, 400)); return true;");
+    }
+    if (!(await istOffen())) {
+      const lage = await cdp.evaluate<string>(`const d = [...document.querySelectorAll(".okit-stream-reasoning")]; const r = d[0]?.querySelector("summary")?.getBoundingClientRect(); const e = r ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null; return JSON.stringify({ blocks: d.length, box: r ? [r.left, r.top, r.width, r.height].map(Math.round) : null, hit: e ? e.tagName + "." + e.className : null, leaves: app.workspace.getLeavesOfType(${JSON.stringify(VIEW_TYPE)}).length, modals: document.querySelectorAll(".modal-container").length, right: app.workspace.rightSplit.collapsed, fenster: [window.innerWidth, window.innerHeight] });`);
+      throw new Vorbedingung(`der Denktext laesst sich nicht aufklappen ${lage}`);
+    }
 
     const ROLL = ".okit-hub-panel:has(.okit-stream-reasoning)";
     const erreichbar = {
-      selektoren: [".transmute-regex", ".transmute-replacement-input", ".okit-prompt-panel-end button"],
-      erforderlich: [".transmute-regex", ".okit-prompt-panel-end button"],
+      selektoren: [".transmute-regex", ".transmute-replacement-input", ".okit-prompt-panel-ways button"],
+      erforderlich: [".transmute-regex", ".okit-prompt-panel-ways button"],
       fuelle: { in: ".okit-stream-reasoning pre", zeilen: 120 },
       ueberlauf: ROLL,
     };
@@ -1828,12 +2001,12 @@ async function abschnittPflicht(cdp: Cdp): Promise<void> {
 /** Die Kit-Verbindung traegt drei Zusagen, die kein Unit-Test beruehrt: (V1) Schwaerzung — der
  *  Transport sieht den Platzhalter, die Regel des Plugins das Original; (V2) der Schluessel liegt
  *  im Schluesselbund, nicht in data.json, und kommt trotzdem als Authorization-Kopf an; (V3) die
- *  Anfrage geht ohne Stream, mit Temperatur 0 und im Modus „structured“ (kein Denken). */
+ *  Anfrage geht mit Strom, mit Temperatur 0 und im Modus „structured“ (kein Denken). */
 async function abschnittVerbindung(cdp: Cdp): Promise<void> {
   const NAMEN = [
     "V1 Schwaerzung: der Transport sieht den Platzhalter, die Regel kommt im Original an",
     "V2 Schluessel wandert in den Schluesselbund und erreicht den Server trotzdem",
-    "V3 Anfrage: ohne Stream, Temperatur 0, ohne Denken",
+    "V3 Anfrage: mit Strom, Temperatur 0, ohne Denken",
     "V4 Schwaerzung mit PEM: das JSON bleibt gueltig, das mehrzeilige Original ist da",
   ] as const;
   const TOKEN = "Bearer Zk3QpWv8LmN2xY7aTb5RcD9e";
@@ -1903,7 +2076,7 @@ async function abschnittVerbindung(cdp: Cdp): Promise<void> {
         : `Aufruf/Parse gescheitert: ${pem.fehler ?? "?"} ${pem.body}`,
     );
 
-    record(NAMEN[2], b.stream === false && b.temperature === 0, `stream=${String(b.stream)}, temperature=${String(b.temperature)}, Denk-Feld: ${JSON.stringify(denken)}`);
+    record(NAMEN[2], b.stream === true && b.temperature === 0, `stream=${String(b.stream)}, temperature=${String(b.temperature)}, Denk-Feld: ${JSON.stringify(denken)}`);
   } finally {
     await fake.close();
     await cdp.evaluate(`
@@ -3220,6 +3393,7 @@ async function main(): Promise<void> {
     await abschnitt("Pruefen", () => abschnittPruefen(cdp));
     await abschnitt("Staende", () => abschnittStaende(cdp));
     await abschnitt("Laeufe", () => abschnittLaeufe(cdp));
+    await abschnitt("Fenster", () => abschnittFenster(cdp));
     await abschnitt("Hub", () => abschnittHub(cdp));
     await abschnitt("Abbruch", () => abschnittAbbruch(cdp));
     await abschnitt("Setter", () => abschnittSetter(cdp));

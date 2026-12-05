@@ -59,6 +59,10 @@ Der Grund ist ein gemessener Fehlschlag, kein Vorsichtsprinzip: `manifest.versio
 
 ## Durchläufe
 
+### 2026-12-05 — Obsidian 1.15.1, Welle 42 (Runde B, Auftrags-Fenster, Pin obsidian-kit 57f6c26b / code-kit 0.109.0) · **90 grün · 0 rot · 1 übersprungen · 1 nichts gemessen von 92**
+
+Zweitinstanz, frisches Profil, eigener Staging-Vault, Modelle nur als Attrappen, Load 54. Treiber auf die Naht `plugin.desk` umgestellt; neu: LK1/LK2 (Denktext und unbrauchbare Antwort bleiben Text) und AF1–AF7 (Cursor und Rollstand nach „Anwenden“ samt einem Cmd+Z, Auswahl, Strom mit „Stop“, Server ohne CORS, Schließen im Lauf mit Statusleiste, Statusleiste aus, „Denken umschalten“). LF1–LF3 (Läufe, Altlauf mit Binärdatei) grün. „Renderer atmet“ blieb ohne Messung: der Hauptstrang war nach dem Klick rund 5 s in einem Stück belegt, ohne UI-Freigabe; ein Vergleich mit Runde A unter gleicher Last steht aus. „Abbrechen beendet den Lauf“ bleibt übersprungen.
+
 ### 2026-12-05 — Obsidian 1.15.1, Welle 42 (Runde A, Pin obsidian-kit 0.130.0 / code-kit 0.108.0) · **84 grün · 0 rot · 1 übersprungen · 0 nichts gemessen von 85**
 
 Stand `1e577ee`, Zweitinstanz, frisches Profil, eigener Staging-Vault (`lab:vault --notes 400`, `--vault`). Neu im Treiber: PR1–PR5 (Prüfdialog), ST1–ST4 (Stände), LF1–LF3 (Läufe). „Abbrechen beendet den Lauf“ bleibt übersprungen.
