@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.24.0] — 2026-12-05
+
 ### Added
 
 - A run can be stopped, and the model's answer and thinking appear while they arrive. One run at a time; a run keeps going when you close the panel.
