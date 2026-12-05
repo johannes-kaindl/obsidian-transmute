@@ -1,15 +1,21 @@
-// vendored from obsidian-kit@0.128.0, src/apps/transmute/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.130.0, src/apps/transmute/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** TRANSMUTE_CSS — das Stylesheet der App (Welle 42, gehoben aus obsidian-transmute `styles.css`): eigene Regeln (Praefix transmute-) und dazwischen, an ihrer bisherigen Stelle, die Kit-Konstanten der Bausteine.
  *  Das Kit injiziert kein CSS: das Plugin erzeugt seine `styles.css` aus dieser Konstante (Skript `npm run styles`). Nur Theme-Variablen (UI-STANDARD Abschnitt 3). Bewusst nicht ueber den Index exportiert. */
+import { CHANGE_REVIEW_CSS } from "../../kit-obsidian/change-review";
 import { COLLAPSIBLE_CSS } from "../../kit-obsidian/collapsible";
 import { ENDPOINT_LIST_CSS } from "../../kit-obsidian/endpoint-list";
 import { HUB_CSS } from "../../kit-obsidian/hub";
 import { MODEL_BAR_CSS } from "../../kit-obsidian/model-bar";
+import { PROMPT_TEXT_CSS } from "../../kit-obsidian/prompt-text";
 import { REDLINE_CSS } from "../../kit-obsidian/redline";
 import { REQUEST_SECTION_CSS } from "../../kit-obsidian/request-section";
+import { REVIEW_LIST_CSS } from "../../kit-obsidian/review-list";
+import { SEGMENTED_CONTROL_CSS } from "../../kit-obsidian/segmented-control";
 import { SETTING_BODY_HOST_CSS } from "../../kit-obsidian/setting-body-host";
+import { SNAPSHOT_BROWSER_CSS } from "../../kit-obsidian/snapshot-browser";
 import { STATUS_INDICATOR_CSS } from "../../kit-obsidian/status-indicator";
 import { THINKING_CONTROL_CSS } from "../../kit-obsidian/thinking-control";
+import { VERSION_LIST_CSS } from "../../kit-obsidian/version-list";
 
 export const TRANSMUTE_CSS = [
   `/* Nur Theme-CSS-Variablen (UI-STANDARD). Kein Styling auf .setting-item*, kein !important. */
@@ -728,6 +734,15 @@ export const TRANSMUTE_CSS = [
 /* Kit-Status-Indikator (obsidian-kit src/obsidian/status-indicator.ts, STATUS_INDICATOR_CSS, 0.95.0): von request-section mitgezogen. */
 `,
   STATUS_INDICATOR_CSS.trim(),
+  `/* Gezeichnet von Anwenden und Zurueckholen (Welle 42): Stand-Browser und Laeufe-Liste (Kit), Dialog Aenderungen pruefen samt Pruefliste. */`,
+  VERSION_LIST_CSS.trim(),
+  SNAPSHOT_BROWSER_CSS.trim(),
+  SEGMENTED_CONTROL_CSS.trim(),
+  REVIEW_LIST_CSS.trim(),
+  CHANGE_REVIEW_CSS.trim(),
+  PROMPT_TEXT_CSS.trim(),
+  `.transmute-pinned-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--size-4-2); }`,
+  `.transmute-runs-link { align-self: flex-start; }`,
   `
 `,
   // Innenabstand und Trennlinie der Block-Wirte im Einstellungs-Tab (Kit 0.117.0; der Traeger hatte die Konstante noch nicht vendort).

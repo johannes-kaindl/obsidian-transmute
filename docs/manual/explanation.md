@@ -14,13 +14,11 @@ This matters because a local LLM — especially the kind of small, fast model pe
 
 The refinement loop follows the same logic one level up. When you type "but not inside code blocks" and click **"Refine"**, Transmute does not just re-send your original instruction with the new sentence appended — it sends the model the **actual matches its own previous pattern produced** (`sampleHits` in `src/vendor/kit-app/transmute/core/llm/prompt.ts`), so the model is refining against ground truth rather than guessing blind a second time. Preview is not just a safety gate at the end; it is also the feedback loop that makes iteration useful.
 
-## Why there is no snapshot system
+## Why there are two ways back
 
-A tool that rewrites your notes might reasonably be expected to keep its own history — snapshots, a revert browser, something beyond the editor's normal undo. Transmute's scope in v0.1 is deliberately narrower than that expectation, and the reason is a one-line implementation detail with a large consequence: `writeScope` calls `editor.replaceRange(text, range.from, range.to)` — never `Vault.modify()` or any other direct file write.
+Applying to a note writes through the editor, never through a direct file write. Transmute's change therefore lands on Obsidian's **native undo/redo stack**, and **Cmd+Z reverts it in one step**, exactly like an edit you typed yourself.
 
-`editor.replaceRange` is the same primitive Obsidian's own editing commands use, so a Transmute apply is, from Obsidian's point of view, indistinguishable from you typing the change yourself. It lands on Obsidian's **native undo/redo stack**, which means **Cmd+Z already reverts it in one step** — no custom history UI, no separate snapshot files on disk, no risk of Transmute's own undo mechanism getting out of sync with Obsidian's. Building a parallel snapshot system on top of that would duplicate a guarantee Obsidian already provides for free, for the scopes Transmute actually supports in v0.1 (the whole active note, or the current selection) — both of which are single-editor, single-buffer operations that the standard undo stack handles natively and correctly.
-
-This is a scope-bound answer, not a universal one, and it is worth being explicit about the boundary: it holds because v0.1 only ever touches **one open editor buffer** per apply. A hypothetical vault-wide "replace across N files" feature would touch files that are not open in any editor, and Obsidian's per-editor undo stack has nothing to say about a file nobody has open — that operation would need its own snapshot mechanism to offer any safety net at all. That is precisely why vault-wide scope is listed as a non-goal for v0.1 rather than a "later" checkbox on the current architecture: the undo-stack argument that makes a separate snapshot system unnecessary today stops applying the moment the scope grows past a single open buffer.
+That stack belongs to one open editor and does not last. So Transmute also saves the whole note as a version before every apply (**"Versions of this file"**), and a vault-wide replacement, which touches files that are not open in any editor, writes a snapshot of all affected files first (**"Saved runs"**). In both cases the rule is the same: if the copy cannot be written, nothing else is written.
 
 ## Why the guard has no web worker
 

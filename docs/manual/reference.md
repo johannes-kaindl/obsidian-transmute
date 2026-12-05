@@ -12,6 +12,8 @@ Registered under Obsidian's command palette (`Cmd/Ctrl-P`). The command id carri
 | --- | --- | --- |
 | `open-panel` | "Open search and replace" / "Suchen und Ersetzen öffnen" | Opens the search and replace view in the right sidebar, or reveals it if already open. No default hotkey is assigned. |
 | `reset-panel` | "Reset search and replace" / "Suchen und Ersetzen zurücksetzen" | Asks for confirmation, then clears the open view. Only available while the view is open. |
+| `file-versions` | "Versions of this file" / "Stände dieser Datei anzeigen" | Opens the saved versions of the active file (see [Saved versions and runs](#saved-versions-and-runs)). Only available while a file is active. |
+| `restore-run` | "Restore a run" / "Lauf zurückholen" | Opens the list "Saved runs" with the snapshots of vault-wide replacements. |
 
 The ids stay `open-panel` and `reset-panel` so that hotkeys you bound earlier keep working.
 
@@ -51,7 +53,11 @@ Shown once a rule has been generated and executed against the scope text:
 - A refine text area (placeholder: *"e.g. but not inside code blocks"*) and a **"Refine"** button.
 - An **"Apply"** button, disabled while no match is checked.
 
-Clicking **"Apply"** writes only the checked matches (via `editor.replaceRange`, which lands the change on Obsidian's own undo stack) and resets the session back to idle.
+Clicking **"Apply"** opens the dialog **"Review changes"** with the checked matches, each accepted by default; you can reject or comment on single changes. Confirming saves the whole note as a version, then writes the accepted changes through the editor, which lands them on Obsidian's own undo stack. **"Don't write, revise"** writes nothing and sends the comments to the model as the next refinement; **"Cancel"** writes nothing. If the note changed in the meantime or the version cannot be saved, nothing is written.
+
+### Saved versions and runs
+
+**"Versions of this file"** (command, or the **"Versions"** button next to **"Working on"**) lists the saved versions of one file, shows the changes since each and restores one. **"Saved runs"** (command **"Restore a run"**, or the link in the vault scope) lists the snapshots of vault-wide replacements. Restoring a run, also through **"Undo"** right after it, opens a dialog with one checkbox per file; files edited since the replacement are not ticked and say why, and the current content is saved before it is overwritten.
 
 ## Settings
 

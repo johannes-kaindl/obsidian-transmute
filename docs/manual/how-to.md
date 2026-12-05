@@ -67,13 +67,17 @@ Transmute sends the model the full history of instructions and previous answers 
 
 ## Undo (or redo) an applied replacement
 
-Transmute does not have its own history browser — it deliberately relies on Obsidian's built-in undo instead (see [Explanation](explanation.md#why-there-is-no-snapshot-system) for why).
+**Right after applying to a note or selection:**
 
-1. After clicking **"Apply"**, place the cursor in the note that was changed (it is already active, since Transmute always operates on the active note).
+1. Place the cursor in the note that was changed.
 2. Press **Cmd+Z** (macOS) or **Ctrl+Z** (Windows/Linux) to revert the replacement in one step.
 3. Press **Cmd+Shift+Z** / **Ctrl+Shift+Z** to redo it.
 
-This works exactly like any other manual edit, because that is what it is under the hood: Transmute writes through the editor's own `replaceRange`, not by rewriting the file directly.
+This works like any other manual edit, because Transmute writes through the editor.
+
+**Later, for one note:** run the command **"Versions of this file"** (or click **"Versions"** next to **"Working on"**), pick the version saved before the apply and click **"Restore this version"**.
+
+**After a vault-wide replacement:** click **"Undo"** on the result, or run the command **"Restore a run"** for an older one. Tick the files to restore and confirm.
 
 ---
 

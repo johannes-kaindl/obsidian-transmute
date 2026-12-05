@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.128.0, src/apps/transmute/obsidian/view-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.130.0, src/apps/transmute/obsidian/view-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { setIcon } from "obsidian";
 import { versionAt, type SessionState } from "../core/session";
 import type { PresetDef, ScopeKind } from "../core/settings";
@@ -50,6 +50,10 @@ export type PanelHandlers = {
   onGenerate(): void;
   onRefine(): void;
   onApply(): void;
+  /** Setzt den Knopf „Stände“ (Kit `snapshot-browser`) für die gemerkte Notiz in `parent`. Fehlt er, gibt es keinen. */
+  versionsButton?(parent: El): void;
+  /** Oeffnet die Liste aller gesicherten Laeufe. */
+  onRunList?(): void;
   onReset(): void;
   /** Rendert Modell-Text als Markdown in `el` (neutralisiert, mit DOM-Waechter). Fehlt der Haken, bleibt der Text roh in einem <pre>. */
   renderMarkdown?(el: El, text: string): void;
@@ -497,7 +501,9 @@ function renderPreview(
   // Sichtbar machen, woran die Runde haengt: gemerkt ohne Anzeige waere nur eine andere
   // Art von Ueberraschung.
   if (model.pinnedName !== null) {
-    parent.createDiv({ text: t("view.pinned", model.pinnedName), cls: "transmute-pinned" });
+    const row = parent.createDiv({ cls: "transmute-pinned-row" });
+    row.createDiv({ text: t("view.pinned", model.pinnedName), cls: "transmute-pinned" });
+    if (model.scope !== "vault") handlers.versionsButton?.(row);
   }
 
   const history = parent.createDiv({ cls: "transmute-history" });
@@ -529,6 +535,10 @@ export function renderPanel(root: El, model: PanelModel, handlers: PanelHandlers
       onFilter: (patch) => handlers.onFilter(patch),
       onComputePreview: () => handlers.onComputePreview(),
     });
+    if (handlers.onRunList !== undefined) {
+      const runs = root.createEl("button", { text: t("view.savedRuns"), cls: "transmute-runs-link transmute-link" });
+      runs.addEventListener("click", () => handlers.onRunList?.());
+    }
   }
 
   const input = root.createEl("textarea", {

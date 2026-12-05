@@ -12,9 +12,9 @@
 
 - **Natural-language search & replace.** Describe the change in your own words; a local OpenAI-compatible LLM (or Claude, through the LLM Endpoint Manager) turns it into a regular expression, a replacement and a plain-language explanation.
 - **Preview before anything is written.** Every match is shown before/after with its own checkbox — only the checked ones are written.
-- **One undo step.** Applying goes through the editor, so **Cmd+Z** reverts it in one step.
+- **Review, then one undo step.** "Apply" shows each change once more; writing goes through the editor, so **Cmd+Z** reverts it in one step, and the note is saved as a version first.
 - **Refine and go back.** Follow up with "but not inside code blocks"; every round is kept in a history you can return to.
-- **Scope up to the whole vault**, with a snapshot before every vault-wide replacement and a one-click restore.
+- **Scope up to the whole vault**, with a snapshot before every vault-wide replacement and a restore dialog with a checkbox per file.
 - **Safety by measurement.** Generated patterns are screened for runaway backtracking; hand-written ones are timed on a sample before they run.
 - **"Why doesn't this match?"** A button that measures relaxed variants of the pattern and explains the miss.
 - **A library of saved rules.** The panel's "Library" tab lists your saved rules; one click on "Run" loads a rule for the current note or selection and shows the preview, without asking the model.
@@ -61,7 +61,7 @@ Then copy `main.js`, `manifest.json`, and `styles.css` into `<vault>/.obsidian/p
 3. Pick a scope: **"Whole note"**, **"Selection"** or **"Whole vault"**.
 4. Describe the change, e.g. *"turn dates like 26.09.2026 into 2026-09-26"*, and click **"Preview"**.
 5. Review the matches, deselect what you don't want, refine if needed.
-6. Click **"Apply"** — **Cmd+Z** reverts it in one step; a vault-wide run writes a snapshot first and offers **"Undo"**.
+6. Click **"Apply"** and confirm **"Review changes"** — **Cmd+Z** reverts it in one step; a vault-wide run writes a snapshot first and offers **"Undo"**.
 
 The full walkthrough, the vault-scope differences and every setting: [Features and usage](https://github.com/johannes-kaindl/obsidian-transmute/blob/main/docs/manual/features-and-usage.md).
 
@@ -140,7 +140,7 @@ New here? Start with [Getting started](https://github.com/johannes-kaindl/obsidi
 - **Tutorial** — get from zero to your first applied replacement.
 - **How-to guides** — task-focused recipes (multiple endpoints, refining a rule, undoing, handling an unsafe-pattern error).
 - **Reference** — settings, commands, error messages, the JSON contract.
-- **Explanation** — why preview-before-apply is the core of the design, why there is no separate snapshot system, and why the safety guard has no web worker to lean on.
+- **Explanation** — why preview-before-apply is the core of the design, why there are two ways back from an apply, and why the safety guard has no web worker to lean on.
 
 See the [changelog](https://github.com/johannes-kaindl/obsidian-transmute/blob/main/CHANGELOG.md) for release notes.
 

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.128.0, src/apps/transmute/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.130.0, src/apps/transmute/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Transmute — der Ablauf (Welle 42, gehoben aus obsidian-transmute `src/main.ts`): Einstellungen, Verbindung, Sitzung, Panel, Befehle, Ribbon, Einstellungs-Tab, lab-Meldung und die lesenden Befehle am Obsidian-CLI.
 // Kein Leaf-Detach beim Entladen (PROF-OBS-13): Obsidian räumt registrierte Views selbst ab.
 import type { Plugin, WorkspaceLeaf } from "obsidian";
@@ -19,6 +19,8 @@ import { TransmuteSettingTab, type TransmuteSettingsHost } from "./settings-tab"
 import { TransmuteView, VIEW_TYPE_TRANSMUTE } from "./view";
 import { openSidebarView } from "../../../kit-obsidian/sidebar-view";
 import { registerCliActions } from "../../../kit-obsidian/cli-actions";
+import { addRunListCommand, addSnapshotBrowserCommand } from "../../../kit-obsidian/snapshot-browser";
+import { runOptions } from "./snapshot-io";
 
 /** Das Plugin-Objekt, wie es nach `mountTransmute` aussieht (die Naht für Treiber und Einstellungs-Tab). */
 export type TransmuteHost = Plugin & TransmuteSettingsHost;
@@ -36,6 +38,11 @@ export class TransmuteApp {
 
   get app() { return this.plugin.app; }
   get manifest() { return this.plugin.manifest; }
+
+  /** Jedem offenen Panel melden, dass ein Lauf zurückgeholt ist. */
+  private runRestored(runId?: string): void {
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_TRANSMUTE)) if (leaf.view instanceof TransmuteView) leaf.view.runRestored(runId);
+  }
 
   async load(): Promise<void> {
     const stored: unknown = await this.plugin.loadData();
@@ -158,6 +165,11 @@ export class TransmuteApp {
         return true;
       },
     });
+
+    // „Stände dieser Datei“ (Stände vor dem Anwenden in einer Notiz und die Läufe, die die Datei berührt haben) und die Liste aller Läufe, Altbestand eingeschlossen.
+    const snapshots = { ...runOptions(), onRestored: (id?: string) => this.runRestored(id) };
+    addSnapshotBrowserCommand(this.plugin, snapshots);
+    addRunListCommand(this.plugin, snapshots);
 
     this.plugin.addSettingTab(new TransmuteSettingTab(this.app, this.plugin, this));
 

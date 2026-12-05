@@ -18,7 +18,7 @@ describe("main.ts", () => {
     seam.loadData = () => Promise.resolve({});
     seam.saveData = () => Promise.resolve();
     await plugin.onload();
-    expect(seam.commands.map((c) => c.id)).toEqual(["open-panel", "reset-panel"]);
+    expect(seam.commands.map((c) => c.id)).toEqual(["open-panel", "reset-panel", "file-versions", "restore-run"]);
     expect(Object.keys(seam.views)).toEqual(["transmute-panel"]);
     expect(seam.settingTabs).toHaveLength(1);
     expect(seam.settings).toBeDefined();

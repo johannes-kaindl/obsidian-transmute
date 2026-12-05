@@ -22,7 +22,7 @@ The manual is written in English. The plugin's interface, however, is bilingual 
 
 ### [Explanation](explanation.md)
 
-*Understanding-oriented.* The design and rationale behind the plugin: why preview-before-apply is the actual product rather than a nicety, why there is no separate snapshot/undo system, and why the safety guard against runaway patterns works without a web worker. Module and source layout live in [AGENTS.md](../../AGENTS.md), not here.
+*Understanding-oriented.* The design and rationale behind the plugin: why preview-before-apply is the actual product rather than a nicety, why there are two ways back from an apply, and why the safety guard against runaway patterns works without a web worker. Module and source layout live in [AGENTS.md](../../AGENTS.md), not here.
 
 ## Not sure where to start?
 

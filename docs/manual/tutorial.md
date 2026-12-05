@@ -77,9 +77,9 @@ and click **"Refine"**. Transmute sends the model your original instruction, its
 
 ## Step 8 — Apply, and see the undo safety net
 
-When the preview looks right, click **"Apply"**. Only the checked matches are written, all at once, through Obsidian's own editor — which means the change lands on Obsidian's normal undo stack exactly like any manual edit.
+When the preview looks right, click **"Apply"**. A dialog **"Review changes"** shows each change once more; you can reject single ones. Confirm it, and only the accepted changes are written, all at once, through Obsidian's own editor — which means the change lands on Obsidian's normal undo stack exactly like any manual edit.
 
-Try it: press **Cmd+Z** (or **Ctrl+Z** on Windows/Linux). The replacement is undone in one step, no separate history or snapshot browser required. Press **Cmd+Shift+Z** to redo it.
+Try it: press **Cmd+Z** (or **Ctrl+Z** on Windows/Linux). The replacement is undone in one step. Press **Cmd+Shift+Z** to redo it. Later on, when the undo stack is gone, the command **"Versions of this file"** still has the note as it was before the apply.
 
 ## What you learned
 

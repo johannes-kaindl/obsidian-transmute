@@ -4,9 +4,20 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- Review every change before it is applied to a note: "Apply" in a note or selection now opens "Review changes", where you accept, reject or comment on each change. "Don't write, revise" sends your comments to the model as the next refinement.
+- "Versions of this file": the whole note is saved before every apply. The command "Versions of this file" or the "Versions" button next to "Working on" shows the saved versions, compares them and restores one.
+- "Saved runs": the snapshots of vault-wide replacements, including those of earlier versions, are listed and can be restored, with the command "Restore a run" or the "Saved runs" link in the vault scope.
+
 ### Changed
 
-- Internal: the code of the plugin now lives in the shared library obsidian-kit and is copied into this repository at a pinned version (obsidian-kit 0.128.0, code-kit 0.106.1). Behaviour, settings and command line actions are unchanged.
+- "Undo" after a vault-wide replacement opens the dialog "Restore a run" with a checkbox per file. A file you edited since the replacement is not ticked and says why; if you tick it, its current content is saved before it is overwritten.
+- Internal: the code of the plugin now lives in the shared library obsidian-kit and is copied into this repository at a pinned version (obsidian-kit 0.130.0, code-kit 0.108.0). Settings and command line actions are unchanged.
+
+### Fixed
+
+- A vault-wide replacement no longer damages notes that are not valid UTF-8 (for example saved as Latin-1 by another program). Versions 0.5.0 to 0.23.0 are affected: if such a note had a match, the characters that could not be read (such as umlauts) were replaced by the replacement character U+FFFD, and the snapshot held the same damaged text, so "Undo" could not bring the original back. Now a run that includes such a note is refused before anything is written, and the message names the file; untick it to run on the others.
 
 ## [0.23.0] — 2026-12-05
 

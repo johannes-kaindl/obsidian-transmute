@@ -101,7 +101,7 @@ Each entry starts with the message you see, exactly as the plugin shows it (Engl
 
 **Cause:** A write failed part-way through a vault-wide replacement.
 
-**Fix:** Press **Undo**. It restores the snapshot. Files you edited after the replacement are left alone and counted ("… files were edited after the replacement and were left alone.").
+**Fix:** Press **Undo**, tick the files to restore and confirm. Files you edited after the replacement are not ticked and say why.
 
 ## The LLM Endpoint Manager has no key stored for this endpoint. / …offers no usable endpoint.
 

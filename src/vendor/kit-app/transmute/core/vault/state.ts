@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.128.0, src/apps/transmute/core/vault/state.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.130.0, src/apps/transmute/core/vault/state.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Duenner Adapter ueber `makeRunState` aus obsidian-kit (src/vendor/kit/run-state.ts).
 // Die Union und die sechs Uebergaenge liegen im Kit; hier stehen nur noch die beiden
 // plugin-eigenen Entscheidungen (welche Phasen abbrechbar sind, was ein Phasenwechsel
@@ -6,7 +6,7 @@
 // (run-state.ts:65-68) — dadurch aendert sich an keiner der 17 Aufrufstellen eine Zeile.
 import { makeRunState, type RunState as KitRunState } from "../../../../kit/run-state";
 
-export type RunPhase = "reading" | "matching" | "writing" | "restoring";
+export type RunPhase = "reading" | "matching" | "writing";
 
 /** Nutzlast waehrend des Laufs. */
 type Running = { done: number; total: number; path: string };

@@ -16,7 +16,7 @@
 
 - **Suchen & Ersetzen in natürlicher Sprache.** Beschreibe die Änderung in eigenen Worten; ein lokales OpenAI-kompatibles LLM (oder Claude über den LLM Endpoint Manager) macht daraus einen regulären Ausdruck, eine Ersetzung und eine Klartext-Erklärung.
 - **Vorschau, bevor irgendetwas geschrieben wird.** Jeder Treffer wird vorher/nachher mit eigener Checkbox gezeigt — nur die angehakten werden geschrieben.
-- **Ein Undo-Schritt.** Das Anwenden läuft über den Editor, **Cmd+Z** macht es in einem Schritt rückgängig.
+- **Erst prüfen, dann ein Undo-Schritt.** „Anwenden“ zeigt jede Änderung noch einmal; geschrieben wird über den Editor, **Cmd+Z** macht es in einem Schritt rückgängig, und die Notiz wird vorher als Stand gesichert.
 - **Nachschärfen.** Mit einer Anschluss-Anweisung wie „aber nicht in Codeblöcken“ weiterarbeiten.
 - **Bereichs-Kontrolle:** ganze Notiz oder Auswahl, der Standard ist einstellbar.
 - **Eine Bibliothek gespeicherter Regeln.** Der Tab „Bibliothek“ im Panel listet deine gespeicherten Regeln; ein Klick auf „Ausführen“ lädt eine Regel für die aktuelle Notiz oder Auswahl und zeigt die Vorschau, ohne das Modell zu fragen.
@@ -63,7 +63,7 @@ Danach `main.js`, `manifest.json` und `styles.css` nach `<vault>/.obsidian/plugi
 3. Einen Bereich wählen: **„Ganze Notiz“** oder **„Auswahl“**.
 4. Die Änderung beschreiben, z. B. *„Daten wie 26.09.2026 in 2026-09-26 umwandeln“*, und **„Vorschau“** klicken.
 5. Die Treffer prüfen, Unerwünschtes abwählen, bei Bedarf nachschärfen.
-6. **„Anwenden“** klicken — **Cmd+Z** macht es in einem Schritt rückgängig.
+6. **„Anwenden“** klicken und **„Änderungen prüfen“** bestätigen — **Cmd+Z** macht es in einem Schritt rückgängig; ein vault-weiter Lauf sichert vorher einen Stand und bietet **„Rückgängig machen“** an.
 
 Der ganze Weg und alle Einstellungen: [Funktionen und Verwendung](https://github.com/johannes-kaindl/obsidian-transmute/blob/main/docs/manual/features-and-usage.de.md).
 
@@ -139,7 +139,7 @@ Neu hier? Fang mit [Getting started](https://github.com/johannes-kaindl/obsidian
 - **Tutorial** — von null bis zur ersten angewendeten Ersetzung.
 - **How-to-Guides** — aufgabenorientierte Rezepte (mehrere Endpunkte, eine Regel nachschärfen, rückgängig machen, eine „unsicheres Muster"-Fehlermeldung behandeln).
 - **Reference** — Einstellungen, Commands, Fehlermeldungen, der JSON-Vertrag.
-- **Explanation** — warum Vorschau-vor-Anwendung der Kern des Designs ist, warum es kein eigenes Snapshot-System gibt, und warum der Sicherheits-Guard ohne Web-Worker auskommt.
+- **Explanation** — warum Vorschau-vor-Anwendung der Kern des Designs ist, warum es zwei Wege zurück gibt, und warum der Sicherheits-Guard ohne Web-Worker auskommt.
 
 Release-Notizen im [Changelog](https://github.com/johannes-kaindl/obsidian-transmute/blob/main/CHANGELOG.md).
 

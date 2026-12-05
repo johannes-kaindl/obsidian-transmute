@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.128.0, src/apps/transmute/obsidian/vault-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.130.0, src/apps/transmute/obsidian/vault-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { t } from "../../../kit/i18n";
 import type { VaultFilter } from "../core/vault/scope";
 import type { FileHits } from "../core/vault/run";
@@ -164,7 +164,6 @@ const PHASE_KEY: Record<RunPhase, string> = {
   reading: "view.scanning",
   matching: "view.scanning",
   writing: "view.writing",
-  restoring: "view.restoring",
 };
 
 export function renderRunState(parent: El, state: RunState, onAbort: () => void): void {

@@ -1,12 +1,13 @@
-// vendored from obsidian-kit@0.128.0, src/apps/transmute/obsidian/snapshot-io.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.130.0, src/apps/transmute/obsidian/snapshot-io.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { App } from "obsidian";
 import type { RuleDraft } from "../core/types";
-import {
-  restoreRun, startRunSnapshot, vaultRunIo, type RunLegacy, type RunSnapshotIo,
-} from "../../../kit-obsidian/run-snapshot";
+import { getLang, t } from "../../../kit/i18n";
+import { startRunSnapshot, vaultRunIo, type RunInfo, type RunLegacy, type RunSnapshotIo } from "../../../kit-obsidian/run-snapshot";
+import { restoreRunInteractive, type RunRestoreInteractiveOptions, type RunRestoreOutcome } from "../../../kit-obsidian/run-restore-modal";
+import type { RunListOptions } from "../../../kit-obsidian/snapshot-browser";
 
 /** Ordner unter `<configDir>/plugins/`, seit 0.5.0 gleich der manifest-id. */
-const PLUGIN_ID = "transmute";
+export const PLUGIN_ID = "transmute";
 
 /**
  * Läufe vor 0.21 liegen in eigenem Format direkt unter `snapshots/<Zeitstempel>/`. Der Kit-Baustein liest sie dort,
@@ -17,7 +18,7 @@ const LEGACY: RunLegacy = { format: "transmute", dir: "snapshots" };
 
 /** Ein vault-weiter Lauf mit Schnappschuss (Kit `run-snapshot`). */
 export interface VaultRun {
-  /** Kennung für `undoVaultRun`, zugleich der Ordner unter `<configDir>/plugins/transmute/`. */
+  /** Kennung für `restoreVaultRun`, zugleich der Ordner unter `<configDir>/plugins/transmute/`. */
   id: string;
   /** Meldet den Text, den der Lauf in `path` geschrieben hat (aus dem `vault.process`-Callback). */
   wrote(path: string, text: string): void;
@@ -64,12 +65,24 @@ export async function startVaultRun(app: App, rule: RuleDraft, paths: readonly s
   };
 }
 
+/** Anzeigename eines Laufs: die Regel, mit der er lief. Das Manifest ist eine Eingabe; ohne brauchbare Regel steht der allgemeine Name da. */
+export function runLabel(run: RunInfo): string {
+  const rule: unknown = run.manifest.meta?.rule;
+  const { regex, flags } = (typeof rule === "object" && rule !== null ? rule : {}) as { regex?: unknown; flags?: unknown };
+  if (typeof regex !== "string" || regex === "") return t("runs.unnamed");
+  const shown = regex.length > 60 ? `${regex.slice(0, 60)}…` : regex;
+  return `/${shown}/${typeof flags === "string" ? flags.slice(0, 8) : ""}`;
+}
+
+/** Was „Lauf zurückholen“ und „Stände dieser Datei“ für Transmute wissen müssen, Altbestand eingeschlossen. */
+export function runOptions(): Omit<RunListOptions, "confirm" | "onRestored"> {
+  return { pluginId: PLUGIN_ID, legacy: LEGACY, runLabel, strings: { lang: getLang() } };
+}
+
 /**
- * Holt einen Lauf zurück, nur Dateien, die noch genau das enthalten, was der Lauf hinterlassen hat (kein `force`).
- * `notRestored`: geändert, ohne Nachweis oder zwischen Plan und Schreiben angefasst; eine gelöschte Datei zählt nicht mit.
+ * Holt einen Lauf über den Kit-Dialog zurück: je Datei eine Zeile, angehakt ist nur, was noch genau das enthält, was der Lauf hinterlassen hat; Anhaken heißt bewusst überschreiben.
+ * Vorher entsteht ein Sicherungslauf. Wirft nie; Ergebnis und Fehler meldet das Kit als Notice.
  */
-export async function undoVaultRun(app: App, id: string): Promise<{ restored: number; notRestored: number }> {
-  const got = await restoreRun(app, { pluginId: PLUGIN_ID, legacy: LEGACY, id });
-  const refused = got.refused.filter((r) => r.decision === "changed" || r.decision === "unverified");
-  return { restored: got.restored.length, notRestored: refused.length + got.failed.length };
+export function restoreVaultRun(app: App, id: string, o: { confirm?: RunRestoreInteractiveOptions["confirm"] } = {}): Promise<RunRestoreOutcome> {
+  return restoreRunInteractive(app, { pluginId: PLUGIN_ID, legacy: LEGACY, id, strings: { lang: getLang() }, confirm: o.confirm });
 }

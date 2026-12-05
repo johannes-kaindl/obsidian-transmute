@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.128.0, src/apps/transmute/obsidian/view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.130.0, src/apps/transmute/obsidian/view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { ItemView, MarkdownView, Notice, Scope, type WorkspaceLeaf } from "obsidian";
 import type { TransmuteSession } from "../core/session";
 import type { PresetDef, ScopeKind } from "../core/settings";
@@ -9,7 +9,7 @@ import { thinkingOffTexts } from "../../../kit-obsidian/thinking-control";
 import { copyToClipboard } from "../../../kit-obsidian/clipboard";
 import { locateQuote } from "../../../kit/text-anchor";
 import { createMacrotaskPause } from "../../../kit/macrotask-pause";
-import { applyHitsToEditor, readScope, viewForPath } from "./editor-io";
+import { readScope, viewForPath } from "./editor-io";
 import { mainMarkdownView } from "../../../kit-obsidian/main-markdown-view";
 import { renderLibrary, renderOutcome, renderPanel, type PanelHandlers, type PanelModel, type PanelParts } from "./view-render";
 import { effectiveFlags } from "../core/regex/compile";
@@ -23,7 +23,10 @@ import {
 import { countSelected, setAllFiles, toggleFile, toggleHit } from "../core/vault/selection";
 import { buildSample, chooseSampleSource } from "../core/vault/sample";
 import { allTags, listCandidates, makeReader, writeSelected } from "./vault-io";
-import { startVaultRun, undoVaultRun, type VaultRun } from "./snapshot-io";
+import { restoreVaultRun, runOptions, startVaultRun, type VaultRun } from "./snapshot-io";
+import { applyToNote } from "./apply-note";
+import { changeFeedbackText, createChangeReviewHook, type ChangeReviewHook } from "../../../kit-obsidian/change-review";
+import { buildSnapshotBrowserButton, openRunList } from "../../../kit-obsidian/snapshot-browser";
 import { ConfirmModal } from "./confirm-modal";
 import { neutralizeModelMarkdown } from "../../../kit/safe-markdown";
 import { renderMarkdownGuarded } from "../../../kit-obsidian/dom-guard";
@@ -61,6 +64,8 @@ export type TransmuteViewDeps = {
   runOptions(): { sampleChars: number; budgetMs: number; maxHits: number };
   confirmThreshold(): number;
   getPresets(): PresetDef[];
+  /** Ersetzt den Dialog „Änderungen prüfen“ (Tests). */
+  review?: ChangeReviewHook;
 };
 
 const EMPTY_VAULT_OUTCOME = {
@@ -109,6 +114,10 @@ export class TransmuteView extends ItemView {
   /** Pause des Vault-Laufs (Kit `macrotask-pause`): ein Makrotask ohne Timer, den Chromium im Hintergrund nicht drosselt. In `onClose` geschlossen. */
   private readonly macrotask = createMacrotaskPause();
   private lastSnapshot: string | null = null;
+  /** Der Haken „Änderungen prüfen“: einmal je Fenster, damit die Entscheidungen zum selben Vorschlag wieder dastehen. */
+  private reviewHook: ChangeReviewHook | null = null;
+  /** Prüfen oder Zurückholen läuft: ein zweiter Klick tut nichts. */
+  private writing = false;
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -241,6 +250,12 @@ export class TransmuteView extends ItemView {
       },
       onApply: () => {
         this.apply();
+      },
+      versionsButton: (parent) => {
+        buildSnapshotBrowserButton(parent, this.app, { ...runOptions(), onRestored: (id) => this.runRestored(id), path: () => this.pinned?.path ?? null });
+      },
+      onRunList: () => {
+        openRunList(this.app, { ...runOptions(), onRestored: (id) => this.runRestored(id) });
       },
       onSelectVersion: (index) => {
         this.deps.session().selectVersion(index);
@@ -407,12 +422,17 @@ export class TransmuteView extends ItemView {
   }
 
   private apply(): void {
-    if (this.scopeKind === "vault") {
-      void this.applyVault();
-      return;
-    }
+    if (this.writing) return;
+    this.writing = true;
+    const run = this.scopeKind === "vault" ? this.applyVault() : this.applyNote();
+    void run.catch((err: unknown) => { new Notice(t("error.applyFailed", errorMessage(err))); }).finally(() => { this.writing = false; });
+  }
+
+  /** In der offenen Notiz: prüfen, Stand sichern, schreiben (`apply-note`). */
+  private async applyNote(): Promise<void> {
     const active = this.deps.session().activeVersion;
-    if (active === null || this.pinned === null) return;
+    const pinned = this.pinned;
+    if (active === null || pinned === null) return;
 
     const view = this.pinnedView();
     if (view === null) return;
@@ -432,10 +452,22 @@ export class TransmuteView extends ItemView {
       return;
     }
 
-    const applied = applyHitsToEditor(view.editor, fresh.hits, active.selected, region.offset);
-    if (applied === 0) return;
+    this.reviewHook ??= this.deps.review ?? createChangeReviewHook(this.app, { mode: () => "before-write", strings: { lang: getLang() } });
+    const out = await applyToNote(this.app, view, {
+      path: pinned.path, label: pinned.name, region, hits: fresh.hits, selected: active.selected, review: this.reviewHook,
+    });
+    if (out.status === "changed") { new Notice(t("error.noteChanged")); return; }
+    if (out.status === "snapshot-failed") { new Notice(t("error.snapshotFailed", out.message)); return; }
+    if (out.status === "revise") {
+      // Abgelehntes und Kommentare steuern die naechste Runde, gegen den gemerkten Textstand wie jedes Nachschaerfen.
+      // Nicht abwarten: die Modellrunde ist kein Schreiben und haelt weder die Anwenden-Sperre noch meldet sich ihr Fehler als gescheitertes Anwenden.
+      void this.deps.session().refine(changeFeedbackText(out.feedback, { lang: getLang() }), pinned.text, this.target)
+        .catch((err: unknown) => { new Notice(errorMessage(err)); });
+      return;
+    }
+    if (out.status !== "applied") return;
 
-    new Notice(t("view.applied", applied));
+    new Notice(out.count === null ? t("view.appliedPartial") : t("view.applied", out.count));
     // Muster, Flags und Ersetzung bleiben stehen — ein zweites Anwenden mit kleiner
     // Korrektur braucht sonst jedes Mal eine neue Anfrage von vorn. "Zurücksetzen"
     // leert bewusst, das Anwenden selbst tut es nicht mehr.
@@ -446,8 +478,8 @@ export class TransmuteView extends ItemView {
     // im Dokument nicht mehr gibt. Bei "Auswahl" bleibt der alte Anker stehen — die
     // Auswahl selbst ist durch die Ersetzung ohnehin nicht mehr wiederzufinden, ein
     // zweites Anwenden dort meldet dann korrekt "error.noteChanged" (Revalidierung).
-    if (this.pinned !== null && this.pinned.scope !== "selection") {
-      this.pinned = { ...this.pinned, text: view.editor.getValue() };
+    if (this.pinned === pinned && pinned.scope !== "selection") {
+      this.pinned = { ...pinned, text: view.editor.getValue() };
     }
   }
 
@@ -649,25 +681,26 @@ export class TransmuteView extends ItemView {
     this.setRun(runFinished(this.vault.run, out.written, out.hits));
   }
 
+  /** „Rückgängig“ am Ergebnis: der Kit-Dialog „Lauf zurückholen“ für den letzten Lauf. Ältere Läufe stehen in der Liste (`openRunList`). */
   private async undoVault(): Promise<void> {
-    if (this.lastSnapshot === null) return;
-    const before = this.vault.run;
-    this.setRun(runPhaseChanged(runStarted(1), "restoring"));
-    let got: Awaited<ReturnType<typeof undoVaultRun>>;
+    if (this.lastSnapshot === null || this.writing) return;
+    this.writing = true;
     try {
-      got = await undoVaultRun(this.app, this.lastSnapshot);
-    } catch (err) {
-      // Wirft, bevor etwas geschrieben ist (Kit `restoreRun`, etwa bei seit dem Lauf verändertem Manifest). Ergebnis und Rückgängig bleiben stehen.
-      this.setRun(before);
-      new Notice(t("error.restoreFailed", errorMessage(err)));
-      return;
+      const out = await restoreVaultRun(this.app, this.lastSnapshot);
+      // Abbruch oder Fehler (das Kit meldet ihn): Ergebnis und Rückgängig bleiben stehen.
+      if (out.status === "cancelled" || out.status === "failed") return;
+      this.forgetLastRun();
+    } finally {
+      this.writing = false;
     }
-    this.setRun(runFinished(this.vault.run, got.restored, 0));
+  }
 
-    new Notice(t("view.undone", String(got.restored)));
-    if (got.notRestored > 0) {
-      new Notice(t("error.restoreChanged", String(got.notRestored)));
-    }
+  /** Ein Lauf ist anderswo zurückgeholt worden (Läufe-Liste, „Stände dieser Datei“, Befehl): war es der letzte dieses Panels, verschwinden Ergebnis und „Rückgängig“. */
+  runRestored(runId?: string): void {
+    if (runId !== undefined && runId === this.lastSnapshot) this.forgetLastRun();
+  }
+
+  private forgetLastRun(): void {
     this.vault.outcome = { ...EMPTY_VAULT_OUTCOME };
     this.lastSnapshot = null;
     this.draw();

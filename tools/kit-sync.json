@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.128.0"
+      "ref": "0.130.0"
     },
     "code-kit": {
-      "ref": "0.106.1"
+      "ref": "0.108.0"
     }
   },
   "targets": [
@@ -55,7 +55,16 @@
         "text-window",
         "bytes-equal",
         "is-record",
-        "cli-contract"
+        "cli-contract",
+        "change-review",
+        "code-spans",
+        "critic-compare",
+        "critic-markup",
+        "critic-proposal",
+        "critic-review",
+        "diff",
+        "format-bytes",
+        "word-diff"
       ]
     },
     {
@@ -146,7 +155,16 @@
         "write-ports",
         "path-reservation",
         "sidebar-view",
-        "cli-actions"
+        "cli-actions",
+        "change-review",
+        "review-list",
+        "run-restore-modal",
+        "snapshot-browser",
+        "snapshot-strings",
+        "version-list",
+        "change-review-strings",
+        "prompt-text",
+        "segmented-control"
       ],
       "rewrite": [
         [

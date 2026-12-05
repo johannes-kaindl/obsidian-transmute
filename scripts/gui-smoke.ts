@@ -117,6 +117,24 @@ const ABSCHNITTE: Record<string, readonly string[]> = {
     "Zuruecksetzen fragt nach, Abbrechen laesst die Runde stehen",
     "Zuruecksetzen leert die Runde bewusst",
   ],
+  Pruefen: [
+    "PR1 Pruefdialog: zwei Karten, alles angenommen schreibt beide, ein Cmd+Z stellt den Vorzustand her",
+    "PR2 Eine Karte abgelehnt: nur die andere wird geschrieben, ein Cmd+Z stellt her",
+    "PR3 Abbrechen und Escape schreiben nichts",
+    "PR4 Notiz waehrend der Pruefung geaendert: nichts geschrieben, der Dialog sagt es",
+    "PR5 Nachschaerfen aus dem Pruefdialog fragt das Modell mit der Rueckmeldung, die Notiz bleibt",
+  ],
+  Staende: [
+    "ST1 Vor dem Anwenden liegt ein Stand unter snapshots/by-file",
+    "ST2 Knopf Staende neben Arbeitet an oeffnet die Staende der Notiz",
+    "ST3 Befehl Staende dieser Datei bei fokussierter Seitenleiste findet die Notiz",
+    "ST4 Zurueckholen eines Stands stellt den Text her",
+  ],
+  Laeufe: [
+    "LF1 Befehl restore-run listet nach dem Neuladen den Vault-Lauf und holt ihn ueber den Dialog zurueck",
+    "LF2 Altlauf von vor 0.21 mit Nicht-UTF-8-Datei: Textdatei wird zurueckgeholt, die Binaerdatei steht ohne Haken und bleibt Byte fuer Byte",
+    "LF3 Link Gesicherte Laeufe im Vault-Bereich oeffnet die Liste, das Zurueckholen des letzten Laufs nimmt Ergebnis und Rueckgaengig aus dem Panel",
+  ],
   Hub: [
     "T1 Hub-Leiste: zwei Tabs, Icons gerendert, Arbeitsbereich aktiv",
     "T2 Bibliothek listet die gespeicherte Regel mit Ausfuehren-Knopf",
@@ -573,6 +591,11 @@ async function abschnittRueckgaengig(cdp: Cdp): Promise<void> {
   const ersetzt = (vorUndo ?? "").includes(NEU) && !(vorUndo ?? "").includes(ALT);
 
   await click(cdp, ".transmute-undo");
+  // Seit A (Kit run-restore-modal): „Rueckgaengig“ oeffnet den Dialog mit einer Zeile je Datei; angehakt ist nur, was der Lauf hinterlassen hat.
+  const dialog = await restoreDialogWarten(cdp);
+  const zeileNeu = dialog ? await restoreZeile(cdp, `${SMOKE_DIR}/notiz-1.md`) : null;
+  const zeileAlt = dialog ? await restoreZeile(cdp, `${SMOKE_DIR}/notiz-0.md`) : null;
+  if (dialog) await click(cdp, ".modal-container .modal-button-container button.mod-cta");
   await cdp.evaluate("await new Promise((r) => setTimeout(r, 1200)); return true;");
 
   const wieder = await notizText(cdp, 0);
@@ -585,15 +608,16 @@ async function abschnittRueckgaengig(cdp: Cdp): Promise<void> {
   const beruehrt = await notizText(cdp, 1);
   record(
     "Seither bearbeitete Datei bleibt unangetastet",
-    (beruehrt ?? "").includes("von Hand ergaenzt"),
-    (beruehrt ?? "").includes("von Hand ergaenzt") ? "Zusatz noch da" : "Zusatz weg — ueberschrieben",
+    (beruehrt ?? "").includes("von Hand ergaenzt") && zeileNeu?.haken === false && zeileAlt?.haken === true,
+    `${(beruehrt ?? "").includes("von Hand ergaenzt") ? "Zusatz noch da" : "Zusatz weg — ueberschrieben"}; Dialog: notiz-1 Haken=${zeileNeu?.haken} (erwartet false), notiz-0 Haken=${zeileAlt?.haken} (erwartet true)`,
   );
 
   const meldung = await notices(cdp);
   record(
     "Uebersprungene Datei wird benannt",
-    /\b1\b/.test(meldung),
-    `Notices: „${meldung.slice(0, 120)}"`,
+    // Seit A benennt der Dialog die ausgelassene Datei (Pfad und Grund) vor dem Zurueckholen; die Meldung danach zaehlt nur das Zurueckgeholte.
+    /Restored 7 file\(s\)\./.test(meldung) && (zeileNeu?.text ?? "").includes("notiz-1.md") && (zeileNeu?.text ?? "").includes("changed since"),
+    `Notices: „${meldung.slice(0, 120)}"; Zeile: „${zeileNeu?.text.slice(0, 120) ?? "(keine)"}“`,
   );
 }
 
@@ -655,7 +679,7 @@ async function abschnittDateiAnwenden(cdp: Cdp): Promise<void> {
   const labelReset = sprache === "de" ? "Zurücksetzen" : "Reset";
 
   await clickByText(cdp, ".transmute-actions", labelAnwenden);
-  await cdp.evaluate("await new Promise((r) => setTimeout(r, 400)); return true;");
+  await pruefDialogBestaetigen(cdp);
 
   const nachErstem = await dateiPufferInhalt(cdp, pfad);
   record(
@@ -681,7 +705,7 @@ async function abschnittDateiAnwenden(cdp: Cdp): Promise<void> {
   await fill(cdp, ".transmute-replacement-input", "dritte Schreibweise");
   await cdp.evaluate("await new Promise((r) => setTimeout(r, 700)); return true;");
   await clickByText(cdp, ".transmute-actions", labelAnwenden);
-  await cdp.evaluate("await new Promise((r) => setTimeout(r, 400)); return true;");
+  await pruefDialogBestaetigen(cdp);
 
   const nachZweitem = await dateiPufferInhalt(cdp, pfad);
   record(
@@ -713,6 +737,370 @@ async function abschnittDateiAnwenden(cdp: Cdp): Promise<void> {
     if (f) await app.fileManager.trashFile(f);
     return true;
   `);
+}
+
+// --- Dialoge der Staende (Welle 42, Runde A) --------------------------------
+
+const PRUEF = ".okit-change-review-modal";
+
+async function pruefDialogWarten(cdp: Cdp): Promise<boolean> {
+  return (await pollUntil<boolean>(cdp, `return document.querySelector("${PRUEF}") ? true : null;`, 6_000, 200)) === true;
+}
+
+async function pruefDialogWeg(cdp: Cdp): Promise<boolean> {
+  return (await pollUntil<boolean>(cdp, `return document.querySelector("${PRUEF}") ? null : true;`, 6_000, 200)) === true;
+}
+
+/** „Alles uebernehmen“ im Pruefdialog. Ohne Dialog kein Klick: der abhaengige Punkt wird dann rot. */
+async function pruefDialogBestaetigen(cdp: Cdp): Promise<boolean> {
+  if (!(await pruefDialogWarten(cdp))) return false;
+  await click(cdp, `${PRUEF} .modal-button-container button.mod-cta`);
+  const weg = await pruefDialogWeg(cdp);
+  await new Promise((r) => setTimeout(r, 500));
+  return weg;
+}
+
+async function restoreDialogWarten(cdp: Cdp): Promise<boolean> {
+  return (await pollUntil<boolean>(cdp, `return [...document.querySelectorAll(".modal-container .modal-title")].some((t) => t.textContent.trim() === "Restore run") && document.querySelector(".modal-container .modal-button-container button.mod-cta") ? true : null;`, 8_000, 200)) === true;
+}
+
+async function restoreZeile(cdp: Cdp, pfad: string): Promise<{ text: string; haken: boolean | null } | null> {
+  return cdp.evaluate<{ text: string; haken: boolean | null } | null>(`
+    const zeile = [...document.querySelectorAll(".modal-container .setting-item")].find((z) => z.querySelector(".setting-item-name")?.textContent.trim() === ${JSON.stringify(pfad)});
+    if (!zeile) return null;
+    const box = zeile.querySelector(".checkbox-container");
+    return { text: zeile.textContent.trim(), haken: box ? box.classList.contains("is-enabled") : null };
+  `);
+}
+
+async function alleDialogeZu(cdp: Cdp): Promise<void> {
+  for (let i = 0; i < 4; i++) {
+    const offen = await cdp.evaluate<number>(`return document.querySelectorAll(".modal-container").length;`);
+    if (offen === 0) return;
+    await taste(cdp, "Escape", "Escape", 27, 0);
+    await new Promise((r) => setTimeout(r, 400));
+  }
+}
+
+async function taste(cdp: Cdp, key: string, code: string, vk: number, modifiers: number): Promise<void> {
+  await cdp.send("Input.dispatchKeyEvent", { type: "rawKeyDown", key, code, windowsVirtualKeyCode: vk, modifiers });
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode: vk, modifiers });
+}
+
+/** Ein echtes Cmd+Z im Editor der Notiz. */
+async function cmdZ(cdp: Cdp, pfad: string): Promise<void> {
+  await cdp.evaluate(`
+    const leaf = app.workspace.getLeavesOfType("markdown").find((l) => l.view.file?.path === ${JSON.stringify(pfad)});
+    app.workspace.setActiveLeaf(leaf, { focus: true });
+    leaf.view.editor.focus();
+    return true;
+  `);
+  await new Promise((r) => setTimeout(r, 200));
+  await taste(cdp, "z", "KeyZ", 90, process.platform === "darwin" ? 4 : 2);
+  await new Promise((r) => setTimeout(r, 400));
+}
+
+/** Bilder fuer die Sichtpruefung (nicht Teil der Bilanz): hell und dunkel, ganzes Fenster. Nur mit `$SHOT_DIR`. */
+async function bild(cdp: Cdp, name: string): Promise<void> {
+  const ziel = process.env.SHOT_DIR;
+  if (!ziel) return;
+  mkdirSync(ziel, { recursive: true });
+  for (const [thema, modus] of [["hell", "moonstone"], ["dunkel", "obsidian"]] as const) {
+    await cdp.evaluate(`app.changeTheme(${JSON.stringify(modus)}); await new Promise((r) => setTimeout(r, 500)); return true;`);
+    writeFileSync(join(ziel, `${name}-${thema}.png`), await capture(cdp));
+  }
+  await cdp.evaluate(`app.changeTheme("moonstone"); return true;`);
+}
+
+const PRUEF_PFAD = `${SMOKE_DIR}/notiz-pruefen.md`;
+const PRUEF_TEXT = `Erste Zeile mit ${ALT} hier.\n\nEine Zeile dazwischen bleibt.\n\nNoch eine unberuehrte Zeile.\n\nZweite Stelle mit ${ALT} dort.\n`;
+const PRUEF_NEU = PRUEF_TEXT.split(ALT).join(NEU);
+
+/** Frische Notiz, offen, Panel im Bereich „Notiz“ mit der Handregel ALT → NEU. */
+async function pruefSzene(cdp: Cdp): Promise<void> {
+  await alleDialogeZu(cdp);
+  await cdp.evaluate(`
+    const p = ${JSON.stringify(PRUEF_PFAD)};
+    const vorhanden = app.vault.getAbstractFileByPath(p);
+    if (vorhanden) await app.vault.modify(vorhanden, ${JSON.stringify(PRUEF_TEXT)});
+    else await app.vault.create(p, ${JSON.stringify(PRUEF_TEXT)});
+    for (const l of app.workspace.getLeavesOfType(${JSON.stringify(VIEW_TYPE)})) l.detach();
+    return true;
+  `);
+  await closeExtraLeaves(cdp);
+  await dateiOeffnen(cdp, PRUEF_PFAD);
+  await cdp.evaluate(`
+    const leaf = app.workspace.getLeavesOfType("markdown").find((l) => l.view.file?.path === ${JSON.stringify(PRUEF_PFAD)});
+    leaf.view.editor.setValue(${JSON.stringify(PRUEF_TEXT)});
+    await new Promise((r) => setTimeout(r, 300));
+    return true;
+  `);
+  await panelOeffnen(cdp);
+  await click(cdp, ".transmute-scope-btn", 0);
+  if (!(await click(cdp, ".transmute-manual-link"))) throw new Vorbedingung("Knopf „oder Regex selbst schreiben“ nicht gefunden");
+  await fill(cdp, ".transmute-regex", ALT);
+  await fill(cdp, ".transmute-replacement-input", NEU);
+  await cdp.evaluate("await new Promise((r) => setTimeout(r, 700)); return true;");
+}
+
+async function anwendenKlicken(cdp: Cdp): Promise<void> {
+  await clickByText(cdp, ".transmute-actions", (await panelSprache(cdp)) === "de" ? "Anwenden" : "Apply");
+}
+
+async function abschnittPruefen(cdp: Cdp): Promise<void> {
+  const [PR1, PR2, PR3, PR4, PR5] = ABSCHNITTE.Pruefen as [string, string, string, string, string];
+
+  await pruefSzene(cdp);
+  await anwendenKlicken(cdp);
+  const da = await pruefDialogWarten(cdp);
+  const karten = await count(cdp, `${PRUEF} .okit-review-card`);
+  const vorBestaetigen = await dateiPufferInhalt(cdp, PRUEF_PFAD);
+  await bild(cdp, "pruefdialog");
+  await pruefDialogBestaetigen(cdp);
+  const geschrieben = await dateiPufferInhalt(cdp, PRUEF_PFAD);
+  await cmdZ(cdp, PRUEF_PFAD);
+  const zurueck = await dateiPufferInhalt(cdp, PRUEF_PFAD);
+  record(PR1, da && karten === 2 && vorBestaetigen === PRUEF_TEXT && geschrieben === PRUEF_NEU && zurueck === PRUEF_TEXT,
+    `Dialog=${da}, Karten=${karten}, vor Bestaetigen unveraendert=${vorBestaetigen === PRUEF_TEXT}, danach beide ersetzt=${geschrieben === PRUEF_NEU}, ein Cmd+Z → Vorzustand=${zurueck === PRUEF_TEXT}`);
+
+  await pruefSzene(cdp);
+  await anwendenKlicken(cdp);
+  await pruefDialogWarten(cdp);
+  await click(cdp, `${PRUEF} .okit-review-card .okit-review-reject`, 0);
+  const knopf = await text(cdp, `${PRUEF} .modal-button-container button.mod-cta`);
+  await bild(cdp, "pruefdialog-abgelehnt");
+  await pruefDialogBestaetigen(cdp);
+  const teil = await dateiPufferInhalt(cdp, PRUEF_PFAD);
+  const erwartet = PRUEF_TEXT.replace(`Zweite Stelle mit ${ALT}`, `Zweite Stelle mit ${NEU}`);
+  await cmdZ(cdp, PRUEF_PFAD);
+  const teilZurueck = await dateiPufferInhalt(cdp, PRUEF_PFAD);
+  record(PR2, teil === erwartet && teilZurueck === PRUEF_TEXT, `Knopf „${knopf}“, nur die zweite Stelle geschrieben=${teil === erwartet}, ein Cmd+Z → Vorzustand=${teilZurueck === PRUEF_TEXT}`);
+
+  await pruefSzene(cdp);
+  await anwendenKlicken(cdp);
+  const da1 = await pruefDialogWarten(cdp);
+  await clickByText(cdp, PRUEF, "Cancel");
+  const zu1 = await pruefDialogWeg(cdp);
+  const nachAbbrechen = await dateiPufferInhalt(cdp, PRUEF_PFAD);
+  await anwendenKlicken(cdp);
+  const da2 = await pruefDialogWarten(cdp);
+  await taste(cdp, "Escape", "Escape", 27, 0);
+  const zu2 = await pruefDialogWeg(cdp);
+  const nachEscape = await dateiPufferInhalt(cdp, PRUEF_PFAD);
+  record(PR3, da1 && zu1 && da2 && zu2 && nachAbbrechen === PRUEF_TEXT && nachEscape === PRUEF_TEXT,
+    `Abbrechen: Dialog ${da1}/zu ${zu1}, unveraendert ${nachAbbrechen === PRUEF_TEXT}; Escape: Dialog ${da2}/zu ${zu2}, unveraendert ${nachEscape === PRUEF_TEXT}`);
+
+  await anwendenKlicken(cdp);
+  await pruefDialogWarten(cdp);
+  const geaendert = `${PRUEF_TEXT}waehrenddessen getippt\n`;
+  await cdp.evaluate(`
+    const leaf = app.workspace.getLeavesOfType("markdown").find((l) => l.view.file?.path === ${JSON.stringify(PRUEF_PFAD)});
+    leaf.view.editor.setValue(${JSON.stringify(geaendert)});
+    return true;
+  `);
+  await click(cdp, `${PRUEF} .modal-button-container button.mod-cta`);
+  const status = await text(cdp, `${PRUEF} .okit-change-review-status`);
+  const offenGeblieben = await exists(cdp, PRUEF);
+  const nach = await dateiPufferInhalt(cdp, PRUEF_PFAD);
+  record(PR4, offenGeblieben && (status ?? "").length > 0 && nach === geaendert, `Dialog offen=${offenGeblieben}, Meldung „${status ?? ""}“, Notiz wie getippt=${nach === geaendert}`);
+  await alleDialogeZu(cdp);
+
+  const MODELL = "stub-modell";
+  const stub = await startLlmStub({ models: [MODELL], antwort: () => ({ text: JSON.stringify({ regex: "dazwischen", flags: "g", replacement: "mittendrin", explanation: "e" }), model: MODELL }) });
+  const vor = await cdp.evaluate<unknown>(`return app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}].settings.endpoints;`);
+  try {
+    await cdp.evaluate(`
+      const p = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}];
+      p.settings.endpoints = [{ url: ${JSON.stringify(stub.url)}, model: ${JSON.stringify(MODELL)} }];
+      await p.saveSettings();
+      p.llm.invalidate();
+      await p.llm.resolve({ force: true });
+      return true;
+    `);
+    await pruefSzene(cdp);
+    await anwendenKlicken(cdp);
+    await pruefDialogWarten(cdp);
+    await click(cdp, `${PRUEF} .okit-review-card .okit-review-reject`, 0);
+    await clickByText(cdp, PRUEF, "Don't write, revise");
+    const neueRunde = await pollUntil<string>(cdp, `
+      const st = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}].sessionInstance.state;
+      return st.phase === "preview" && st.versions[st.active].rule.regex === "dazwischen" ? "ok" : null;
+    `, 15_000, 300);
+    const anfrage = stub.letzte("chat")?.body ?? "";
+    const unveraendert = await dateiPufferInhalt(cdp, PRUEF_PFAD);
+    record(PR5, neueRunde === "ok" && anfrage.includes(ALT) && /reject/i.test(anfrage) && unveraendert === PRUEF_TEXT,
+      `neue Runde=${neueRunde === "ok"}, Anfrage nennt abgelehnte Stelle=${anfrage.includes(ALT) && /reject/i.test(anfrage)}, Notiz unveraendert=${unveraendert === PRUEF_TEXT}`);
+  } finally {
+    await stub.stop().catch(() => undefined);
+    await cdp.evaluate(`
+      const p = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}];
+      p.settings.endpoints = ${JSON.stringify(vor)};
+      await p.saveSettings();
+      p.llm.invalidate();
+      return true;
+    `).catch(() => undefined);
+  }
+}
+
+/** Kommandozustand bei fokussierter eigener Seitenleiste: `executeCommandById` liefert auch bei abgelehntem `checkCallback` true, deshalb zaehlt der Dialog. */
+async function befehlBeiSeitenleiste(cdp: Cdp, id: string): Promise<{ aktiv: string; moeglich: boolean }> {
+  return cdp.evaluate<{ aktiv: string; moeglich: boolean }>(`
+    const leaf = app.workspace.getLeavesOfType(${JSON.stringify(VIEW_TYPE)})[0];
+    app.workspace.setActiveLeaf(leaf, { focus: true });
+    await new Promise((r) => setTimeout(r, 400));
+    const cmd = app.commands.commands["${PLUGIN_ID}:${id}"];
+    const aktiv = app.workspace.activeLeaf?.view?.getViewType?.() ?? "(keine)";
+    const moeglich = cmd ? (cmd.checkCallback ? cmd.checkCallback(true) === true : true) : false;
+    app.commands.executeCommandById("${PLUGIN_ID}:${id}");
+    await new Promise((r) => setTimeout(r, 900));
+    return { aktiv, moeglich };
+  `);
+}
+
+async function abschnittStaende(cdp: Cdp): Promise<void> {
+  const [ST1, ST2, ST3, ST4] = ABSCHNITTE.Staende as [string, string, string, string];
+  await cdp.evaluate(`
+    const root = app.vault.configDir + "/plugins/${PLUGIN_ID}/snapshots/by-file";
+    if (await app.vault.adapter.exists(root)) await app.vault.adapter.rmdir(root, true);
+    return true;
+  `);
+  await pruefSzene(cdp);
+  await anwendenKlicken(cdp);
+  await pruefDialogBestaetigen(cdp);
+  const staende = await cdp.evaluate<string[]>(`
+    const root = app.vault.configDir + "/plugins/${PLUGIN_ID}/snapshots/by-file/" + ${JSON.stringify(PRUEF_PFAD)};
+    if (!(await app.vault.adapter.exists(root))) return [];
+    const l = await app.vault.adapter.list(root);
+    return Promise.all(l.files.map((f) => app.vault.adapter.read(f)));
+  `);
+  record(ST1, staende.length === 1 && staende[0] === PRUEF_TEXT, `${staende.length} Stand/Staende, Inhalt = Vorzustand=${staende[0] === PRUEF_TEXT}`);
+
+  const knopfDa = await click(cdp, ".transmute-pinned-row .okit-snap-button");
+  const zeilen = await pollUntil<number>(cdp, `return document.querySelectorAll(".okit-snap-modal .okit-vlist-row").length || null;`, 5_000, 200);
+  record(ST2, knopfDa && zeilen === 1, `Knopf geklickt=${knopfDa}, ${zeilen ?? 0} Zeile(n) im Stand-Browser`);
+  await bild(cdp, "pinned-row-und-staende");
+  await alleDialogeZu(cdp);
+  await bild(cdp, "pinned-row");
+
+  const befehl = await befehlBeiSeitenleiste(cdp, "file-versions");
+  const nachBefehl = await pollUntil<number>(cdp, `return document.querySelectorAll(".okit-snap-modal .okit-vlist-row").length || null;`, 5_000, 200);
+  const titel = await text(cdp, ".okit-snap-modal .modal-title");
+  const pfadText = await text(cdp, ".okit-snap-modal");
+  record(ST3, befehl.aktiv === VIEW_TYPE && befehl.moeglich && nachBefehl === 1 && (pfadText ?? "").includes("notiz-pruefen"),
+    `aktive Ansicht ${befehl.aktiv}, checkCallback=${befehl.moeglich}, ${nachBefehl ?? 0} Zeile(n), Titel „${titel}“, Pfad genannt=${(pfadText ?? "").includes("notiz-pruefen")}`);
+
+  await click(cdp, ".okit-snap-modal .okit-vlist-row", 0);
+  await pollUntil<boolean>(cdp, `return document.querySelector(".okit-snap-modal .okit-snap-action") ? true : null;`, 5_000, 200);
+  await bild(cdp, "stand-redline");
+  await click(cdp, ".okit-snap-modal .okit-snap-action");
+  const her = await pollUntil<boolean>(cdp, `
+    const leaf = app.workspace.getLeavesOfType("markdown").find((l) => l.view.file?.path === ${JSON.stringify(PRUEF_PFAD)});
+    return leaf.view.editor.getValue() === ${JSON.stringify(PRUEF_TEXT)} ? true : null;
+  `, 8_000, 300);
+  record(ST4, her === true, `Editor traegt wieder den Vorzustand=${her === true}; Notices: „${(await notices(cdp)).slice(0, 100)}“`);
+  await alleDialogeZu(cdp);
+}
+
+/** Vault-Lauf ueber die Smoke-Notizen anwenden (Bereich Vault, Handregel). */
+async function vaultLauf(cdp: Cdp): Promise<void> {
+  await alleDialogeZu(cdp);
+  await buehneAufbauen(cdp);
+  await cdp.evaluate(`for (const l of app.workspace.getLeavesOfType(${JSON.stringify(VIEW_TYPE)})) l.detach(); return true;`);
+  await panelOeffnen(cdp);
+  await click(cdp, ".transmute-scope-btn", 2);
+  await fill(cdp, ".transmute-folder", SMOKE_DIR);
+  if (!(await click(cdp, ".transmute-manual-link"))) throw new Vorbedingung("Knopf „oder Regex selbst schreiben“ nicht gefunden");
+  await fill(cdp, ".transmute-regex", ALT);
+  await fill(cdp, ".transmute-replacement-input", NEU);
+  await cdp.evaluate("await new Promise((r) => setTimeout(r, 700)); return true;");
+  await click(cdp, ".transmute-compute");
+  const n = await pollUntil<number>(cdp, `return document.querySelectorAll(".transmute-file-row").length || null;`, 30_000, 500);
+  if (!n) throw new Vorbedingung("Vault-Vorschau ohne Dateien");
+  await anwendenKlicken(cdp);
+  const frage = await pollUntil<boolean>(cdp, `return document.querySelector(".modal-container button.mod-cta") ? true : null;`, 5_000, 250);
+  if (frage) await click(cdp, ".modal-container button.mod-cta");
+  const fertig = await pollUntil<boolean>(cdp, `return document.querySelector(".transmute-undo") ? true : null;`, 30_000, 500);
+  if (!fertig) throw new Vorbedingung("Vault-Lauf nicht fertig geworden");
+}
+
+const ALTLAUF = "2026-08-14T17-02-11-000Z";
+
+/** Die Hash-Schleife bis 0.20 (Laenge in Hex, `-`, FNV-1a 32 bit): so stehen die Hashes in alten Manifesten. */
+function alterHash(s: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return `${s.length.toString(16)}-${h.toString(16).padStart(8, "0")}`;
+}
+
+async function abschnittLaeufe(cdp: Cdp): Promise<void> {
+  const [LF1, LF2, LF3] = ABSCHNITTE.Laeufe as [string, string, string];
+  const snapRoot = `app.vault.configDir + "/plugins/${PLUGIN_ID}/snapshots"`;
+  await cdp.evaluate(`if (await app.vault.adapter.exists(${snapRoot})) await app.vault.adapter.rmdir(${snapRoot}, true); return true;`);
+
+  await vaultLauf(cdp);
+  await cdp.evaluate(`
+    await app.plugins.disablePlugin(${JSON.stringify(PLUGIN_ID)});
+    await app.plugins.enablePlugin(${JSON.stringify(PLUGIN_ID)});
+    await new Promise((r) => setTimeout(r, 1500));
+    return true;
+  `);
+  await panelOeffnen(cdp);
+  const ersetzt = (await notizText(cdp, 0)) ?? "";
+  await cdp.evaluate(`app.commands.executeCommandById("${PLUGIN_ID}:restore-run"); return true;`);
+  const laeufe = await pollUntil<string[]>(cdp, `const z = [...document.querySelectorAll(".okit-snap-modal .okit-vlist-row")].map((r) => r.textContent.trim()); return z.length ? z : null;`, 8_000, 250);
+  await bild(cdp, "laeufe-liste");
+  if (laeufe) await click(cdp, ".okit-snap-modal .okit-vlist-row", 0);
+  const rd = await restoreDialogWarten(cdp);
+  await bild(cdp, "lauf-zurueckholen");
+  if (rd) await click(cdp, ".modal-container .modal-button-container button.mod-cta");
+  const wieder = await pollUntil<boolean>(cdp, `const f = app.vault.getAbstractFileByPath(${JSON.stringify(`${SMOKE_DIR}/notiz-0.md`)}); const s = await app.vault.read(f); return s.includes(${JSON.stringify(ALT)}) && !s.includes(${JSON.stringify(NEU)}) ? true : null;`, 8_000, 300);
+  record(LF1, ersetzt.includes(NEU) && (laeufe?.length ?? 0) === 1 && (laeufe?.[0] ?? "").includes(`/${ALT}/`) && rd && wieder === true,
+    `vorher ersetzt=${ersetzt.includes(NEU)}, Liste ${JSON.stringify(laeufe)}, Dialog=${rd}, zurueck=${wieder === true}`);
+  await alleDialogeZu(cdp);
+
+  // Altlauf von Hand: Format "transmute" bis 0.20, zwei Dateien, die zweite traegt heute Bytes, die kein UTF-8 sind.
+  const a = `${SMOKE_DIR}/alt-a.md`;
+  const b = `${SMOKE_DIR}/alt-b.md`;
+  const manifest = JSON.stringify({ at: "2026-08-14T17:02:11.000Z", rule: { regex: "alt", flags: "g", replacement: "neu", explanation: "" }, files: [{ path: a, hits: 1, afterHash: alterHash("neu") }, { path: b, hits: 1, afterHash: alterHash("neu") }] });
+  await cdp.evaluate(`
+    const ad = app.vault.adapter;
+    const root = ${snapRoot};
+    if (await ad.exists(root)) await ad.rmdir(root, true);
+    for (const p of [${JSON.stringify(a)}, ${JSON.stringify(b)}]) if (!app.vault.getAbstractFileByPath(p)) await app.vault.create(p, "neu"); else await app.vault.modify(app.vault.getAbstractFileByPath(p), "neu");
+    const dir = root + "/${ALTLAUF}";
+    for (const d of [root, dir, dir + "/files", dir + "/files/" + ${JSON.stringify(SMOKE_DIR)}]) if (!(await ad.exists(d))) await ad.mkdir(d);
+    await ad.write(dir + "/files/" + ${JSON.stringify(a)}, "alt");
+    await ad.write(dir + "/files/" + ${JSON.stringify(b)}, "alt");
+    await ad.write(dir + "/manifest.json", ${JSON.stringify(manifest)});
+    await ad.writeBinary(${JSON.stringify(b)}, new Uint8Array([0xff, 0xfe, 0x00, 0x81, 0x80]).buffer);
+    await new Promise((r) => setTimeout(r, 600));
+    return true;
+  `);
+  await cdp.evaluate(`app.commands.executeCommandById("${PLUGIN_ID}:restore-run"); return true;`);
+  const altListe = await pollUntil<string[]>(cdp, `const z = [...document.querySelectorAll(".okit-snap-modal .okit-vlist-row")].map((r) => r.textContent.trim()); return z.length ? z : null;`, 8_000, 250);
+  if (altListe) await click(cdp, ".okit-snap-modal .okit-vlist-row", 0);
+  const altDialog = await restoreDialogWarten(cdp);
+  const za = altDialog ? await restoreZeile(cdp, a) : null;
+  const zb = altDialog ? await restoreZeile(cdp, b) : null;
+  await bild(cdp, "altlauf-binaer");
+  if (altDialog) await click(cdp, ".modal-container .modal-button-container button.mod-cta");
+  await new Promise((r) => setTimeout(r, 1500));
+  const nach = await cdp.evaluate<{ a: string; b: number[] }>(`return { a: await app.vault.adapter.read(${JSON.stringify(a)}), b: [...new Uint8Array(await app.vault.adapter.readBinary(${JSON.stringify(b)}))] };`);
+  record(LF2, (altListe?.length ?? 0) === 1 && za?.haken === true && zb !== null && zb.haken === null && nach.a === "alt" && nach.b.join(",") === "255,254,0,129,128",
+    `Liste ${JSON.stringify(altListe)}; a: Haken=${za?.haken}; b: „${zb?.text ?? "(keine Zeile)"}“ Haken=${zb?.haken}; a danach „${nach.a}“, b-Bytes ${nach.b.join(",")}`);
+  await alleDialogeZu(cdp);
+
+  await vaultLauf(cdp);
+  const link = await click(cdp, ".transmute-runs-link");
+  const l3 = await pollUntil<number>(cdp, `return document.querySelectorAll(".okit-snap-modal .okit-vlist-row").length || null;`, 8_000, 250);
+  if (l3) await click(cdp, ".okit-snap-modal .okit-vlist-row", 0);
+  const d3 = await restoreDialogWarten(cdp);
+  if (d3) await click(cdp, ".modal-container .modal-button-container button.mod-cta");
+  await new Promise((r) => setTimeout(r, 1500));
+  await alleDialogeZu(cdp);
+  const rest = { undo: await exists(cdp, ".transmute-undo"), ergebnis: await exists(cdp, ".transmute-applied") };
+  record(LF3, link && (l3 ?? 0) >= 1 && d3 && !rest.undo && !rest.ergebnis, `Link=${link}, ${l3 ?? 0} Lauf/Laeufe, Dialog=${d3}; danach Rueckgaengig=${rest.undo}, Ergebnis=${rest.ergebnis} (beides erwartet false)`);
+  await cdp.evaluate(`if (await app.vault.adapter.exists(${snapRoot})) await app.vault.adapter.rmdir(${snapRoot}, true); return true;`);
 }
 
 // --- Abschnitt: unvollstaendig gemessen --------------------------------------
@@ -2809,6 +3197,9 @@ async function main(): Promise<void> {
       await abschnitt("Unvollstaendig", () => abschnittUnvollstaendig(cdp));
     }
     await abschnitt("Datei-Anwenden", () => abschnittDateiAnwenden(cdp));
+    await abschnitt("Pruefen", () => abschnittPruefen(cdp));
+    await abschnitt("Staende", () => abschnittStaende(cdp));
+    await abschnitt("Laeufe", () => abschnittLaeufe(cdp));
     await abschnitt("Hub", () => abschnittHub(cdp));
     await abschnitt("Abbruch", () => abschnittAbbruch(cdp));
     await abschnitt("Setter", () => abschnittSetter(cdp));

@@ -6,7 +6,7 @@ Alle Funktionen von Transmute im Einzelnen und der ganze Weg durch das Panel von
 
 - **Suchen & Ersetzen in natürlicher Sprache.** Tippe, was sich ändern soll (z. B. „Daten wie 26.09.2026 in 2026-09-26 umwandeln"), und ein lokales OpenAI-kompatibles LLM macht daraus eine JavaScript-Regex, ein Ersetzungsmuster und eine Ein-Satz-Erklärung in Klartext, was das Muster trifft.
 - **Vorschau, bevor irgendetwas geschrieben wird.** Jeder Treffer wird zeilenweise vorher/nachher gezeigt, mit eigener Checkbox. Nichts ändert sich in der Notiz, bis du **„Anwenden"** klickst — und nur die angehakten Treffer werden geschrieben.
-- **Kein eigenes Undo-System nötig.** Das Anwenden schreibt über den Editor, die Änderung landet also in Obsidians eigenem Undo-Stack — **Cmd+Z macht sie in einem Schritt rückgängig**, genau wie jede andere Bearbeitung.
+- **Erst prüfen, dann ein Undo-Schritt.** „Anwenden“ zeigt jede Änderung noch einmal im Dialog „Änderungen prüfen“. Geschrieben wird über den Editor, **Cmd+Z macht es in einem Schritt rückgängig**, und vorher wird die ganze Notiz als Stand gesichert („Stände dieser Datei“).
 - **Iteratives Nachschärfen.** Nicht ganz richtig? Tippe eine Anschluss-Anweisung wie „aber nicht in Codeblöcken" und klicke **„Nachschärfen"** — das Plugin schickt den Gesprächsverlauf *und* die bisher gefundenen echten Treffer zurück ans Modell, damit es sieht, was falsch lief.
 - **Bereichs-Kontrolle.** Läuft auf der ganzen Notiz oder auf der aktuellen Auswahl; der Standard ist in den Einstellungen konfigurierbar.
 
@@ -35,7 +35,7 @@ Transmute schließt eine Lücke, die Obsidian offen lässt: Die eingebaute Suche
 4. Die Änderung im Anweisungsfeld beschreiben, z. B. *„Daten wie 26.09.2026 in 2026-09-26 umwandeln"*, und **„Vorschau"** klicken.
 5. Die Vorschau prüfen: das erzeugte Muster, seine Klartext-Erklärung, und jeder Treffer mit Vorher/Nachher-Zeile und Checkbox. Alles abwählen, was nicht gewünscht ist, oder **„Alle auswählen"** / **„Keinen auswählen"** nutzen.
 6. Nicht ganz richtig? Eine Anschluss-Anweisung im Nachschärf-Feld eintippen (z. B. *„aber nicht in Codeblöcken"*) und **„Nachschärfen"** klicken — das Modell sieht die vorherigen Runden und die tatsächlich erzeugten Treffer.
-7. **„Anwenden"** klicken. Nur die angehakten Treffer werden geschrieben, und die Änderung landet in Obsidians normalem Undo-Stack — **Cmd+Z** macht sie in einem Schritt rückgängig.
+7. **„Anwenden“** klicken und den Dialog **„Änderungen prüfen“** bestätigen; einzelne Änderungen lassen sich dort noch ablehnen. Die angenommenen werden geschrieben und landen in Obsidians normalem Undo-Stack — **Cmd+Z** macht sie in einem Schritt rückgängig.
 
 ### Konfiguration
 
