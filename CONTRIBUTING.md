@@ -33,20 +33,20 @@ Contributions of all sizes are welcome: bug reports, fixes, docs, and features. 
 
 Run these locally before you commit, and make sure they're green:
 
-- **Tests:** `npm test` — the suite is test-driven and currently has 78 tests (Vitest).
+- **Tests:** `npm test` — here only the wiring, stylesheet and link-guard tests; the feature tests live with the code in `obsidian-kit` (`tests/apps/transmute/`).
 - **Typecheck:** `npm run typecheck` (and `npm run typecheck:test` for the test sources) — must be clean.
 - **Lint:** `npm run lint` — an inline-`eslint-disable` gate followed by ESLint, including the `eslint-plugin-obsidianmd` store-review checks.
-- **Purity:** `npm run check:pure` — `src/core/` must never import `obsidian`; the reusable regex/LLM/session logic has to stay testable in plain Node.
+- **Purity:** `npm run check:pure` — the vendored core (`src/vendor/kit-app/transmute/core/`) must never import `obsidian`.
 - **All of the above at once:** `npm run gate`.
 - **Pre-commit hooks:** let them run; don't skip them with `--no-verify`.
 
 The project is test-driven, so new behavior should arrive with tests.
 
-All user-facing strings (UI labels, settings, notices) go through the i18n module (`src/core/i18n/strings.ts`) with English canonical + German translation; never hard-code UI text — see [`AGENTS.md`](AGENTS.md) § Conventions (PROF-OBS-07).
+All user-facing strings (UI labels, settings, notices) go through the i18n module (`src/apps/transmute/strings.ts` in `obsidian-kit`) with English canonical + German translation; never hard-code UI text — see [`AGENTS.md`](AGENTS.md) § Conventions (PROF-OBS-07).
 
 ## Architecture in one paragraph
 
-`src/core/` is the pure kernel — prompt building, response parsing, regex compilation, the ReDoS guard, execution, and the session state machine — with no `obsidian` import anywhere in the tree (`npm run check:pure` enforces this). `src/obsidian/` is the thin adapter layer: the settings tab, the sidebar view and its DOM rendering, the `requestUrl`-based HTTP transport, and editor I/O. `src/vendor/kit/` and `src/vendor/kit-obsidian/` hold verbatim snapshots from `obsidian-kit` — the first for the pure modules (endpoint handling, clipboard, i18n, reasoning suppression, settings merge, timeout), the second for those that import `obsidian` (clipboard receipt, folder suggest, settings walker). Never hand-edit any file in either tree; change the kit and re-run `tools/sync-kit.sh` instead, which rewrites both. The full rationale lives in [`AGENTS.md`](AGENTS.md).
+The plugin itself is `src/main.ts`, which extends `Plugin` and calls `mountTransmute`. Everything else lives in the shared library `obsidian-kit` under `src/apps/transmute/` and is vendored verbatim into `src/vendor/kit-app/transmute/`: `core/` is the pure kernel (prompt building, response parsing, regex compilation and execution, the session state machine), `obsidian/` the adapter layer (settings tab, sidebar view, editor and vault I/O, command line actions). `src/vendor/kit/` and `src/vendor/kit-obsidian/` hold the shared modules it uses. Never hand-edit a file under `src/vendor/`; change the kit, then re-run `sh tools/sync-kit.sh` and `npm run styles`. The full rationale lives in [`AGENTS.md`](AGENTS.md).
 
 ## Where to work
 

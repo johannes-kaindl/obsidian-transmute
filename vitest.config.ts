@@ -7,7 +7,7 @@ export default defineConfig({
     alias: {
       // Mock-Alias gehoert in vitest, NIE in tsconfig.json (PROF-OBS-08):
       // ein Mock-Alias im Produktions-tsconfig erzeugt eine no-unsafe-*-Kaskade im Store-Review.
-      obsidian: fileURLToPath(new URL("./tests/__mocks__/obsidian.ts", import.meta.url)),
+      obsidian: fileURLToPath(new URL("./tests/vendor/kit/obsidian-mock.ts", import.meta.url)),
     },
   },
 });

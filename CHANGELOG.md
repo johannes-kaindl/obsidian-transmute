@@ -8,7 +8,10 @@ All notable changes to this project are documented here. The format follows [Kee
 - Commands at Obsidian's command line interface, all of them reading only: `transmute:status`, `transmute:presets`, `transmute:candidates`, `transmute:preview` and `transmute:preset-preview`. There is no command that applies a rule; you review every match in the panel. See "Command line" in the README.
 
 ### Changed
-- Shared library: the CLI modules from code-kit 0.103.0 and obsidian-kit 0.121.0.
+- The plugin's code now lives in the shared library (obsidian-kit, with code-kit 0.105.0); behaviour, settings and command line actions are unchanged.
+
+### Security
+- The guard that keeps rendered model text from loading or linking remote content is hardened (obsidian-kit 0.126.0).
 
 ## [0.22.0] — 2026-12-02
 

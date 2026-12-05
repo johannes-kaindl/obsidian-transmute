@@ -1,17 +1,14 @@
 ---
 paths:
-  - "src/core/regex/**"
-  - "src/core/session.ts"
-  - "src/core/presets/**"
-  - "tests/guard.test.ts"
-  - "tests/evaluate.test.ts"
-  - "tests/relax.test.ts"
-  - "tests/probe.test.ts"
-  - "tests/session.test.ts"
-  - "tests/session-diagnose.test.ts"
+  - "src/vendor/kit-app/transmute/core/regex/**"
+  - "src/vendor/kit-app/transmute/core/session.ts"
+  - "src/vendor/kit-app/transmute/core/presets/**"
 ---
 
 # Regex-Ausführung — ein Pfad, Guard und Muster
+
+**Seit Welle 42 liegt der Code im Kit** (`obsidian-kit/src/apps/transmute/`, Tests `tests/apps/transmute/`) und hier nur vendort unter `src/vendor/kit-app/transmute/`: geändert wird im Kit, dann Tag und Neu-Vendoring.
+
 
 Gotchas zu `evaluate()`, zum Backtracking-Guard, zu Presets und zur Diagnose.
 
@@ -29,4 +26,4 @@ Gotchas zu `evaluate()`, zum Backtracking-Guard, zu Presets und zur Diagnose.
 
 - **`[\b]` ist ein Backspace, kein Wortgrenzen-Anker**, und `[^abc]` beginnt nicht mit einem Zeilenanker. Wer Muster per Text umbaut, muss Zeichenklassen kennen, sonst entsteht ein anderes Muster als das geschriebene.
 
-- **Das eingebaute Preset „Zeilenumbrueche in Absaetzen entfernen" (`src/core/presets/remove-newlines.ts`) erkennt nur ZWEI benachbarte Zeilen, kein „bin ich innerhalb eines Codeblocks" ueber mehrere Zeilen hinweg.** Die Fence-Zeilen selbst (` ``` `) bleiben stehen, Zeilen DAZWISCHEN wuerden trotzdem zusammengezogen, weil eine zustandslose Regex das nicht unterscheiden kann. Bewusst in Kauf genommen — die Pflicht-Vorschau vor jeder Anwendung (Differenzierungspunkt 1) faengt genau diesen Fall auf, bevor geschrieben wird.
+- **Das eingebaute Preset „Zeilenumbrueche in Absaetzen entfernen" (`src/vendor/kit-app/transmute/core/presets/remove-newlines.ts`) erkennt nur ZWEI benachbarte Zeilen, kein „bin ich innerhalb eines Codeblocks" ueber mehrere Zeilen hinweg.** Die Fence-Zeilen selbst (` ``` `) bleiben stehen, Zeilen DAZWISCHEN wuerden trotzdem zusammengezogen, weil eine zustandslose Regex das nicht unterscheiden kann. Bewusst in Kauf genommen — die Pflicht-Vorschau vor jeder Anwendung (Differenzierungspunkt 1) faengt genau diesen Fall auf, bevor geschrieben wird.

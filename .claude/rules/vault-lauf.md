@@ -1,14 +1,16 @@
 ---
 paths:
-  - "src/core/vault/**"
-  - "src/obsidian/vault-io.ts"
-  - "src/obsidian/snapshot-io.ts"
-  - "src/obsidian/editor-io.ts"
+  - "src/vendor/kit-app/transmute/core/vault/**"
+  - "src/vendor/kit-app/transmute/obsidian/vault-io.ts"
+  - "src/vendor/kit-app/transmute/obsidian/snapshot-io.ts"
+  - "src/vendor/kit-app/transmute/obsidian/editor-io.ts"
   - "scripts/gui-smoke.ts"
-  - "tests/vault-*.test.ts"
 ---
 
 # Vault-weiter Lauf — Schleife, Freigabe, Drift-Schutz
+
+**Seit Welle 42 liegt der Code im Kit** (`obsidian-kit/src/apps/transmute/`, Tests `tests/apps/transmute/`) und hier nur vendort unter `src/vendor/kit-app/transmute/`: geändert wird im Kit, dann Tag und Neu-Vendoring.
+
 
 Gotchas zum Lauf über viele Notizen: UI-Freigabe, Fortschritt, atomares Schreiben und die Messung der Freigabe im GUI-Smoke.
 

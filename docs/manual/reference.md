@@ -121,7 +121,7 @@ The plugin's interface is bilingual. **English is the canonical language; German
 - The display language is read from Obsidian via `getLanguage()` (Obsidian 1.8+), wrapped defensively so a missing or renamed API never breaks plugin load.
 - A locale starting with `de` selects German; every other value selects English.
 - Detection happens **once, when the plugin loads.** Changing Obsidian's language afterwards does not retranslate a running session — reload the plugin (or restart Obsidian) to switch.
-- Every user-facing string in the panel, the settings tab, and the notices goes through the shared i18n module (`src/core/i18n/strings.ts`), keyed and interpolated with `{0}`, `{1}`, … placeholders.
+- Every user-facing string in the panel, the settings tab, and the notices goes through the shared i18n module (`src/vendor/kit-app/transmute/strings.ts`), keyed and interpolated with `{0}`, `{1}`, … placeholders.
 
 ## Multi-line execution
 

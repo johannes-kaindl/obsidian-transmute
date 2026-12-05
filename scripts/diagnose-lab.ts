@@ -21,18 +21,20 @@
  *   npm run lab:diagnose -- --note "$VAULT/_transmute-smoke/0.4.0-testtext.md"
  */
 import { readFileSync } from "node:fs";
-import { toCompleteResult } from "../src/core/llm/client";
+import { toCompleteResult } from "../src/vendor/kit-app/transmute/core/llm/client";
 import { normalizeEndpoint } from "../src/vendor/kit/endpoint";
 import { authHeaders } from "../src/vendor/kit/endpoint_config";
 import { extractModelIds } from "../src/vendor/kit/endpoint_diagnostics";
 import { suppressParams } from "../src/vendor/kit/reasoning";
 import { createChatClient, type SseTransport } from "../src/vendor/kit-obsidian/chat-client";
-import { buildDiagnosePrompt } from "../src/core/llm/prompt";
-import { parseDiagnoseResponse } from "../src/core/llm/response";
-import { probeRelaxations, type ProbeKind } from "../src/core/regex/relax";
-import { setLang, type Lang } from "../src/vendor/kit/i18n";
-import type { RuleDraft } from "../src/core/types";
-import "../src/core/i18n/strings";
+import { buildDiagnosePrompt } from "../src/vendor/kit-app/transmute/core/llm/prompt";
+import { parseDiagnoseResponse } from "../src/vendor/kit-app/transmute/core/llm/response";
+import { probeRelaxations, type ProbeKind } from "../src/vendor/kit-app/transmute/core/regex/relax";
+import { defineStrings, setLang, type Lang } from "../src/vendor/kit/i18n";
+import type { RuleDraft } from "../src/vendor/kit-app/transmute/core/types";
+import { TRANSMUTE_STRINGS } from "../src/vendor/kit-app/transmute/strings";
+
+defineStrings(TRANSMUTE_STRINGS);
 
 /**
  * Der Testtext gehört ins Skript, nicht in eine Vault-Notiz.

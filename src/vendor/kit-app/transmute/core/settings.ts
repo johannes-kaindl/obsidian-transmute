@@ -1,0 +1,102 @@
+// vendored from obsidian-kit@0.126.0, src/apps/transmute/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import { mergeSettings } from "../../../kit/settings";
+import { fillMissingRowModels, migrateEndpointList, type EndpointConfig } from "../../../kit/endpoint_config";
+import type { EndpointChoice } from "../../../kit/endpoint-source";
+import { onLevelFor, sanitizeRequestSettings, type RequestSettings } from "../../../kit/sampling-profiles";
+import { migrateLegacyRemoveNewlines, removeNewlinesPreset } from "./presets/remove-newlines";
+
+export type ScopeKind = "file" | "selection" | "vault";
+
+/** Eine gespeicherte, per Klick abfeuerbare Regel — ohne erneuten Modell-Umweg. */
+export type PresetDef = {
+  id: string;
+  name: string;
+  regex: string;
+  flags: string;
+  replacement: string;
+};
+
+export type TransmuteSettings = {
+  /** Geordnete Fallback-Kette; der erste erreichbare gewinnt. Jede Zeile trägt ihren
+   *  eigenen API-Schlüssel, damit lokale und gehostete Anbieter in EINER Liste stehen können. */
+  endpoints: EndpointConfig[];
+  /** Wahl gegenueber dem LLM Endpoint Manager (Endpunkt + Modell); leer = automatisch. Gilt nur,
+   *  solange der Manager installiert ist — sonst zaehlt das Modell der Zeile. */
+  choice: EndpointChoice;
+  /** Anfrage-Parameter und Denkstufe je Modus (Kit-Abschnitt „Request“). Transmute fragt im Modus
+   *  `structured`: die Antwort ist ein JSON-Vertrag. */
+  request: RequestSettings;
+  sampleChars: number;
+  budgetMs: number;
+  defaultScope: ScopeKind;
+  /** Zweites, optionales Feld fuer das Ziel-Muster einblenden (Default aus:
+   *  viele Anweisungen haben gar kein Ziel-Muster). */
+  showTargetField: boolean;
+  /** Ab wie vielen betroffenen Dateien vor dem Schreiben nachgefragt wird. */
+  confirmThreshold: number;
+  /** In den Einstellungen angelegt, in der Sidebar per Klick abfeuerbar. */
+  presets: PresetDef[];
+};
+
+/**
+ * Obergrenze fuer die Treffer eines Laufs.
+ *
+ * Bewusst eine Konstante und keine Einstellung: die Grenze schuetzt die Anzeige vor
+ * Mustern wie a*, die an jeder Position den Leerstring treffen — das ist kein Geschmack,
+ * sondern eine Belastungsgrenze. Wer sie erreicht, hat ein zu allgemeines Muster, nicht
+ * eine zu kleine Zahl.
+ */
+export const MAX_HITS = 500;
+
+export const DEFAULT_SETTINGS: TransmuteSettings = {
+  endpoints: [{ url: "http://127.0.0.1:1234" }],
+  choice: {},
+  request: { overrides: {}, thinking: {}, lastOnLevel: {}, levelPickerInChat: false },
+  sampleChars: 2000,
+  budgetMs: 2000,
+  defaultScope: "file",
+  showTargetField: false,
+  confirmThreshold: 50,
+  presets: [],
+};
+
+export function loadSettings(raw: unknown): TransmuteSettings {
+  // Die abgeloesten Schluessel (timeoutMs, suppressReasoning, snapshotKeep: das Kit rotiert Snapshots jetzt nach Tag/Woche/Monat) ueberleben mergeSettings als
+  // Fremdfelder — hier raus, migrateRequest liest sie aus `raw`.
+  // Dazu das globale Modell (Welle 17): es geht einmal in die Zeilen ohne Modell und faellt aus dem Ergebnis,
+  // sonst liefe die Migration bei jedem Start erneut und fuellte eine absichtlich geleerte Zeile wieder.
+  const { timeoutMs: _timeoutMs, suppressReasoning: _suppressReasoning, snapshotKeep: _snapshotKeep, model: legacyModel, ...merged } =
+    mergeSettings(DEFAULT_SETTINGS, raw) as TransmuteSettings & { timeoutMs?: unknown; suppressReasoning?: unknown; snapshotKeep?: unknown; model?: unknown };
+  // mergeSettings ist ein shallow, typ-blinder Merge: `endpoints` kann aus einer data.json
+  // von vor 0.5.0 noch string[] sein. migrateEndpointList ist die einzige Stelle, die das
+  // geradezieht — danach ist der Typ im ganzen Repo verlässlich.
+  const rawList = merged.endpoints as unknown as (string | EndpointConfig)[] | undefined;
+  // Geseedet wird nur, wenn `raw` den Schluessel `presets` GAR NICHT traegt (Erstinstallation
+  // oder Upgrade von vor 0.6.0) — ein leeres Array ist eine bewusste Nutzerentscheidung
+  // (alle Presets geloescht) und wird nicht resurrektiert. Ein Wertevergleich koennte beide
+  // Faelle nicht unterscheiden, der Schluessel-Check kann es.
+  const hadPresetsKey = typeof raw === "object" && raw !== null && "presets" in raw;
+  // Ein gespeichertes Preset mit dem alten Standardmuster (Rückwärtsprüfung, iOS vor 16.4 kompiliert es nicht) wird auf das neue gezogen; abgewandelte bleiben.
+  const presets = hadPresetsKey ? migrateLegacyRemoveNewlines(merged.presets) : [removeNewlinesPreset()];
+  const rawChoice = (merged as { choice?: unknown }).choice as EndpointChoice | null | undefined;
+  const choice: EndpointChoice = rawChoice && typeof rawChoice === "object"
+    ? {
+        ...(rawChoice.endpointId ? { endpointId: String(rawChoice.endpointId) } : {}),
+        ...(rawChoice.model ? { model: String(rawChoice.model) } : {}),
+      }
+    : {};
+  return { ...merged, endpoints: fillMissingRowModels(migrateEndpointList(undefined, rawList), legacyModel), presets, choice, request: migrateRequest(raw) };
+}
+
+/** `request` aus der data.json — und die beiden Einstellungen, die der Verbindungs-Tausch (Welle 15) abloest:
+ *  `timeoutMs` faellt weg (die Fristen kommen aus der Verbindung), `suppressReasoning: false`
+ *  wird zur Denkstufe des Modus `structured` (der Default des Modus ist „off“, `true` war also
+ *  schon die Voreinstellung). Nur wenn der Nutzer `request.thinking.structured` nicht selbst gesetzt hat. */
+function migrateRequest(raw: unknown): RequestSettings {
+  const obj = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};
+  const { settings } = sanitizeRequestSettings(obj.request);
+  if (obj.suppressReasoning === false && settings.thinking.structured === undefined) {
+    settings.thinking.structured = onLevelFor(settings, "structured");
+  }
+  return settings;
+}

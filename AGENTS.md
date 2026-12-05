@@ -25,7 +25,8 @@ Orientierung für KI-Agenten (Claude Code, Codex, …) und Mitwirkende an diesem
 
 ## Architecture principles
 
-- **PROF-OBS-03/04 — reiner Kern ohne `obsidian`-Import.** Alles, was Regex, Diff, Scope-Auswahl, Prompt-Bau und Antwort-Parsing macht, gehört nach `src/core/` und ist in Node ohne DOM-Mock testbar. Nur `main.ts`, Settings-Tab, Views/Modals und die HTTP-/Vault-Adapter importieren `obsidian`. Ein `check:pure`-Gate (Vorbild `yijing-oracle`) nagelt das fest.
+- **Der Code liegt im Kit (seit Welle 42).** Im Plugin steht nur `src/main.ts` (ruft `mountTransmute`); die App ist `obsidian-kit/src/apps/transmute/` samt Tests (`tests/apps/transmute/`) und hier nach `src/vendor/kit-app/transmute/` vendort. Fachänderungen: im Kit ändern und testen, Tag, Pin in `tools/kit-sync.json`, `sh tools/sync-kit.sh && npm run styles && npm run gate`. `styles.css` ist erzeugt, nie von Hand ändern.
+- **PROF-OBS-03/04 — reiner Kern ohne `obsidian`-Import.** Alles, was Regex, Diff, Scope-Auswahl, Prompt-Bau und Antwort-Parsing macht, gehört in `core/` der App und ist in Node ohne DOM-Mock testbar. Nur `obsidian/` und `main.ts` importieren `obsidian`. `check:pure` misst die vendorte Kopie.
 - **Safety ist Architektur, nicht Feature:** Catastrophic-Backtracking-Guard mit hartem Timeout pro Regex-Ausführung · Warnschwelle vor vault-weiten Änderungen (konfigurierbar, „betrifft 340 Dateien — sicher?") · Snapshot der betroffenen Dateien vor jeder Anwendung nach `<configDir>/plugins/transmute/snapshots/<Zeitstempel>/`.
 - **Vendored Kit-Module** unter `src/vendor/` nie von Hand ändern; vendort wird mit `node ../tools/kit-sync/kit-sync.mjs` (Pins und Liste in `tools/kit-sync.json`).
 
@@ -36,7 +37,8 @@ npm run dev / build / deploy      # esbuild watch · prod-Bundle (tsc + esbuild)
 npm run lint                      # check-no-inline-disables + eslint src --max-warnings 0
 npm test                          # check-no-abs-paths + check-no-nul-bytes + vitest run
 npm run typecheck                 # tsc --noEmit (dazu: typecheck:test, typecheck:scripts)
-npm run check:pure                # scripts/check-pure.mjs — src/core darf `obsidian` nicht importieren
+npm run check:pure                # scripts/check-pure.mjs — core/ der vendorten App darf `obsidian` nicht importieren
+npm run styles                    # styles.css aus TRANSMUTE_CSS der vendorten App erzeugen
 npm run gate                      # lint + alle Typechecks + test + check:pure + build
 npm run smoke:gui -- --port <port>   # GUI-Smoke gegen eine Zweitinstanz (Rezept im Kopf von scripts/gui-smoke.ts)
 npm run lab:diagnose              # Diagnose-Lab gegen den lokalen Endpoint (scripts/diagnose-lab.ts)
@@ -46,8 +48,8 @@ npm run release / version-bump / preflight   # delegieren ans zentrale ../tools/
 ## Conventions
 
 - **TS strict + `noImplicitAny`** — keine `any`-Casts für neue Typen.
-- **TDD** (`superpowers:test-driven-development`): der reine Kern wird test-first gebaut. Regex-Executor und Scope-Resolver ohne Tests sind nicht abnahmefähig.
-- **Tests:** vitest; Obsidian-Mock aus `obsidian-kit/testing` (Skill `obsidian-plugin-test-pattern`). `npx tsc --noEmit` separat laufen lassen (vitest ≠ tsc).
+- **TDD** (`superpowers:test-driven-development`): der reine Kern wird test-first gebaut, im Kit (`tests/apps/transmute/`). Regex-Executor und Scope-Resolver ohne Tests sind nicht abnahmefähig.
+- **Tests:** vitest. Hier nur Verdrahtung, Stylesheet und Linkschutz; Fachtests im Kit mit dessen Obsidian-Mock. `npx tsc --noEmit` separat laufen lassen (vitest ≠ tsc).
 - **i18n:** nutzersichtbare Strings via `t()`, EN kanonisch, EN/DE (PROF-OBS-07). Die Endpunkt-Texte (Status, Rolle, Anfrage-Abschnitt) kommen seit Welle 15 aus den zweisprachigen Kit-Texten von `renderSettings({ lang })`; eigene Statuskeys gibt es nicht mehr.
 - **Commits:** Conventional Commits, deutsche Beschreibung erlaubt. **Nur berührte Dateien stagen.** Trailer bei substanziellem AI-Beitrag: `Co-Authored-By: <Modell> <noreply@anthropic.com>`.
 - **Nie absolute Pfade außerhalb des Repos in Repo-Dateien** — Platzhalter (`$VAULT/…`) verwenden.

@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.116.0"
+      "ref": "4472f4706115c0c344bb64ba45622775343edcbf"
     },
     "code-kit": {
-      "ref": "0.97.0"
+      "ref": "0.105.0"
     }
   },
   "targets": [
@@ -52,14 +52,8 @@
         "fnv1a",
         "run-manifest",
         "bytes-equal",
-        {
-          "name": "is-record",
-          "ref": "0.103.0"
-        },
-        {
-          "name": "cli-contract",
-          "ref": "0.103.0"
-        }
+        "is-record",
+        "cli-contract"
       ]
     },
     {
@@ -145,10 +139,7 @@
         "file-snapshot",
         "path-reservation",
         "sidebar-view",
-        {
-          "name": "cli-actions",
-          "ref": "0.121.0"
-        }
+        "cli-actions"
       ],
       "rewrite": [
         [
@@ -171,13 +162,183 @@
       "from": "src/testing",
       "modules": [
         "kit-css",
-        {
-          "name": "obsidian-mock",
-          "ref": "0.121.0"
-        },
+        "obsidian-mock",
         "linear-probe",
         "dom-guard-probe"
       ]
+    },
+    {
+      "dir": "src/vendor/kit-app/transmute",
+      "source": "obsidian-kit",
+      "from": "src/apps/transmute",
+      "modules": [
+        "index",
+        "strings",
+        "styles"
+      ],
+      "rewrite": [
+        [
+          "../../vendor/code-kit/pure/",
+          "../../kit/"
+        ],
+        [
+          "../../vendor/code-kit/web/",
+          "../../kit/"
+        ],
+        [
+          "../../pure/",
+          "../../kit/"
+        ],
+        [
+          "../../obsidian/",
+          "../../kit-obsidian/"
+        ]
+      ],
+      "vendorJson": "src/vendor/kit-app"
+    },
+    {
+      "dir": "src/vendor/kit-app/transmute/core",
+      "source": "obsidian-kit",
+      "fromDir": "src/apps/transmute/core",
+      "rewrite": [
+        [
+          "../../../vendor/code-kit/pure/",
+          "../../../kit/"
+        ],
+        [
+          "../../../vendor/code-kit/web/",
+          "../../../kit/"
+        ],
+        [
+          "../../../pure/",
+          "../../../kit/"
+        ],
+        [
+          "../../../obsidian/",
+          "../../../kit-obsidian/"
+        ]
+      ],
+      "vendorJson": false
+    },
+    {
+      "dir": "src/vendor/kit-app/transmute/core/llm",
+      "source": "obsidian-kit",
+      "fromDir": "src/apps/transmute/core/llm",
+      "rewrite": [
+        [
+          "../../../../vendor/code-kit/pure/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../vendor/code-kit/web/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../pure/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../obsidian/",
+          "../../../../kit-obsidian/"
+        ]
+      ],
+      "vendorJson": false
+    },
+    {
+      "dir": "src/vendor/kit-app/transmute/core/presets",
+      "source": "obsidian-kit",
+      "fromDir": "src/apps/transmute/core/presets",
+      "rewrite": [
+        [
+          "../../../../vendor/code-kit/pure/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../vendor/code-kit/web/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../pure/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../obsidian/",
+          "../../../../kit-obsidian/"
+        ]
+      ],
+      "vendorJson": false
+    },
+    {
+      "dir": "src/vendor/kit-app/transmute/core/regex",
+      "source": "obsidian-kit",
+      "fromDir": "src/apps/transmute/core/regex",
+      "rewrite": [
+        [
+          "../../../../vendor/code-kit/pure/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../vendor/code-kit/web/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../pure/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../obsidian/",
+          "../../../../kit-obsidian/"
+        ]
+      ],
+      "vendorJson": false
+    },
+    {
+      "dir": "src/vendor/kit-app/transmute/core/vault",
+      "source": "obsidian-kit",
+      "fromDir": "src/apps/transmute/core/vault",
+      "rewrite": [
+        [
+          "../../../../vendor/code-kit/pure/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../vendor/code-kit/web/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../pure/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../obsidian/",
+          "../../../../kit-obsidian/"
+        ]
+      ],
+      "vendorJson": false
+    },
+    {
+      "dir": "src/vendor/kit-app/transmute/obsidian",
+      "source": "obsidian-kit",
+      "fromDir": "src/apps/transmute/obsidian",
+      "rewrite": [
+        [
+          "../../../vendor/code-kit/pure/",
+          "../../../kit/"
+        ],
+        [
+          "../../../vendor/code-kit/web/",
+          "../../../kit/"
+        ],
+        [
+          "../../../pure/",
+          "../../../kit/"
+        ],
+        [
+          "../../../obsidian/",
+          "../../../kit-obsidian/"
+        ]
+      ],
+      "vendorJson": false
     }
   ]
 }
