@@ -30,13 +30,16 @@ The ids stay `open-panel` and `reset-panel` so that hotkeys you bound earlier ke
 
 The panel is opened via the ribbon icon or the **"Open search and replace"** command and appears as a view in the right sidebar. A tab bar at the top switches between **"Workspace"** (`view.tabWork`, everything below) and **"Library"** (`view.tabLibrary`, see [Library](#library)). Layout of the workspace, top to bottom:
 
-1. **Scope switch** — three buttons, **"Whole note"**, **"Selection"** and **"Whole vault"** (`view.scope.file` / `view.scope.selection` / `view.scope.vault`). The active one is highlighted. Starts at the configured [default scope](#settings).
-2. **Instruction box** — a text area (placeholder: *"e.g. turn dates from DD.MM.YYYY into YYYY-MM-DD"*) plus a **"Preview"** button.
-3. **Result area** — its content depends on the session phase:
-   - *Idle* — empty.
-   - *Generating* — "The model is writing the pattern. Nothing in the note changes until you press Apply."
-   - *Preview* — see [Preview](#preview) below.
-   - *Error* — a plain-language message (see [Error messages](#error-messages) and [Risk messages](#risk-messages)), with an expandable **"Show the model's raw answer"** section when a raw response is available.
+1. **Target line** — what the next request works on ("Whole note", "Selection" or "Whole vault") and a **"New"** button that clears the rounds after asking.
+2. **Model line** — endpoint, model and thinking level.
+3. **Scope switch** — three buttons, **"Whole note"**, **"Selection"** and **"Whole vault"** (`view.scope.file` / `view.scope.selection` / `view.scope.vault`). The active one is highlighted. Starts at the configured [default scope](#settings).
+4. **Instruction box** — a text area (placeholder: *"e.g. turn dates from DD.MM.YYYY into YYYY-MM-DD"*) with **"Preview"** (later **"Refine"**) and, during a run, **"Stop"**.
+5. **Answer area** — the model's thinking and answer while they arrive. An unusable answer stays here, with a plain-language message (see [Error messages](#error-messages) and [Risk messages](#risk-messages)).
+6. **Rule and matches** — see [Preview](#preview) below.
+7. **Rounds** — every instruction or hand edit; click one to go back to it.
+8. **Footer** — **"Apply"** (note and selection), **"Copy pattern"**, **"Versions of this file"** and **"Discard"**. A vault-wide replacement has its own **"Apply"** button under the file list.
+
+A run keeps going when you close the panel; the status bar shows it (see [Settings](#settings)).
 
 ### Library
 
@@ -49,15 +52,15 @@ Shown once a rule has been generated and executed against the scope text:
 - The pattern, rendered as `/regex/flags`.
 - The model's one-sentence plain-language explanation, if it provided one.
 - A warning if execution was stopped by the [time budget](#settings) — *"Stopped after the time budget at line N. Showing what was found so far."*
-- Either *"The pattern found nothing in this text. Check that the note still contains what you are looking for — or refine the instruction."*, or a match count (*"N matches"*) with **"Select all"** / **"Select none"** links, followed by one row per match: a checkbox, the 1-based line number, and a before/after view of the line with the matched span highlighted.
-- A refine text area (placeholder: *"e.g. but not inside code blocks"*) and a **"Refine"** button.
-- An **"Apply"** button, disabled while no match is checked.
+- Either *"The pattern found nothing in this text. Check that the note still contains what you are looking for — or refine the instruction."*, or a match count (*"N matches"*) with **"Select all"** / **"Select none"** links, followed by one card per match with the 1-based line number, the change marked inline, and **"Replace"** / **"Keep"** (in the vault scope: one row with a checkbox per match, grouped by file).
+- A refinement goes into the same instruction box (placeholder: *"e.g. but not inside code blocks"*) and is sent with **"Refine"**.
+- **"Apply"** in the footer is blocked while no match is checked.
 
-Clicking **"Apply"** opens the dialog **"Review changes"** with the checked matches, each accepted by default; you can reject or comment on single changes. Confirming saves the whole note as a version, then writes the accepted changes through the editor, which lands them on Obsidian's own undo stack. **"Don't write, revise"** writes nothing and sends the comments to the model as the next refinement; **"Cancel"** writes nothing. If the note changed in the meantime or the version cannot be saved, nothing is written.
+Clicking **"Apply"** opens the dialog **"Review changes"** with the checked matches, each accepted by default; you can reject or comment on single changes. Confirming saves the whole note as a version, then writes the accepted changes through the editor, which lands them on Obsidian's own undo stack. **"Don't write, revise"** writes nothing and puts the comments into the instruction box, where you send them yourself; **"Cancel"** writes nothing. If the note changed in the meantime or the version cannot be saved, nothing is written.
 
 ### Saved versions and runs
 
-**"Versions of this file"** (command, or the **"Versions"** button next to **"Working on"**) lists the saved versions of one file, shows the changes since each and restores one. **"Saved runs"** (command **"Restore a run"**, or the link in the vault scope) lists the snapshots of vault-wide replacements. Restoring a run, also through **"Undo"** right after it, opens a dialog with one checkbox per file; files edited since the replacement are not ticked and say why, and the current content is saved before it is overwritten.
+**"Versions of this file"** (command, or the button in the footer) lists the saved versions of one file, shows the changes since each and restores one. **"Saved runs"** (command **"Restore a run"**, or the link in the vault scope) lists the snapshots of vault-wide replacements. Restoring a run, also through **"Undo"** right after it, opens a dialog with one checkbox per file; files edited since the replacement are not ticked and say why, and the current content is saved before it is overwritten.
 
 ## Settings
 
@@ -78,6 +81,7 @@ Settings tab heading in Obsidian: **Transmute**, with two groups: **"Connection"
 | "Default scope" | Which scope ("Whole note" / "Selection") a freshly opened panel starts on. Switchable per session in the panel itself. | `file` (Whole note) |
 | "Text sample sent to the model" | How many characters of the scope text are included with the instruction/refinement, so the model can see what it is matching against. Text longer than this is truncated with a trailing `…`. Minimum enforced value: `200`. | `2000` |
 | "Time budget for running the pattern (ms)" | Wall-clock budget for a line-by-line pattern run. Execution is checked between lines (via a supplied clock, `performance.now()` in the running plugin); exceeding the budget stops the scan and returns the matches found so far, plus the line index it stopped at. Does not apply to multi-line patterns (see [Multi-line execution](#multi-line-execution)). Minimum enforced value: `200`. | `2000` |
+| "Status bar" | Shows a running request in the status bar; a click on it opens the panel. | on |
 
 ## The JSON contract
 

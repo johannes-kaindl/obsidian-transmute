@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.130.0, src/apps/transmute/obsidian/vault-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.132.0, src/apps/transmute/obsidian/vault-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { t } from "../../../kit/i18n";
 import type { VaultFilter } from "../core/vault/scope";
 import type { FileHits } from "../core/vault/run";
@@ -82,20 +82,25 @@ export function renderScopeBlock(
   key.onchange = pushField;
   val.onchange = pushField;
 
-  const empty = model.candidates === 0;
-  block.createDiv({
-    cls: "transmute-candidates",
-    text: empty
-      ? t("view.noCandidates")
-      : t("view.candidates", String(model.candidates), String(model.total)),
-  });
-
-  const btn = block.createEl("button", { cls: "transmute-compute", text: t("view.computePreview") });
-  // Zwei Bedingungen, nicht eine. Bis zum 2026-09-02 sperrte nur `empty` — der Knopf war
-  // damit im ganzen Vault ohne Regel aktiv, und `computeVaultPreview` kehrte still zurueck
-  // (`view.ts:512-513`): kein Lauf, keine Zeile, keine Meldung, kein Konsolenfehler.
-  btn.disabled = empty || !model.hasRule;
+  const count = block.createDiv({ cls: "transmute-candidates" });
+  const btn = block.createEl("button", { cls: "transmute-compute", text: t("view.computePreview"), attr: { type: "button" } });
+  paintScopeStatus(count, btn, model);
   btn.onclick = (): void => handlers.onComputePreview();
+}
+
+function paintScopeStatus(count: El, btn: HTMLButtonElement, model: VaultScopeModel): void {
+  const empty = model.candidates === 0;
+  count.setText(empty ? t("view.noCandidates") : t("view.candidates", String(model.candidates), String(model.total)));
+  // Zwei Bedingungen, nicht eine. Bis zum 2026-09-02 sperrte nur `empty` — der Knopf war damit im ganzen Vault ohne Regel aktiv, und die Vorschau kehrte still zurueck:
+  // kein Lauf, keine Zeile, keine Meldung, kein Konsolenfehler.
+  btn.disabled = empty || !model.hasRule;
+}
+
+/** Zieht Kandidatenzahl und Vorschau-Knopf eines gezeichneten Blocks nach, ohne die Filterfelder anzufassen (ein Feld mit Fokus darf nicht ersetzt werden). */
+export function updateScopeStatus(parent: El, model: VaultScopeModel): void {
+  const count = parent.querySelector<HTMLElement>(".transmute-candidates");
+  const btn = parent.querySelector<HTMLButtonElement>(".transmute-compute");
+  if (count !== null && btn !== null) paintScopeStatus(count, btn, model);
 }
 
 export type VaultListModel = {
@@ -166,14 +171,15 @@ const PHASE_KEY: Record<RunPhase, string> = {
   writing: "view.writing",
 };
 
-export function renderRunState(parent: El, state: RunState, onAbort: () => void): void {
+/** `onAbort` fehlt im Auftrags-Fenster: dort bricht der Knopf des Rahmens ab. */
+export function renderRunState(parent: El, state: RunState, onAbort?: () => void): void {
   if (state.status !== "running") return;
   const box = parent.createDiv({ cls: "transmute-run" });
   box.createSpan({
     cls: "transmute-run-line",
     text: t(PHASE_KEY[state.phase], String(state.done), String(state.total)),
   });
-  if (!canAbort(state)) return;
+  if (onAbort === undefined || !canAbort(state)) return;
   const btn = box.createEl("button", { cls: "transmute-abort", text: t("view.cancel") });
   btn.onclick = (): void => onAbort();
 }
@@ -218,7 +224,7 @@ export type VaultBodyModel = VaultListModel & {
 };
 
 export type VaultBodyHandlers = VaultListHandlers & {
-  onAbort(): void;
+  onAbort?: () => void;
   onUndo(): void;
 };
 
@@ -238,7 +244,7 @@ export function renderVaultBody(
   model: VaultBodyModel,
   handlers: VaultBodyHandlers,
 ): void {
-  renderRunState(parent, model.run, () => handlers.onAbort());
+  renderRunState(parent, model.run, handlers.onAbort);
   if (model.run.status === "running") return;
   renderVaultList(parent, model, handlers);
   renderVaultOutcome(parent, model.outcome, () => handlers.onUndo());

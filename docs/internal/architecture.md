@@ -11,7 +11,7 @@ src/
 ├── main.ts                    extends Plugin, ruft mountTransmute (mehr nicht)
 └── vendor/                    nie von Hand ändern
     ├── kit-app/transmute/     die App (SSOT im Kit)
-    │   ├── index.ts           mountTransmute(plugin); Naht für Treiber: settings · llm · sessionInstance · saveSettings
+    │   ├── index.ts           mountTransmute(plugin); Naht für Treiber: settings · llm · desk · saveSettings
     │   ├── strings.ts         EN kanonisch, DE
     │   ├── styles.ts          TRANSMUTE_CSS → styles.css (npm run styles)
     │   ├── core/

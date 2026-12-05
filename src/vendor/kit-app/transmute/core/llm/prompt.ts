@@ -1,8 +1,9 @@
-// vendored from obsidian-kit@0.130.0, src/apps/transmute/core/llm/prompt.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.132.0, src/apps/transmute/core/llm/prompt.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { getLang, type Lang } from "../../../../kit/i18n";
 import { isMultilinePattern } from "../regex/compile";
 import type { ProbeFinding, ProbeKind } from "../regex/relax";
 import type { ChatMessage, Hit, Round, RuleDraft } from "../types";
+import { capText } from "../../../../kit/text-clip";
 
 /** Sprachname, wie ein Modell ihn versteht — ein ISO-Code ist dafuer zu leise. */
 export function languageName(lang: Lang): string {
@@ -37,15 +38,12 @@ function systemPrompt(lang: Lang): string {
 }
 
 export function sampleForPrompt(text: string, maxChars: number): string {
-  if (text.length <= maxChars) return text;
-  return `${text.slice(0, maxChars)}\n…`;
+  return capText(text, maxChars, "\n…");
 }
 
 export function sampleHits(hits: Hit[], max: number, maxChars: number): string[] {
   return hits.slice(0, max).map((h) => {
-    const before = h.before.length > maxChars ? `${h.before.slice(0, maxChars)}…` : h.before;
-    const after = h.after.length > maxChars ? `${h.after.slice(0, maxChars)}…` : h.after;
-    return `- ${before}  →  ${after}`;
+    return `- ${capText(h.before, maxChars)}  →  ${capText(h.after, maxChars)}`;
   });
 }
 

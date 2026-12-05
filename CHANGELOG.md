@@ -4,6 +4,25 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- A run can be stopped, and the model's answer and thinking appear while they arrive. One run at a time; a run keeps going when you close the panel.
+- Every instruction or hand edit is kept as a round you can go back to. A saved pattern from the library adds a round instead of replacing what you had.
+- The command "Toggle thinking" and a status bar item that shows a running request (can be switched off in the settings).
+
+### Changed
+
+- The panel uses the same request window as the sibling plugins: target and "New" at the top, model line, instruction field, and a footer with "Apply", "Copy pattern", the versions of the file and "Discard". The "Versions" button is now in that footer.
+- Matches in a note or selection are shown as a checklist with "Replace" and "Keep".
+- "Don't write, revise" in "Review changes" now puts your comments into the instruction field, from where you send them as the next refinement.
+- The command "Reset search and replace" asks before it clears the rounds. After "Apply" the rule stays; "New" clears it.
+- The model reads a note with open CriticMarkup suggestions as if they had been rejected; matching, review and writing use the note as it is.
+- An unusable model answer stays visible in the answer area.
+
+### Fixed
+
+- Text you type into the rule fields survives when the panel redraws.
+
 ## [0.24.0] — 2026-12-05
 
 ### Added

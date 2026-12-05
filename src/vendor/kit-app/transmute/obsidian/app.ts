@@ -1,22 +1,23 @@
-// vendored from obsidian-kit@0.130.0, src/apps/transmute/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// Transmute — der Ablauf (Welle 42, gehoben aus obsidian-transmute `src/main.ts`): Einstellungen, Verbindung, Sitzung, Panel, Befehle, Ribbon, Einstellungs-Tab, lab-Meldung und die lesenden Befehle am Obsidian-CLI.
+// vendored from obsidian-kit@0.132.0, src/apps/transmute/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// Transmute — der Ablauf (Welle 42, gehoben aus obsidian-transmute `src/main.ts`): Einstellungen, Verbindung, Halter des Auftrags-Fensters (`./desk`), Panel, Befehle, Ribbon, Einstellungs-Tab, lab-Meldung und die lesenden Befehle am Obsidian-CLI.
 // Kein Leaf-Detach beim Entladen (PROF-OBS-13): Obsidian räumt registrierte Views selbst ab.
 import type { Plugin, WorkspaceLeaf } from "obsidian";
 import { toCompleteResult, type CompleteResult } from "../core/llm/client";
-import { TransmuteSession, type CompleteFeature } from "../core/session";
-import { DEFAULT_SETTINGS, loadSettings, MAX_HITS, type TransmuteSettings } from "../core/settings";
+import type { CompleteFeature } from "../core/steps";
+import { DEFAULT_SETTINGS, loadSettings, type TransmuteSettings } from "../core/settings";
 import type { ChatMessage } from "../core/types";
 import { getLang, t } from "../../../kit/i18n";
-import { onLevelFor, thinkingFor, withThinkingLevel } from "../../../kit/sampling-profiles";
 import { noEndpointText, resolveLlmConnectionStrings } from "../../../kit-obsidian/llm-connection-strings";
 import { createLlmConnection, type LlmConnection, type LlmResult } from "../../../kit-obsidian/llm-connection";
 import { redactExchange } from "../../../kit-obsidian/chat-client";
-import { createShortcutsChatTransport, requestUrlTransport } from "../../../kit-obsidian/chat-transport";
+import { createShortcutsChatTransport } from "../../../kit-obsidian/chat-transport";
 import { createShortcutsBridge, type ShortcutsBridge } from "../../../kit-obsidian/shortcuts-bridge";
 import { logToLab } from "../../../kit-obsidian/lab-client";
 import { cliState, transmuteCliActions } from "./cli";
 import { TransmuteSettingTab, type TransmuteSettingsHost } from "./settings-tab";
 import { TransmuteView, VIEW_TYPE_TRANSMUTE } from "./view";
+import { TransmuteDesk, type DeskCompletion, type DeskIo } from "./desk";
+import { registerThinkingCommand } from "../../../kit-obsidian/model-bar";
 import { openSidebarView } from "../../../kit-obsidian/sidebar-view";
 import { registerCliActions } from "../../../kit-obsidian/cli-actions";
 import { addRunListCommand, addSnapshotBrowserCommand } from "../../../kit-obsidian/snapshot-browser";
@@ -32,17 +33,13 @@ export class TransmuteApp {
   /** Bruecke zu Apples on-device-Modell (Kurzbefehl) — im Konsumenten gebaut, der Manager-Vertrag exponiert keine. */
   private shortcutsBridge!: ShortcutsBridge;
   private labMismatchWarned = false;
-  sessionInstance!: TransmuteSession;
+  /** Halter des Fensters: Sitzung, Lauf und Schreibwege (überleben das Schließen der Ansicht). */
+  desk!: TransmuteDesk;
 
   constructor(private readonly plugin: Plugin) {}
 
   get app() { return this.plugin.app; }
   get manifest() { return this.plugin.manifest; }
-
-  /** Jedem offenen Panel melden, dass ein Lauf zurückgeholt ist. */
-  private runRestored(runId?: string): void {
-    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_TRANSMUTE)) if (leaf.view instanceof TransmuteView) leaf.view.runRestored(runId);
-  }
 
   async load(): Promise<void> {
     const stored: unknown = await this.plugin.loadData();
@@ -59,18 +56,13 @@ export class TransmuteApp {
       capability: "chat",
       // Die Antwort ist ein JSON-Vertrag (Regel, Ersetzung, Erklaerung): Modus „structured“.
       mode: "structured",
-      // Ohne Stream, wie bisher: `requestUrl` (Hauptprozess, kein Origin, keine CORS-Weigerung) statt
-      // des XHR-Streams; der Kurzbefehl (Apple Intelligence) liefert ohnehin eine volle Completion.
-      stream: false,
-      // Die Antwort wird als JSON aus `content` geparst: ein geschwaerzter, mehrzeiliger Platzhalter
-      // (PEM) muss JSON-escaped zurueckkommen, sonst waere das JSON nach der Restaurierung ungueltig.
       restoreContent: "json",
       transports: {
-        http: requestUrlTransport,
-        fallback: "none",
+        // Antwort als Strom (Standard des Kits, XHR; scheitert er am Netz oder an CORS, einmal ohne Strom über `requestUrl`, Hauptprozess, ohne Origin). Der Kurzbefehl (Apple Intelligence) liefert
+        // ohnehin eine volle Completion.
         shortcuts: (shortcut) => createShortcutsChatTransport({ bridge: this.shortcutsBridge, shortcut }),
         // Opt-in auf Claude: ein Manager-Endpunkt mit provider „anthropic“ wird dem Plugin angeboten, die Anfrage geht an die
-        // Messages-API von Anthropic (über `http` oben, ohne Strom). Ohne diese Zeile sieht das Plugin keinen.
+        // Messages-API von Anthropic. Ohne diese Zeile sieht das Plugin keinen.
         anthropic: true,
       },
       // „Am Limit ohne Text“ ist hier eine eigene Fehlerart (error.truncatedEmpty), kein Ergebnis.
@@ -88,57 +80,24 @@ export class TransmuteApp {
       },
     });
 
-    this.sessionInstance = new TransmuteSession(
-      {
-        complete: async (messages, feature, turnId) => {
-          const started = Date.now();
-          // Eine Regel soll bei gleicher Eingabe gleich ausfallen: Temperatur 0 je Aufruf, das Profil gaebe 0.1.
-          // Auf Claude entfaellt das: die API lehnt `temperature` ab (Modelle ab 4.7), der Kit sendet den Wert dort nicht und
-          // meldet ihn in „Letzte Anfrage“ als `override-dropped`. Dort gilt die Absicht „gleiche Eingabe, gleiche Regel“ nicht.
-          const r = await this.llm.complete({ messages }, { overrides: { temperature: 0 } });
-          const res = this.toResult(r);
-          this.reportToLab({
-            feature,
-            result: res,
-            source: r.source,
-            messages,
-            latencyMs: Date.now() - started,
-            turnId,
-            contextPaths: this.currentNotePath(),
-          });
-          return res;
-        },
-        now: () => performance.now(),
-        newTurnId: () => window.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-      },
-      () => ({ sampleChars: this.settings.sampleChars, budgetMs: this.settings.budgetMs, maxHits: MAX_HITS }),
-    );
+    this.desk = new TransmuteDesk({
+      plugin: this.plugin,
+      llm: this.llm,
+      settings: () => this.settings,
+      saveSettings: () => this.saveSettings(),
+      complete: (messages, feature, turnId, io) => this.complete(messages, feature, turnId, io),
+      now: () => performance.now(),
+      newTurnId: () => window.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      open: () => { void this.activatePanel(); },
+    });
+    this.plugin.register(() => { this.desk.destroy(); });
 
     this.plugin.registerView(
       VIEW_TYPE_TRANSMUTE,
       (leaf: WorkspaceLeaf) =>
         new TransmuteView(leaf, {
-          session: () => this.sessionInstance,
-          defaultScope: () => this.settings.defaultScope,
+          desk: this.desk,
           showTargetField: () => this.settings.showTargetField,
-          // Die Verbindung gehoert der Modellzeile (Kit): Liste, Wahl (mit Manager `choice.model`, ohne Manager das Modell der aktiven Zeile;
-          // „Server waehlt“ ist `setModel("")`) und die Familie fuer den Denk-Knopf.
-          llm: this.llm,
-          // Der Denk-Knopf bedient die Denkstufe des Modus „structured“ (Settings → Request): aus = „off“, an = die zuletzt gewaehlte Stufe.
-          thinking: {
-            current: () => thinkingFor(this.settings.request, "structured"),
-            onLevel: () => onLevelFor(this.settings.request, "structured"),
-            setLevel: async (level) => {
-              this.settings.request = withThinkingLevel(this.settings.request, "structured", level);
-              await this.saveSettings();
-            },
-          },
-          runOptions: () => ({
-            sampleChars: this.settings.sampleChars,
-            budgetMs: this.settings.budgetMs,
-            maxHits: MAX_HITS,
-          }),
-          confirmThreshold: () => this.settings.confirmThreshold,
           getPresets: () => this.settings.presets,
         }),
     );
@@ -159,15 +118,15 @@ export class TransmuteApp {
       id: "reset-panel",
       name: t("main.resetPanel"),
       checkCallback: (checking) => {
-        const view = this.app.workspace.getLeavesOfType(VIEW_TYPE_TRANSMUTE)[0]?.view;
-        if (!(view instanceof TransmuteView)) return false;
-        if (!checking) void view.resetWithConfirm();
+        if (this.openView() === null) return false;
+        if (!checking) void this.desk.resetWithConfirm();
         return true;
       },
     });
+    registerThinkingCommand(this.plugin, () => this.openView()?.thinkingTarget() ?? null, { strings: { lang: getLang() === "de" ? "de" : "en" } });
 
     // „Stände dieser Datei“ (Stände vor dem Anwenden in einer Notiz und die Läufe, die die Datei berührt haben) und die Liste aller Läufe, Altbestand eingeschlossen.
-    const snapshots = { ...runOptions(), onRestored: (id?: string) => this.runRestored(id) };
+    const snapshots = { ...runOptions(), onRestored: (id?: string) => this.desk.runRestored(id) };
     addSnapshotBrowserCommand(this.plugin, snapshots);
     addRunListCommand(this.plugin, snapshots);
 
@@ -176,6 +135,33 @@ export class TransmuteApp {
     // Die Befehle am Obsidian-CLI (`transmute:status` und die Aktionen aus `obsidian/cli.ts`), alle nur lesend: angewendet wird im Panel,
     // wo jeder Treffer geprueft wird. Auf einer App ohne diese API geschieht nichts.
     registerCliActions(this.plugin, transmuteCliActions(() => this.settings), { state: () => cliState(this.settings) });
+  }
+
+  private openView(): TransmuteView | null {
+    const view = this.app.workspace.getLeavesOfType(VIEW_TYPE_TRANSMUTE)[0]?.view;
+    return view instanceof TransmuteView ? view : null;
+  }
+
+  setStatusBar(on: boolean): void {
+    this.desk.panelHost.setStatusBarVisible(on);
+  }
+
+  /** Ein Aufruf eines Laufs: strömt in den Antwortbereich des Rahmens. */
+  private async complete(messages: ChatMessage[], feature: CompleteFeature, turnId: string, io: DeskIo): Promise<DeskCompletion> {
+    const started = Date.now();
+    // Eine Regel soll bei gleicher Eingabe gleich ausfallen: Temperatur 0 je Aufruf, das Profil gaebe 0.1.
+    // Auf Claude entfaellt das: die API lehnt `temperature` ab (Modelle ab 4.7), der Kit sendet den Wert dort nicht und
+    // meldet ihn in „Letzte Anfrage“ als `override-dropped`. Dort gilt die Absicht „gleiche Eingabe, gleiche Regel“ nicht.
+    const r = await this.llm.complete({ messages }, {
+      overrides: { temperature: 0 }, signal: io.signal, onToken: io.onToken, onReasoning: io.onReasoning, onContentReset: io.onContentReset,
+    });
+    const result = this.toResult(r);
+    // Ein abgebrochener Aufruf ist keine Antwort: nichts ans Lab.
+    if (!(!r.ok && r.kind === "aborted")) {
+      this.reportToLab({ feature, result, source: r.source, messages, latencyMs: Date.now() - started, turnId, contextPaths: this.currentNotePath() });
+    }
+    const noEndpoint = !r.ok && r.kind === "no-endpoint" && r.source.transport !== "shortcuts" && !result.ok ? result.error : undefined;
+    return noEndpoint === undefined ? { result } : { result, noEndpoint };
   }
 
   /** `LlmResult` der Verbindung → `CompleteResult`. Ohne Endpunkt: mit Manager nennt die Meldung den Grund, den der

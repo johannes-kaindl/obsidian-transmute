@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.130.0, src/apps/transmute/core/vault/run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.132.0, src/apps/transmute/core/vault/run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { evaluate, type EvalOptions } from "../regex/evaluate";
 import { createCooperativeYield } from "../../../../kit/cooperative-yield";
 import type { Hit, RuleDraft, RuleProblem } from "../types";

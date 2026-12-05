@@ -1,10 +1,11 @@
-// vendored from obsidian-kit@0.130.0, src/apps/transmute/obsidian/snapshot-io.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.132.0, src/apps/transmute/obsidian/snapshot-io.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { App } from "obsidian";
 import type { RuleDraft } from "../core/types";
 import { getLang, t } from "../../../kit/i18n";
 import { startRunSnapshot, vaultRunIo, type RunInfo, type RunLegacy, type RunSnapshotIo } from "../../../kit-obsidian/run-snapshot";
 import { restoreRunInteractive, type RunRestoreInteractiveOptions, type RunRestoreOutcome } from "../../../kit-obsidian/run-restore-modal";
 import type { RunListOptions } from "../../../kit-obsidian/snapshot-browser";
+import { capText } from "../../../kit/text-clip";
 
 /** Ordner unter `<configDir>/plugins/`, seit 0.5.0 gleich der manifest-id. */
 export const PLUGIN_ID = "transmute";
@@ -70,7 +71,7 @@ export function runLabel(run: RunInfo): string {
   const rule: unknown = run.manifest.meta?.rule;
   const { regex, flags } = (typeof rule === "object" && rule !== null ? rule : {}) as { regex?: unknown; flags?: unknown };
   if (typeof regex !== "string" || regex === "") return t("runs.unnamed");
-  const shown = regex.length > 60 ? `${regex.slice(0, 60)}…` : regex;
+  const shown = capText(regex, 60);
   return `/${shown}/${typeof flags === "string" ? flags.slice(0, 8) : ""}`;
 }
 

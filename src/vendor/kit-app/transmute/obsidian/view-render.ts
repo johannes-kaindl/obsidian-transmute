@@ -1,88 +1,23 @@
-// vendored from obsidian-kit@0.130.0, src/apps/transmute/obsidian/view-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.132.0, src/apps/transmute/obsidian/view-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// Die eigenen Teile des Fensters „Suchen und Ersetzen“ als reine DOM-Funktionen (headless mit einem Fake-Element testbar): Bereichswahl, Regel-Felder, Regel-Auskunft, Problem, Trefferliste als
+// Prüfliste des Kits, Diagnose und die Bibliothek. Ziel, Modellzeile, Auftragsfeld, Lauf, Gedankenblock, Runden und Übernehmen trägt der Rahmen (`buildPromptPanel`).
 import { setIcon } from "obsidian";
-import { versionAt, type SessionState } from "../core/session";
 import type { PresetDef, ScopeKind } from "../core/settings";
 import { effectiveFlags } from "../core/regex/compile";
 import { CHEATSHEET } from "../core/cheatsheet";
 import { clipContext } from "../../../kit/clip-context";
 import type { Hit, RuleDraft, RuleProblem, Version } from "../core/types";
 import { t } from "../../../kit/i18n";
-import { renderRedline } from "../../../kit-obsidian/redline";
-import type { VaultFilter } from "../core/vault/scope";
-import {
-  renderScopeBlock, renderVaultBody,
-  type VaultBodyModel, type VaultScopeModel,
-} from "./vault-render";
+import { canDiagnose } from "../core/steps";
+import { buildReviewList, type ReviewChange, type ReviewListStrings } from "../../../kit-obsidian/review-list";
+import type { VaultBodyModel, VaultScopeModel } from "./vault-render";
 
-export type PanelModel = {
-  state: SessionState;
-  scope: ScopeKind;
-  instruction: string;
-  refinement: string;
-  /** Zweites Feld nur zeigen, wenn in den Einstellungen freigeschaltet. */
-  showTarget: boolean;
-  target: string;
-  /** Name der Notiz, an der die Runde haengt — null, solange keine gemerkt ist. */
-  pinnedName: string | null;
-  /** Gehoert ins Modell, nicht ins DOM: der Ergebnis-Container wird bei jedem
-   *  Live-Update neu gezeichnet und wuerde ein offenes <details> sonst zuklappen. */
-  reasoningOpen: boolean;
-  /** In den Einstellungen angelegt — per Klick abfeuerbar, auch ohne bestehende Regel. */
-  /** Nur bei scope === "vault" gesetzt. */
-  /** Zum Zeichnen: der gespeicherte Zustand PLUS dem abgeleiteten `hasRule`. */
-  vault?: VaultPanelModel;
-};
-
-/** Alles, was der vault-weite Lauf zum Zeichnen braucht. */
-/** Der gespeicherte Panel-Zustand — alles aus `VaultScopeModel` AUSSER dem abgeleiteten
- *  `hasRule`. Das setzt `panelModel()` bei jedem Zeichnen aus der Session; gespeichert
- *  wuerde es genau so altern wie jede andere doppelt gehaltene Wahrheit. */
+/** Der gespeicherte Zustand des Vault-Laufs: alles aus `VaultScopeModel` AUSSER dem abgeleiteten `hasRule` (das steht in der Sitzung; doppelt gehalten alterte es). */
 export type VaultPanel = Omit<VaultScopeModel, "hasRule"> & VaultBodyModel;
-
-/** Was der Renderer bekommt: gespeicherter Zustand + abgeleitetes `hasRule`. */
-export type VaultPanelModel = VaultScopeModel & VaultBodyModel;
-
-export type PanelHandlers = {
-  onScope(scope: ScopeKind): void;
-  onInstruction(value: string): void;
-  onTarget(value: string): void;
-  onRefinement(value: string): void;
-  onGenerate(): void;
-  onRefine(): void;
-  onApply(): void;
-  /** Setzt den Knopf „Stände“ (Kit `snapshot-browser`) für die gemerkte Notiz in `parent`. Fehlt er, gibt es keinen. */
-  versionsButton?(parent: El): void;
-  /** Oeffnet die Liste aller gesicherten Laeufe. */
-  onRunList?(): void;
-  onReset(): void;
-  /** Rendert Modell-Text als Markdown in `el` (neutralisiert, mit DOM-Waechter). Fehlt der Haken, bleibt der Text roh in einem <pre>. */
-  renderMarkdown?(el: El, text: string): void;
-  onSelectVersion(index: number): void;
-  onToggle(index: number): void;
-  onSetAll(value: boolean): void;
-  onStartManual(): void;
-  onEditRule(patch: Partial<RuleDraft>): void;
-  onAcceptRisk(): void;
-  onCopyRule(): void;
-  onToggleReasoning(): void;
-  onDiagnose(): void;
-  onApplyFix(): void;
-  onFilter(patch: Partial<VaultFilter>): void;
-  onComputePreview(): void;
-  onToggleFile(path: string): void;
-  onToggleHit(path: string, index: number): void;
-  onExpand(path: string): void;
-  onAbort(): void;
-  onUndo(): void;
-  onLoadPreset(preset: PresetDef): void;
-};
 
 type El = HTMLElement;
 
-/** Die Container, die ein Teil-Draw neu zeichnen darf. Null ausserhalb der Vorschau. */
-export type PanelParts = { history: El; outcome: El } | null;
-
-function scopeSwitch(parent: El, model: PanelModel, handlers: PanelHandlers): void {
+export function renderScopeSwitch(parent: El, scope: ScopeKind, onScope: (scope: ScopeKind) => void): void {
   const row = parent.createDiv({ cls: "transmute-scope" });
   const options: { kind: ScopeKind; key: string }[] = [
     { kind: "file", key: "view.scope.file" },
@@ -90,97 +25,49 @@ function scopeSwitch(parent: El, model: PanelModel, handlers: PanelHandlers): vo
     { kind: "vault", key: "view.scope.vault" },
   ];
   for (const option of options) {
-    const button = row.createEl("button", { text: t(option.key), cls: "transmute-scope-btn" });
-    button.toggleClass("is-active", model.scope === option.kind);
-    button.addEventListener("click", () => handlers.onScope(option.kind));
+    const button = row.createEl("button", { text: t(option.key), cls: "transmute-scope-btn", attr: { type: "button" } });
+    button.toggleClass("is-active", scope === option.kind);
+    button.setAttribute("aria-pressed", scope === option.kind ? "true" : "false");
+    button.addEventListener("click", () => onScope(option.kind));
   }
 }
 
-/** Zeigt eine Zeile mit hervorgehobener Fundstelle. Die Position kommt aus
- *  start - lineStart — nie aus einer indexOf-Suche, die bei mehrfachen gleichen
- *  Treffern in einer Zeile die falsche Stelle markieren wuerde. */
-function hitLine(parent: El, hit: Hit): void {
-  const localStart = hit.start - hit.lineStart;
-  const localEnd = hit.end - hit.lineStart;
-  // Gekuerzter Kontext: liegen mehrere Treffer in einer Zeile, stuende die Zeile sonst
-  // je Treffer zweimal komplett da — das liest sich wie ein doppelter Treffer.
-  const { lead, lag } = clipContext(hit.before, localStart, localEnd);
-
-  // Trefferzeile ueber die Kit-Redline: alt durchgestrichen, neu unterstrichen, die Farbe ist nur ein
-  // Textton ohne Hintergrundflaeche (Kit `renderRedline`), der Text kann auf keinem Theme-Grund unlesbar werden.
-  const labels = { del: t("view.hit.matched"), ins: t("view.hit.replacement") };
-  renderRedline(parent, [
-    { kind: "same", text: lead },
-    { kind: "del", text: hit.matched },
-    { kind: "same", text: lag },
-  ], { cls: "transmute-before", labels });
-  renderRedline(parent, [
-    { kind: "same", text: lead },
-    { kind: "ins", text: hit.replacement },
-    { kind: "same", text: lag },
-  ], { cls: "transmute-after", labels });
-}
-
-/**
- * Der Verlauf als klickbare Liste.
- *
- * Nachschaerfen ist Probieren — und Probieren heisst, dass der dritte Versuch schlechter
- * sein kann als der erste. Ohne Verlauf waere der erste dann verloren. Ab zwei Staenden
- * sichtbar; bei einem gaebe es nichts zu waehlen.
- * (Muster aus image-to-markdown, `syncRefineLog` — ohne dessen Streaming-Zweig.)
- */
-function versionList(
-  parent: El,
-  state: Extract<SessionState, { phase: "preview" }>,
-  handlers: PanelHandlers,
-): void {
-  if (state.versions.length < 2) return;
-
-  // Ohne Ueberschrift liest sich die Liste wie Teil des Ergebnisses statt wie ein Verlauf,
-  // durch den man zurueckgehen kann.
-  parent.createDiv({ text: t("view.history"), cls: "transmute-history-label" });
-
-  const list = parent.createDiv({ cls: "transmute-versions" });
-  state.versions.forEach((version, index) => {
-    const row = list.createEl("button", { cls: "transmute-version" });
-    row.toggleClass("is-active", index === state.active);
-    row.createSpan({ text: `${index + 1}.`, cls: "transmute-version-no" });
-    // Ein Handstand hat keine Anweisung — seine Beschriftung kommt aus der Herkunft.
-    row.createSpan({
-      text: version.source === "manual" ? t("view.edited") : version.instruction,
-      cls: "transmute-version-label",
-    });
-    row.createSpan({ text: t("view.matches", version.hits.length), cls: "transmute-version-count" });
-    row.addEventListener("click", () => handlers.onSelectVersion(index));
-  });
-}
-
-/** Das Flag, das compileRule erzwingt — es wird gezeigt, aber nicht angeboten. */
+/** Das Flag, das `compileRule` erzwingt: es wird gezeigt, aber nicht angeboten. */
 const FORCED_FLAG = "g";
 
-/** Flags, die als Schalter angeboten werden. `g` fehlt bewusst: ein Schalter, der nichts
- *  schaltet, waere eine Luege. */
+/** Flags, die als Schalter angeboten werden. `g` fehlt bewusst: ein Schalter, der nichts schaltet, wäre eine Lüge. */
 const TOGGLE_FLAGS = ["i", "m", "s", "u"];
 
-function flagButton(row: El, flag: string, flags: string, handlers: PanelHandlers): void {
-  const active = flags.includes(flag);
-  // Der Buchstabe ist Regex-Syntax, kein UI-Text — deshalb als <code> statt als
-  // Button-Beschriftung (und damit ausserhalb der sentence-case-Regel des Stores).
-  const button = row.createEl("button", { cls: `transmute-flag transmute-flag-${flag}` });
+export type RuleFieldHandlers = {
+  /** Eine Handänderung. `now`: sofort übernehmen (Schalter); sonst nach einer Tipppause. */
+  onPatch(patch: Partial<RuleDraft>, now: boolean): void;
+  /** Das Feld ist verlassen oder bestätigt: Ausstehendes sofort übernehmen. */
+  onFlush(): void;
+};
+
+function flagButton(row: El, flag: string, current: { flags: string }, handlers: RuleFieldHandlers): void {
+  const active = (): boolean => current.flags.includes(flag);
+  // Der Buchstabe ist Regex-Syntax, kein UI-Text: deshalb <code> statt Beschriftung (und damit außerhalb der sentence-case-Regel des Stores).
+  const button = row.createEl("button", { cls: `transmute-flag transmute-flag-${flag}`, attr: { type: "button" } });
   button.createEl("code", { text: flag });
-  button.setAttribute("aria-pressed", active ? "true" : "false");
-  button.toggleClass("is-active", active);
+  const paint = (): void => {
+    button.setAttribute("aria-pressed", active() ? "true" : "false");
+    button.toggleClass("is-active", active());
+  };
+  paint();
   button.addEventListener("click", () => {
-    handlers.onEditRule({ flags: active ? flags.replace(flag, "") : `${flags}${flag}` });
+    current.flags = active() ? current.flags.replace(flag, "") : `${current.flags}${flag}`;
+    // Der Knopf zeichnet sich selbst: die Felder bleiben beim eigenen Ändern stehen.
+    paint();
+    handlers.onPatch({ flags: current.flags }, true);
   });
 }
 
-function renderCheatsheet(parent: El): void {
-  // Bewusst im Regel-Container: der wird beim Teil-Draw nicht neu gezeichnet, also bleibt
-  // der Spickzettel offen, waehrend man tippt — genau dann braucht man ihn.
+function renderCheatsheet(parent: El, state: { open: boolean }): void {
   const sheet = parent.createEl("details", { cls: "transmute-cheatsheet" });
-  // Nur ein Dreieck davor war zu leise, um als Angebot gelesen zu werden
-  // (GUI-Befund 2026-07-27). Icon + Akzentfarbe machen daraus eine sichtbare Tuer.
+  sheet.open = state.open;
+  sheet.addEventListener("toggle", () => { state.open = sheet.open; });
+  // Nur ein Dreieck davor war zu leise, um als Angebot gelesen zu werden: Icon + Akzentfarbe machen daraus eine sichtbare Tür.
   const summary = sheet.createEl("summary");
   setIcon(summary.createSpan({ cls: "transmute-cheat-icon" }), "book-open");
   summary.createSpan({ text: t("cheat.title") });
@@ -194,57 +81,40 @@ function renderCheatsheet(parent: El): void {
   }
 }
 
-/**
- * Muster, Ersetzung und Flags als Formular.
- *
- * Wird nur beim Voll-Draw gezeichnet — siehe renderOutcome.
- */
-function renderRule(parent: El, version: Version, handlers: PanelHandlers): void {
-  const regexRow = parent.createDiv({ cls: "transmute-regex-row" });
-  const regex = regexRow.createEl("input", {
-    attr: {
-      type: "text",
-      spellcheck: "false",
-      placeholder: t("view.regexPlaceholder"),
-      "aria-label": t("view.pattern"),
-    },
+/** Muster, Ersetzung und Flags als Formular. Der Editor-Platz des Rahmens lässt es beim Tippen stehen; jede fremde Änderung zeichnet neu. */
+export function renderRule(parent: El, version: Version, cheatsheet: { open: boolean }, handlers: RuleFieldHandlers): void {
+  const form = parent.createDiv({ cls: "transmute-rule" });
+  const regex = form.createEl("input", {
+    attr: { type: "text", spellcheck: "false", placeholder: t("view.regexPlaceholder"), "aria-label": t("view.pattern") },
     cls: "transmute-regex",
   });
   regex.value = version.rule.regex;
-  regex.addEventListener("input", () => handlers.onEditRule({ regex: regex.value }));
+  regex.addEventListener("input", () => handlers.onPatch({ regex: regex.value }, false));
+  regex.addEventListener("change", () => handlers.onFlush());
 
-  const copy = regexRow.createEl("button", { cls: "transmute-copy clickable-icon" });
-  copy.setAttribute("aria-label", t("view.copyRule"));
-  setIcon(copy, "copy");
-  copy.addEventListener("click", () => handlers.onCopyRule());
-
-  const replacement = parent.createEl("input", {
-    attr: {
-      type: "text",
-      spellcheck: "false",
-      placeholder: t("view.replacementPlaceholder"),
-      "aria-label": t("view.replacement"),
-    },
+  const replacement = form.createEl("input", {
+    attr: { type: "text", spellcheck: "false", placeholder: t("view.replacementPlaceholder"), "aria-label": t("view.replacement") },
     cls: "transmute-replacement-input",
   });
   replacement.value = version.rule.replacement;
-  replacement.addEventListener("input", () => handlers.onEditRule({ replacement: replacement.value }));
+  replacement.addEventListener("input", () => handlers.onPatch({ replacement: replacement.value }, false));
+  replacement.addEventListener("change", () => handlers.onFlush());
 
-  const flagRow = parent.createDiv({ cls: "transmute-flags" });
-  const forced = flagRow.createEl("button", { cls: "transmute-flag transmute-flag-g is-active" });
+  const flagRow = form.createDiv({ cls: "transmute-flags" });
+  const forced = flagRow.createEl("button", { cls: "transmute-flag transmute-flag-g is-active", attr: { type: "button" } });
   forced.createEl("code", { text: FORCED_FLAG });
-  // aria-disabled statt disabled: der Grund bleibt so vorlesbar (Muster aus dem
-  // Thinking-Schalter).
+  // aria-disabled statt disabled: der Grund bleibt so vorlesbar.
   forced.setAttribute("aria-disabled", "true");
   forced.setAttribute("aria-pressed", "true");
   forced.setAttribute("aria-label", t("view.flagAlways"));
-  for (const flag of TOGGLE_FLAGS) flagButton(flagRow, flag, version.rule.flags, handlers);
+  const current = { flags: version.rule.flags };
+  for (const flag of TOGGLE_FLAGS) flagButton(flagRow, flag, current, handlers);
 
-  renderCheatsheet(parent);
+  renderCheatsheet(form, cheatsheet);
 }
 
-/** Die Meldung zu einem Problem — dieselbe Zuordnung wie im Fehlerzustand der Session. */
-function problemText(problem: RuleProblem): string {
+/** Die Meldung zu einem Problem, wie im Fehlerzustand eines Laufs. */
+export function problemText(problem: RuleProblem): string {
   switch (problem.kind) {
     case "syntax":
       return t("error.syntax", problem.message);
@@ -259,145 +129,109 @@ function problemText(problem: RuleProblem): string {
   }
 }
 
-function renderProblem(parent: El, version: Version, handlers: PanelHandlers): void {
+export function renderProblem(parent: El, version: Version, onAccept: () => void): void {
   if (version.problem === null) return;
-
   const box = parent.createDiv({ cls: "transmute-problem" });
   box.createDiv({ text: problemText(version.problem) });
-
-  // Nur das Risiko ist ein Abwaegen. Syntax, Flags und zu viele Treffer sind es nicht:
-  // dort gaebe es nichts freizugeben, sondern nur etwas zu reparieren.
+  // Nur das Risiko ist ein Abwägen. Syntax, Flags und zu viele Treffer sind es nicht: dort gäbe es nichts freizugeben, sondern nur etwas zu reparieren.
   if (version.problem.kind !== "risky") return;
-
-  const accept = box.createEl("button", { text: t("view.runAnyway"), cls: "transmute-accept-risk" });
-  accept.addEventListener("click", () => handlers.onAcceptRisk());
+  const accept = box.createEl("button", { text: t("view.runAnyway"), cls: "transmute-accept-risk", attr: { type: "button" } });
+  accept.addEventListener("click", () => onAccept());
 }
 
-function renderReasoning(parent: El, version: Version, model: PanelModel, handlers: PanelHandlers): void {
-  if (version.reasoning === null) return;
-
-  const details = parent.createEl("details", { cls: "transmute-reasoning" });
-  // Der offene Zustand kommt aus dem Modell: dieser Container wird bei jedem Tastendruck
-  // neu gezeichnet und wuerde ein offenes <details> sonst zuklappen.
-  details.open = model.reasoningOpen;
-  details.createEl("summary", { text: t("view.reasoning") });
-  if (handlers.renderMarkdown) {
-    handlers.renderMarkdown(details.createDiv({ cls: "transmute-reasoning-body" }), version.reasoning);
-  } else {
-    details.createEl("pre", { text: version.reasoning });
-  }
-  details.addEventListener("toggle", () => handlers.onToggleReasoning());
+/** Was WIRKLICH läuft (`effectiveFlags`, in kopierbarer Schreibweise), dazu Erklärung, Warnungen und, beim ganzen Vault, die Stichprobe, an der die Regel hängt. */
+export function renderRuleInfo(parent: El, version: Version, sampleName: string | null): void {
+  if (sampleName !== null) parent.createDiv({ text: t("view.pinned", sampleName), cls: "transmute-pinned" });
+  if (version.rule.regex.length > 0) parent.createEl("code", { text: `/${version.rule.regex}/${effectiveFlags(version.rule.flags)}`, cls: "transmute-effective" });
+  if (version.rule.explanation.length > 0) parent.createDiv({ text: version.rule.explanation, cls: "transmute-explanation" });
+  // Ein abgeschnittener Teiltext bleibt verwertbar: der Hinweis warnt, blockiert aber nichts.
+  if (version.truncated) parent.createDiv({ text: t("view.truncated"), cls: "transmute-warning" });
+  if (version.timedOutAtLine !== null) parent.createDiv({ text: t("view.timedOut", version.timedOutAtLine + 1), cls: "transmute-warning" });
 }
 
-/**
- * Was WIRKLICH laeuft, in kopierbarer Schreibweise.
- *
- * Gehoert in den Ergebnis-Container, nicht zu den Feldern: sie muss sich bei jedem
- * Tastendruck mitbewegen. Lag sie beim Formular, zeigte sie das Muster der vorigen Runde,
- * waehrend laengst ein anderes lief (GUI-Befund 2026-07-27) — genau die Fehlerklasse,
- * gegen die dieses Plugin gebaut ist.
- *
- * effectiveFlags, nicht rule.flags: ein angezeigtes /x/i, das als /x/gi lief, waere fuer
- * jemanden, der daraus lernen will, schlicht falsch.
- */
-function renderEffective(parent: El, version: Version): void {
-  if (version.rule.regex.length === 0) return;
-  parent.createEl("code", {
-    text: `/${version.rule.regex}/${effectiveFlags(version.rule.flags)}`,
-    cls: "transmute-effective",
-  });
+/** Eine Trefferzeile als Redline: alt durchgestrichen, neu unterstrichen, mit gekürztem Kontext (liegen mehrere Treffer in einer Zeile, stünde sie sonst je Treffer zweimal komplett da).
+ *  Die Stelle kommt aus `start - lineStart`, nie aus einer `indexOf`-Suche, die bei gleichen Treffern die falsche markierte. */
+export function hitCard(hit: Hit, index: number, total: number, selected: boolean): ReviewChange {
+  const localStart = hit.start - hit.lineStart;
+  const { lead, lag } = clipContext(hit.before, localStart, hit.end - hit.lineStart);
+  return {
+    kind: "change",
+    id: String(index),
+    author: t("view.line", hit.line + 1),
+    when: t("view.hit.number", String(index + 1), String(total)),
+    changeKind: "substitution",
+    decision: selected ? "accepted" : "rejected",
+    segments: [
+      { kind: "same", text: lead },
+      { kind: "del", text: hit.matched },
+      { kind: "ins", text: hit.replacement },
+      { kind: "same", text: lag },
+    ],
+  };
 }
 
-function renderExplanation(parent: El, version: Version): void {
-  if (version.rule.explanation.length > 0) {
-    parent.createDiv({ text: version.rule.explanation, cls: "transmute-explanation" });
-  }
-  if (version.truncated) {
-    // Ein abgeschnittener Teiltext bleibt verwertbar (REGISTRY "Abgeschnittene
-    // LLM-Antwort …") — der Hinweis warnt, blockiert aber nichts.
-    parent.createDiv({ text: t("view.truncated"), cls: "transmute-warning" });
-  }
-  if (version.timedOutAtLine !== null) {
-    parent.createDiv({ text: t("view.timedOut", version.timedOutAtLine + 1), cls: "transmute-warning" });
-  }
+function hitStrings(): ReviewListStrings {
+  const change = t("view.hit.change");
+  return {
+    accept: t("view.hit.accept"),
+    reject: t("view.hit.reject"),
+    comment: "",
+    reply: "",
+    resolve: "",
+    reopen: "",
+    acceptAll: t("view.selectAll"),
+    rejectAll: t("view.selectNone"),
+    openCount: (n) => t("view.matches", n),
+    empty: t("view.noMatches"),
+    stale: "",
+    orphan: "",
+    kind: { insertion: change, deletion: change, substitution: change },
+    decided: { accepted: t("view.hit.selected"), rejected: t("view.hit.skipped") },
+  };
 }
 
-function renderHits(parent: El, version: Version, handlers: PanelHandlers): void {
-  // Bei einem Problem steht der Grund schon oben — eine Trefferliste daneben waere die
-  // zweite, widersprechende Aussage.
+export type HitHandlers = { onToggle(index: number): void; onSetAll(value: boolean): void };
+
+/** Welche Karte den Fokus zurückbekommt, wenn die Liste nach einer Entscheidung neu gezeichnet wird. */
+export type HitFocus = { id: string; cls: string } | null;
+
+export function renderHits(parent: El, version: Version, handlers: HitHandlers, focus: HitFocus = null): void {
+  // Bei einem Problem steht der Grund schon oben: eine Trefferliste daneben wäre die zweite, widersprechende Aussage.
   if (version.problem !== null) return;
-
   if (version.hits.length === 0) {
-    // Ein leeres Muster hat noch nichts gesucht; "findet nichts" waere eine Aussage
-    // ueber eine Suche, die gar nicht stattgefunden hat.
-    if (version.rule.regex.length > 0) {
-      parent.createDiv({ text: t("view.noMatches"), cls: "transmute-empty" });
-    }
+    // Ein leeres Muster hat noch nichts gesucht; „findet nichts“ wäre eine Aussage über eine Suche, die nie stattfand.
+    if (version.rule.regex.length > 0) parent.createDiv({ text: t("view.noMatches"), cls: "transmute-empty" });
     return;
   }
-
-  const head = parent.createDiv({ cls: "transmute-hits-head" });
-  head.createSpan({ text: t("view.matches", version.hits.length) });
-  const none = head.createEl("button", { text: t("view.selectNone"), cls: "transmute-link" });
-  none.addEventListener("click", () => handlers.onSetAll(false));
-  const all = head.createEl("button", { text: t("view.selectAll"), cls: "transmute-link" });
-  all.addEventListener("click", () => handlers.onSetAll(true));
-
-  const list = parent.createDiv({ cls: "transmute-hits" });
-  version.hits.forEach((hit, index) => {
-    const row = list.createDiv({ cls: "transmute-hit" });
-    const box = row.createEl("input", { attr: { type: "checkbox" } });
-    if (version.selected[index]) box.setAttribute("checked", "checked");
-    box.addEventListener("change", () => handlers.onToggle(index));
-    const body = row.createDiv({ cls: "transmute-hit-body" });
-    body.createDiv({ text: t("view.line", hit.line + 1), cls: "transmute-lineno" });
-    hitLine(body, hit);
+  const box = parent.createDiv({ cls: "transmute-hits" });
+  const root = buildReviewList(box, {
+    items: version.hits.map((hit, i) => hitCard(hit, i, version.hits.length, version.selected[i] === true)),
+    strings: hitStrings(),
+    jumps: false,
+    commentable: false,
+    onAction: (action, id) => {
+      if (action !== "accept" && action !== "reject") return;
+      const index = Number(id);
+      if (version.selected[index] !== (action === "accept")) handlers.onToggle(index);
+    },
+    onBulk: (action) => { handlers.onSetAll(action === "accept-all"); },
   });
+  if (focus !== null) {
+    const card = Array.from(root.querySelectorAll<HTMLElement>("[data-id]")).find((el) => el.getAttribute("data-id") === focus.id);
+    card?.querySelector<HTMLElement>(`.${focus.cls}`)?.focus();
+  }
 }
 
-function renderRefineRow(parent: El, model: PanelModel, handlers: PanelHandlers): void {
-  const refineRow = parent.createDiv({ cls: "transmute-refine" });
-  const refineInput = refineRow.createEl("textarea", {
-    attr: { rows: "2", placeholder: t("view.refinePlaceholder") },
-  });
-  refineInput.value = model.refinement;
-  refineInput.addEventListener("input", () => handlers.onRefinement(refineInput.value));
-}
+export type DiagnosisHandlers = { onDiagnose(): void; onApplyFix(): void };
 
-function renderActions(parent: El, version: Version, handlers: PanelHandlers): void {
-  const actions = parent.createDiv({ cls: "transmute-actions" });
-  const refine = actions.createEl("button", { text: t("view.refine") });
-  refine.addEventListener("click", () => handlers.onRefine());
-
-  const reset = actions.createEl("button", { text: t("view.reset") });
-  reset.addEventListener("click", () => handlers.onReset());
-
-  const apply = actions.createEl("button", { text: t("view.apply"), cls: "mod-cta" });
-  // Ein Problem sperrt das Anwenden ausdruecklich — auch wenn ohnehin nichts ausgewaehlt
-  // waere. Der Knopf soll den Grund zeigen, nicht ihn verschweigen.
-  const applicable = version.problem === null && version.hits.some((_, i) => version.selected[i]);
-  if (!applicable) apply.setAttribute("disabled", "true");
-  apply.addEventListener("click", () => {
-    if (applicable) handlers.onApply();
-  });
-}
-
-/**
- * Der Diagnose-Block unter der Null-Treffer-Meldung.
- *
- * Das Gemessene steht VOR der Modell-Prosa: Ein Befund aus dem ganzen Text traegt weiter
- * als ein Satz, der auf einer Textprobe fusst.
- */
-function renderDiagnosis(parent: El, version: Version, handlers: PanelHandlers): void {
-  // Genau die Lage, in der die Frage sinnvoll ist. Ein leeres Muster hat noch nichts
-  // gesucht; bei einem Problem steht der Grund schon da.
-  if (version.problem !== null || version.rule.regex.length === 0 || version.hits.length > 0) return;
-
-  const box = parent.createDiv({ cls: "transmute-diagnosis" });
+/** Der Diagnose-Block unter der Null-Treffer-Meldung. Das Gemessene steht VOR der Modell-Prosa: ein Befund aus dem ganzen Text trägt weiter als ein Satz, der auf einer Textprobe fußt. */
+export function renderDiagnosis(parent: El, version: Version, handlers: DiagnosisHandlers): void {
   const diagnosis = version.diagnosis;
-
+  // Genau die Lage, in der die Frage sinnvoll ist: ein leeres Muster hat noch nichts gesucht; bei einem Problem steht der Grund schon da.
+  if (diagnosis === null && !canDiagnose(version)) return;
+  const box = parent.createDiv({ cls: "transmute-diagnosis" });
   if (diagnosis === null) {
-    const ask = box.createEl("button", { text: t("view.whyNoMatch"), cls: "transmute-link transmute-why" });
+    const ask = box.createEl("button", { text: t("view.whyNoMatch"), cls: "transmute-link transmute-why", attr: { type: "button" } });
     ask.addEventListener("click", () => handlers.onDiagnose());
     return;
   }
@@ -407,70 +241,29 @@ function renderDiagnosis(parent: El, version: Version, handlers: PanelHandlers):
   }
   if (diagnosis.kind === "failed") {
     box.createDiv({ text: t(diagnosis.messageKey, ...diagnosis.args), cls: "transmute-warning" });
+    const again = box.createEl("button", { text: t("view.whyNoMatch"), cls: "transmute-link transmute-why", attr: { type: "button" } });
+    again.addEventListener("click", () => handlers.onDiagnose());
     return;
   }
-
   for (const finding of diagnosis.findings) {
     const row = box.createDiv({ cls: "transmute-finding" });
     row.createSpan({ text: t(`probe.${finding.kind}`) });
     if (finding.line !== null) row.createSpan({ text: ` · ${t("view.line", finding.line + 1)}` });
   }
   box.createDiv({ text: diagnosis.text, cls: "transmute-explanation" });
-
   if (diagnosis.fix === null) {
     box.createDiv({ text: t("view.noFix"), cls: "transmute-empty" });
     return;
   }
-  const use = box.createEl("button", { text: t("view.applyFix"), cls: "transmute-apply-fix" });
+  const use = box.createEl("button", { text: t("view.applyFix"), cls: "transmute-apply-fix", attr: { type: "button" } });
   use.addEventListener("click", () => handlers.onApplyFix());
 }
 
 /**
- * Verlauf und Ergebnis neu zeichnen, ohne die Regel-Felder anzufassen.
- *
- * Das ist der Weg fuer die Live-Vorschau: alles ueber und unter dem Formular darf sich
- * bei jedem Tastendruck aendern, das Formular selbst nicht — sonst verliert das Feld
- * unter dem Cursor Fokus, Cursorposition und seinen Undo-Stack.
+ * Tab „Bibliothek“: die gespeicherten Regeln als Liste, je Zeile ein Ausführen-Knopf. Ein Preset ERSETZT genau den Schritt, der sonst eine Regel erst entstehen lässt, nicht die Auswertung danach
+ * (`onLoadPreset` hängt eine Handrunde mit befüllten Feldern an). Verwaltet wird in den Einstellungen; es gibt hier kein zweites Datenmodell. Listen-Zeile vertikal (UI-STANDARD §8).
  */
-export function renderOutcome(parts: PanelParts, model: PanelModel, handlers: PanelHandlers): void {
-  if (parts === null || model.state.phase !== "preview") return;
-  const state = model.state;
-  const version = versionAt(state.versions, state.active);
-
-  parts.history.empty();
-  versionList(parts.history, state, handlers);
-
-  parts.outcome.empty();
-  renderEffective(parts.outcome, version);
-  renderProblem(parts.outcome, version, handlers);
-  renderExplanation(parts.outcome, version);
-  renderReasoning(parts.outcome, version, model, handlers);
-  if (model.scope === "vault" && model.vault !== undefined) {
-    renderVaultBody(parts.outcome, model.vault, {
-      onToggleFile: (path) => handlers.onToggleFile(path),
-      onToggleHit: (path, index) => handlers.onToggleHit(path, index),
-      onExpand: (path) => handlers.onExpand(path),
-      onSetAll: (value) => handlers.onSetAll(value),
-      onAbort: () => handlers.onAbort(),
-      onUndo: () => handlers.onUndo(),
-    });
-  } else {
-    renderHits(parts.outcome, version, handlers);
-  }
-  renderDiagnosis(parts.outcome, version, handlers);
-  renderRefineRow(parts.outcome, model, handlers);
-  renderActions(parts.outcome, version, handlers);
-}
-
-/**
- * Tab „Bibliothek": die gespeicherten Regeln als Liste, je Zeile ein Ausfuehren-Knopf.
- *
- * Ein Preset ERSETZT genau den Schritt, der sonst eine Regel erst entstehen laesst, nicht die
- * Evaluierung danach — der Knopf ruft denselben Weg wie „Von Hand" mit befuellten Feldern
- * (`onLoadPreset`). Verwaltet (anlegen, aendern, loeschen) wird in den Einstellungen; es gibt
- * hier kein zweites Datenmodell. Listen-Zeile vertikal (UI-STANDARD §8): Name, darunter das Muster.
- */
-export function renderLibrary(root: El, presets: PresetDef[], handlers: Pick<PanelHandlers, "onLoadPreset">): void {
+export function renderLibrary(root: El, presets: PresetDef[], handlers: { onLoadPreset(preset: PresetDef): void }): void {
   root.empty();
   root.addClass("transmute-library");
   if (presets.length === 0) {
@@ -483,113 +276,7 @@ export function renderLibrary(root: El, presets: PresetDef[], handlers: Pick<Pan
     const text = row.createDiv({ cls: "transmute-library-text" });
     text.createDiv({ cls: "transmute-library-name", text: preset.name });
     text.createEl("code", { cls: "transmute-library-pattern", text: `/${preset.regex}/${preset.flags}` });
-    const btn = row.createEl("button", {
-      cls: "transmute-preset-btn",
-      text: t("view.libraryRun"),
-      attr: { "aria-label": t("view.libraryRunAria", preset.name) },
-    });
+    const btn = row.createEl("button", { cls: "transmute-preset-btn", text: t("view.libraryRun"), attr: { "aria-label": t("view.libraryRunAria", preset.name), type: "button" } });
     btn.addEventListener("click", () => handlers.onLoadPreset(preset));
-  }
-}
-
-function renderPreview(
-  parent: El,
-  state: Extract<SessionState, { phase: "preview" }>,
-  model: PanelModel,
-  handlers: PanelHandlers,
-): PanelParts {
-  // Sichtbar machen, woran die Runde haengt: gemerkt ohne Anzeige waere nur eine andere
-  // Art von Ueberraschung.
-  if (model.pinnedName !== null) {
-    const row = parent.createDiv({ cls: "transmute-pinned-row" });
-    row.createDiv({ text: t("view.pinned", model.pinnedName), cls: "transmute-pinned" });
-    if (model.scope !== "vault") handlers.versionsButton?.(row);
-  }
-
-  const history = parent.createDiv({ cls: "transmute-history" });
-  const rule = parent.createDiv({ cls: "transmute-rule" });
-  const outcome = parent.createDiv({ cls: "transmute-outcome" });
-
-  // Die Regel-Felder entstehen genau einmal je Voll-Draw.
-  renderRule(rule, versionAt(state.versions, state.active), handlers);
-
-  const parts: PanelParts = { history, outcome };
-  renderOutcome(parts, model, handlers);
-  return parts;
-}
-
-/** Zeichnet das gesamte Panel neu. Pure DOM-Funktion, getrennt vom ItemView-Mount
- *  (Muster: epub-exporter) — dadurch headless mit einem Fake-Element testbar. */
-export function renderPanel(root: El, model: PanelModel, handlers: PanelHandlers): PanelParts {
-  root.empty();
-  root.addClass("transmute-panel");
-
-  // Kein eigener Titel: der Reiter traegt ihn bereits (Obsidian-Konvention fuer Panels). Die Modellzeile (Kit-Baustein) steht NICHT hier:
-  // dieser Container wird bei jedem Voll-Draw geleert, die Zeile gehoert in einen Behaelter daneben (view.ts, Hub-Panel „work“).
-  scopeSwitch(root, model, handlers);
-
-  // Der Umfang wird gewaehlt, BEVOR eine Regel existiert — der Block gehoert deshalb in
-  // den Panel-Rumpf und nicht in den Regel-Container, den es im Ruhezustand nicht gibt.
-  if (model.scope === "vault" && model.vault !== undefined) {
-    renderScopeBlock(root, model.vault, {
-      onFilter: (patch) => handlers.onFilter(patch),
-      onComputePreview: () => handlers.onComputePreview(),
-    });
-    if (handlers.onRunList !== undefined) {
-      const runs = root.createEl("button", { text: t("view.savedRuns"), cls: "transmute-runs-link transmute-link" });
-      runs.addEventListener("click", () => handlers.onRunList?.());
-    }
-  }
-
-  const input = root.createEl("textarea", {
-    attr: { rows: "3", placeholder: t("view.instructionPlaceholder") },
-    cls: "transmute-instruction",
-  });
-  input.value = model.instruction;
-  input.addEventListener("input", () => handlers.onInstruction(input.value));
-
-  if (model.showTarget) {
-    const targetLabel = root.createDiv({ text: t("view.target"), cls: "transmute-label" });
-    targetLabel.setAttribute("id", "transmute-target-label");
-    const targetInput = root.createEl("input", {
-      attr: { type: "text", placeholder: t("view.targetPlaceholder"), "aria-labelledby": "transmute-target-label" },
-      cls: "transmute-target",
-    });
-    targetInput.value = model.target;
-    targetInput.addEventListener("input", () => handlers.onTarget(targetInput.value));
-  }
-
-  const generate = root.createEl("button", { text: t("view.generate"), cls: "mod-cta" });
-  generate.addEventListener("click", () => handlers.onGenerate());
-
-  // Kein Tab und kein Modus: der Link oeffnet dieselbe Vorschau, nur mit leerem Muster.
-  const manual = root.createEl("button", { text: t("view.startManual"), cls: "transmute-manual-link transmute-link" });
-  manual.addEventListener("click", () => handlers.onStartManual());
-
-  const body = root.createDiv({ cls: "transmute-body" });
-
-  switch (model.state.phase) {
-    case "idle":
-      return null;
-    case "generating": {
-      const busy = body.createDiv({ cls: "transmute-busy" });
-      setIcon(busy.createSpan(), "loader");
-      // Nur der Satz, der etwas erklaert. Ein zusaetzliches "Frage das Modell…" neben
-      // dem Kreisel sagt dasselbe wie der Kreisel und steht dem Satz im Weg.
-      busy.createSpan({ text: t("view.working") });
-      return null;
-    }
-    case "preview":
-      return renderPreview(body, model.state, model, handlers);
-    case "error": {
-      const error = body.createDiv({ cls: "transmute-error" });
-      error.createDiv({ text: t(model.state.messageKey, ...model.state.args) });
-      if (model.state.raw !== null) {
-        const details = error.createEl("details");
-        details.createEl("summary", { text: t("view.rawAnswer") });
-        details.createEl("pre", { text: model.state.raw });
-      }
-      return null;
-    }
   }
 }

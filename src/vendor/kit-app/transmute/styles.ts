@@ -1,11 +1,14 @@
-// vendored from obsidian-kit@0.130.0, src/apps/transmute/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.132.0, src/apps/transmute/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** TRANSMUTE_CSS — das Stylesheet der App (Welle 42, gehoben aus obsidian-transmute `styles.css`): eigene Regeln (Praefix transmute-) und dazwischen, an ihrer bisherigen Stelle, die Kit-Konstanten der Bausteine.
  *  Das Kit injiziert kein CSS: das Plugin erzeugt seine `styles.css` aus dieser Konstante (Skript `npm run styles`). Nur Theme-Variablen (UI-STANDARD Abschnitt 3). Bewusst nicht ueber den Index exportiert. */
 import { CHANGE_REVIEW_CSS } from "../../kit-obsidian/change-review";
+import { CHAT_HOST_CSS } from "../../kit-obsidian/chat-host";
 import { COLLAPSIBLE_CSS } from "../../kit-obsidian/collapsible";
+import { COPY_BUTTON_CSS } from "../../kit-obsidian/copy-button";
 import { ENDPOINT_LIST_CSS } from "../../kit-obsidian/endpoint-list";
 import { HUB_CSS } from "../../kit-obsidian/hub";
 import { MODEL_BAR_CSS } from "../../kit-obsidian/model-bar";
+import { PROMPT_PANEL_CSS } from "../../kit-obsidian/prompt-panel";
 import { PROMPT_TEXT_CSS } from "../../kit-obsidian/prompt-text";
 import { REDLINE_CSS } from "../../kit-obsidian/redline";
 import { REQUEST_SECTION_CSS } from "../../kit-obsidian/request-section";
@@ -14,6 +17,7 @@ import { SEGMENTED_CONTROL_CSS } from "../../kit-obsidian/segmented-control";
 import { SETTING_BODY_HOST_CSS } from "../../kit-obsidian/setting-body-host";
 import { SNAPSHOT_BROWSER_CSS } from "../../kit-obsidian/snapshot-browser";
 import { STATUS_INDICATOR_CSS } from "../../kit-obsidian/status-indicator";
+import { STREAM_AREA_CSS } from "../../kit-obsidian/stream-area";
 import { THINKING_CONTROL_CSS } from "../../kit-obsidian/thinking-control";
 import { VERSION_LIST_CSS } from "../../kit-obsidian/version-list";
 
@@ -47,20 +51,6 @@ export const TRANSMUTE_CSS = [
   font-weight: var(--font-semibold);
 }
 
-.transmute-instruction,
-.transmute-refine textarea {
-  width: 100%;
-  resize: vertical;
-  min-height: 4.5em;
-  font-family: var(--font-text);
-  font-size: var(--font-ui-small);
-  line-height: var(--line-height-tight);
-}
-
-.transmute-refine {
-  margin-top: var(--size-4-2);
-}
-
 .transmute-label {
   font-size: var(--font-ui-smaller);
   color: var(--text-muted);
@@ -70,41 +60,10 @@ export const TRANSMUTE_CSS = [
   width: 100%;
 }
 
-.transmute-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--size-4-2);
-}
-
 .transmute-pinned {
   color: var(--text-muted);
   font-size: var(--font-smaller);
   margin-bottom: var(--size-4-2);
-}
-
-.transmute-pattern {
-  padding: var(--size-4-2);
-  border-radius: var(--radius-s);
-  background-color: var(--background-secondary);
-}
-
-.transmute-pattern code {
-  font-family: var(--font-monospace);
-  font-size: var(--font-smaller);
-  word-break: break-all;
-}
-
-.transmute-replacement {
-  display: flex;
-  gap: var(--size-4-2);
-  align-items: baseline;
-  margin-top: var(--size-4-1);
-}
-
-.transmute-replacement-label {
-  color: var(--text-muted);
-  font-size: var(--font-smaller);
-  flex-shrink: 0;
 }
 
 .transmute-explanation {
@@ -120,14 +79,6 @@ export const TRANSMUTE_CSS = [
 
 .transmute-empty {
   color: var(--text-muted);
-}
-
-.transmute-hits-head {
-  display: flex;
-  align-items: baseline;
-  gap: var(--size-4-2);
-  color: var(--text-muted);
-  font-size: var(--font-smaller);
 }
 
 .transmute-link {
@@ -148,154 +99,19 @@ export const TRANSMUTE_CSS = [
   overflow-y: auto;
 }
 
-.transmute-hit {
-  display: flex;
-  gap: var(--size-4-2);
-  align-items: flex-start;
-  padding-bottom: var(--size-4-2);
-  border-bottom: 1px solid var(--background-modifier-border);
-}
-
-.transmute-hit-body {
-  flex: 1;
-  min-width: 0;
-}
-
-.transmute-lineno {
-  color: var(--text-faint);
-  font-size: var(--font-smallest);
-}
-
-.transmute-before,
-.transmute-after {
-  font-family: var(--font-monospace);
-  font-size: var(--font-smaller);
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-.transmute-before {
-  color: var(--text-muted);
-}
-
 /* Kit-Redline (obsidian-kit src/obsidian/redline.ts, REDLINE_CSS, 0.89.0): Treffer und Ersetzung als Textton plus Form, ohne Hintergrundflaeche. */
 `,
   REDLINE_CSS.trim(),
   `
 
-.transmute-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--size-2-3);
-}
-
-.transmute-actions button {
-  flex: 1 1 auto;
-  min-width: fit-content;
-}
-
-.transmute-error {
-  color: var(--text-error);
-}
-
-.transmute-error pre {
-  white-space: pre-wrap;
-  font-size: var(--font-smallest);
-  color: var(--text-muted);
-}
-
-.transmute-busy {
-  display: flex;
-  align-items: baseline;
-  gap: var(--size-4-2);
-  color: var(--text-muted);
-}
-
-.transmute-busy .svg-icon {
-  animation: transmute-spin 1s linear infinite;
-  flex-shrink: 0;
-}
-
 /* Ohne Bewegung bleibt das Symbol stehen — die Meldung traegt die Information ohnehin. */
-@media (prefers-reduced-motion: reduce) {
-  .transmute-busy .svg-icon {
-    animation: none;
-  }
-}
-
-@keyframes transmute-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.transmute-versions {
-  display: flex;
-  flex-direction: column;
-  gap: var(--size-2-1);
-  margin-bottom: var(--size-4-2);
-}
-
-.transmute-version {
-  display: flex;
-  align-items: baseline;
-  gap: var(--size-4-1);
-  width: 100%;
-  text-align: left;
-  padding: var(--size-2-2) var(--size-4-1);
-  background-color: transparent;
-  box-shadow: none;
-  font-size: var(--font-smaller);
-  color: var(--text-muted);
-}
-
-.transmute-version.is-active {
-  background-color: var(--background-modifier-hover);
-  color: var(--text-normal);
-}
-
-.transmute-version-no {
-  color: var(--text-faint);
-  flex-shrink: 0;
-}
-
-.transmute-version-label {
-  flex-grow: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.transmute-version-count {
-  color: var(--text-faint);
-  flex-shrink: 0;
-}
-
 /* Behaelter der Modellzeile (Kit-Baustein, MODEL_BAR_CSS unten): steht ueber dem Arbeitsbereich und bekommt dieselben Seitenraender. */
-.transmute-model-host {
-  padding: var(--size-4-3) var(--size-4-4) 0;
-}
-
 /* Denk-Knopf: Kit-Baustein (THINKING_CONTROL_CSS, obsidian-kit 0.89.0, wortgleich kopiert — Kit-Vertrag). */
 `,
   THINKING_CONTROL_CSS.trim(),
   `
 
-.transmute-history-label {
-  color: var(--text-faint);
-  font-size: var(--font-smallest);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  margin-bottom: var(--size-2-2);
-}
-
 /* --- 0.3.0: Regel-Formular --------------------------------------------- */
-
-.transmute-regex-row {
-  display: flex;
-  gap: var(--size-4-1);
-  align-items: center;
-}
 
 .transmute-regex,
 .transmute-replacement-input {
@@ -390,12 +206,6 @@ export const TRANSMUTE_CSS = [
 
 /* --- 0.3.0: Regel-Formular --------------------------------------------- */
 
-.transmute-regex-row {
-  display: flex;
-  gap: var(--size-4-1);
-  align-items: center;
-}
-
 .transmute-regex,
 .transmute-replacement-input {
   width: 100%;
@@ -437,13 +247,6 @@ export const TRANSMUTE_CSS = [
 .transmute-manual-link {
   display: block;
   margin-top: var(--size-2-2);
-}
-
-.transmute-presets {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--size-4-2);
-  margin-top: var(--size-4-2);
 }
 
 .transmute-preset-btn {
@@ -527,16 +330,6 @@ export const TRANSMUTE_CSS = [
 .transmute-cheat-row code {
   min-width: 5em;
   flex-shrink: 0;
-}
-
-.transmute-reasoning {
-  margin: var(--size-4-2) 0;
-}
-
-.transmute-reasoning pre {
-  white-space: pre-wrap;
-  font-size: var(--font-ui-smaller);
-  color: var(--text-muted);
 }
 
 .transmute-diagnosis {
@@ -725,12 +518,6 @@ export const TRANSMUTE_CSS = [
 `,
   MODEL_BAR_CSS.trim(),
   `
-
-/* Denktext des Modells: ein vom Wächter gekappter Link (ohne href) sieht aus wie Text. Die zwei Regeln von STREAM_AREA_CSS (obsidian-kit 0.72.0,
-   dort unter .okit-stream-body) mit eigenem Vorfahren; ein Link mit href bleibt unverändert. */
-.transmute-reasoning-body a:not([href]) { color: inherit; text-decoration: none; cursor: inherit; }
-.transmute-reasoning-body a.external-link:not([href]) { background-image: none; padding-right: 0; }
-
 /* Kit-Status-Indikator (obsidian-kit src/obsidian/status-indicator.ts, STATUS_INDICATOR_CSS, 0.95.0): von request-section mitgezogen. */
 `,
   STATUS_INDICATOR_CSS.trim(),
@@ -741,7 +528,17 @@ export const TRANSMUTE_CSS = [
   REVIEW_LIST_CSS.trim(),
   CHANGE_REVIEW_CSS.trim(),
   PROMPT_TEXT_CSS.trim(),
-  `.transmute-pinned-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--size-4-2); }`,
+  `/* Auftrags-Fenster (buildPromptPanel) samt seinen Bausteinen; die eigenen Regeln dazu stehen darunter. */
+`,
+  PROMPT_PANEL_CSS.trim(),
+  CHAT_HOST_CSS.trim(),
+  STREAM_AREA_CSS.trim(),
+  COPY_BUTTON_CSS.trim(),
+  `
+/* Regel-Felder im Editor-Platz und Auskunft im Vorschau-Platz: untereinander mit dem Abstand des Fensters. */
+.transmute-rule, .transmute-hits, .transmute-vault-body { display: flex; flex-direction: column; gap: var(--size-4-2); min-width: 0; }
+.transmute-vault-apply { align-self: flex-start; }
+`,
   `.transmute-runs-link { align-self: flex-start; }`,
   `
 `,
