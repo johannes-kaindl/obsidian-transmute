@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.135.0, src/apps/transmute/core/vault/state.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/transmute/core/vault/state.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Duenner Adapter ueber `makeRunState` aus obsidian-kit (src/vendor/kit/run-state.ts).
 // Die Union und die sechs Uebergaenge liegen im Kit; hier stehen nur noch die beiden
 // plugin-eigenen Entscheidungen (welche Phasen abbrechbar sind, was ein Phasenwechsel

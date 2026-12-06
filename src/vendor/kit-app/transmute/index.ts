@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.135.0, src/apps/transmute/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/transmute/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Transmute als App im Kit (Welle 42): der Einstieg `mountTransmute(plugin)`. Das Plugin trägt nur noch Manifest, `main.ts` (`extends Plugin`, ruft `mountTransmute`), `styles.css` (erzeugt aus `TRANSMUTE_CSS` in `./styles`) und Doku;
  *  alles andere liegt hier und wird per `tools/kit-sync` nach `src/vendor/kit-app/transmute/` vendort. Kein Export über das Haupt-Barrel (eine App gehört einem Plugin).
  *
