@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.132.0, src/apps/transmute/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/transmute/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** TRANSMUTE_CSS — das Stylesheet der App (Welle 42, gehoben aus obsidian-transmute `styles.css`): eigene Regeln (Praefix transmute-) und dazwischen, an ihrer bisherigen Stelle, die Kit-Konstanten der Bausteine.
  *  Das Kit injiziert kein CSS: das Plugin erzeugt seine `styles.css` aus dieser Konstante (Skript `npm run styles`). Nur Theme-Variablen (UI-STANDARD Abschnitt 3). Bewusst nicht ueber den Index exportiert. */
 import { CHANGE_REVIEW_CSS } from "../../kit-obsidian/change-review";
@@ -7,6 +7,7 @@ import { COLLAPSIBLE_CSS } from "../../kit-obsidian/collapsible";
 import { COPY_BUTTON_CSS } from "../../kit-obsidian/copy-button";
 import { ENDPOINT_LIST_CSS } from "../../kit-obsidian/endpoint-list";
 import { HUB_CSS } from "../../kit-obsidian/hub";
+import { NAMED_LIST_SETTINGS_CSS } from "../../kit-obsidian/named-list-settings";
 import { MODEL_BAR_CSS } from "../../kit-obsidian/model-bar";
 import { PROMPT_PANEL_CSS } from "../../kit-obsidian/prompt-panel";
 import { PROMPT_TEXT_CSS } from "../../kit-obsidian/prompt-text";
@@ -14,6 +15,7 @@ import { REDLINE_CSS } from "../../kit-obsidian/redline";
 import { REQUEST_SECTION_CSS } from "../../kit-obsidian/request-section";
 import { REVIEW_LIST_CSS } from "../../kit-obsidian/review-list";
 import { SEGMENTED_CONTROL_CSS } from "../../kit-obsidian/segmented-control";
+import { SETTINGS_OVERVIEW_CSS } from "../../kit-obsidian/settings-overview";
 import { SETTING_BODY_HOST_CSS } from "../../kit-obsidian/setting-body-host";
 import { SNAPSHOT_BROWSER_CSS } from "../../kit-obsidian/snapshot-browser";
 import { STATUS_INDICATOR_CSS } from "../../kit-obsidian/status-indicator";
@@ -251,25 +253,6 @@ export const TRANSMUTE_CSS = [
 
 .transmute-preset-btn {
   font-size: var(--font-smaller);
-}
-
-/* Einstellungen, Presets: vier Felder und der Papierkorb passen nicht neben den Namen — Name oben, Felder darunter und umbrechend (am Desktop liefen sie 103 px aus der Karte, der Papierkorb war nicht erreichbar). */
-.transmute-preset-list .setting-item {
-  flex-wrap: wrap;
-}
-
-.transmute-preset-list .setting-item-info {
-  flex: 1 0 100%;
-}
-
-.transmute-preset-list .setting-item-control {
-  flex: 1 1 100%;
-  flex-wrap: wrap;
-}
-
-.transmute-preset-list .setting-item-control input[type="text"] {
-  flex: 1 1 9em;
-  min-width: 0;
 }
 
 /* --- 0.3.0: Problem, Spickzettel, Gedankengang -------------------------- */
@@ -544,4 +527,7 @@ export const TRANSMUTE_CSS = [
 `,
   // Innenabstand und Trennlinie der Block-Wirte im Einstellungs-Tab (Kit 0.117.0; der Traeger hatte die Konstante noch nicht vendort).
   SETTING_BODY_HOST_CSS,
+  // Einstellungs-Angleichung Runde 2 (Kit 0.133.0): Warnzeile der Uebersicht, Listen-Editor der gespeicherten Regeln.
+  SETTINGS_OVERVIEW_CSS.trim(),
+  NAMED_LIST_SETTINGS_CSS.trim(),
 ].join("");

@@ -1,4 +1,4 @@
-/* Transmute — styles. Kopie der Kit-Konstante TRANSMUTE_CSS (obsidian-kit 0.132.0, src/apps/transmute/styles.ts); nicht hier aendern, sondern im Kit, dann `npm run styles`. */
+/* Transmute — styles. Kopie der Kit-Konstante TRANSMUTE_CSS (obsidian-kit 0.135.0, src/apps/transmute/styles.ts); nicht hier aendern, sondern im Kit, dann `npm run styles`. */
 /* Nur Theme-CSS-Variablen (UI-STANDARD). Kein Styling auf .setting-item*, kein !important. */
 
 .transmute-panel {
@@ -281,25 +281,6 @@
 
 .transmute-preset-btn {
   font-size: var(--font-smaller);
-}
-
-/* Einstellungen, Presets: vier Felder und der Papierkorb passen nicht neben den Namen — Name oben, Felder darunter und umbrechend (am Desktop liefen sie 103 px aus der Karte, der Papierkorb war nicht erreichbar). */
-.transmute-preset-list .setting-item {
-  flex-wrap: wrap;
-}
-
-.transmute-preset-list .setting-item-info {
-  flex: 1 0 100%;
-}
-
-.transmute-preset-list .setting-item-control {
-  flex: 1 1 100%;
-  flex-wrap: wrap;
-}
-
-.transmute-preset-list .setting-item-control input[type="text"] {
-  flex: 1 1 9em;
-  min-width: 0;
 }
 
 /* --- 0.3.0: Problem, Spickzettel, Gedankengang -------------------------- */
@@ -1535,3 +1516,12 @@ textarea.okit-prompt-field { resize: vertical; min-height: calc(var(--size-4-12)
 .setting-group .okit-setting-body:not(.setting-item) > :first-child:not(.setting-item) > .setting-item:first-child { padding-top: 0; }
 .setting-group .okit-setting-body:not(.setting-item) > :first-child:not(.setting-item) > .setting-item:first-child::before { content: none; }
 .setting-group .okit-setting-body:not(.setting-item) > :last-child:not(.setting-item) > .setting-item:last-child { padding-bottom: 0; }
+.okit-overview-warning .okit-status { font-size: var(--font-ui-medium); color: var(--text-normal); }.okit-named-list-row > .setting-item-info { cursor: pointer; }
+.okit-named-list-wide { flex-wrap: wrap; }
+.okit-named-list-wide > .setting-item-info { flex: 1 1 100%; margin-inline-end: 0; }
+.okit-named-list-wide > .setting-item-control { flex: 1 1 100%; }
+.okit-named-list-wide > .setting-item-control > input[type="text"], .okit-named-list-wide > .setting-item-control > textarea { width: 100%; box-sizing: border-box; }
+.okit-named-list-wide > .setting-item-control > textarea { resize: vertical; }
+.okit-named-list-modal [aria-invalid="true"], .okit-named-list-modal [aria-invalid="true"]:focus { border-color: var(--text-error); }
+.okit-named-list-error { margin: var(--size-4-1) 0; color: var(--text-error); font-size: var(--font-ui-small); }
+.okit-named-list-error:empty { display: none; }

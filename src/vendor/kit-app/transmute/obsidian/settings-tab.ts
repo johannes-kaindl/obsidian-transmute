@@ -1,12 +1,17 @@
-// vendored from obsidian-kit@0.132.0, src/apps/transmute/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/transmute/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { App, PluginSettingTab, Setting, type Plugin, type SettingDefinitionItem } from "obsidian";
 import type { LlmConnection } from "../../../kit-obsidian/llm-connection";
-import type { PresetDef, ScopeKind, TransmuteSettings } from "../core/settings";
-import { t } from "../../../kit/i18n";
+import { DEFAULT_SETTINGS, type PresetDef, type ScopeKind, type TransmuteSettings } from "../core/settings";
+import { getLang, t } from "../../../kit/i18n";
 import { settingBodyHost } from "../../../kit-obsidian/setting-body-host";
-import { getLang } from "../../../kit/i18n";
-import { githubHelpUrls, helpSettingDefinition } from "../../../kit-obsidian/help-setting";
+import { githubHelpUrls } from "../../../kit-obsidian/help-setting";
+import { namedListSettingDefinition } from "../../../kit-obsidian/named-list-settings";
+import { installSettingsOverviewRefresh, settingsOverviewDefinitions, type SettingsArea } from "../../../kit-obsidian/settings-overview";
+import { refreshSettingsTab } from "../../../kit-obsidian/settings_walker";
 import { statusBarSettingDefinition } from "../../../kit-obsidian/status-bar-item";
+
+/** Zeilen ohne Namen (Erklaerzeile, Hatch-Host der Verbindung): der Host zeichnet sie, der Typ verlangt `name`. */
+const raw = (def: object): SettingDefinitionItem => def as unknown as SettingDefinitionItem;
 
 /** Was der Tab von der App braucht (Welle 42: die Einstellungen liegen in `TransmuteApp`, nicht mehr in der Plugin-Klasse). */
 export interface TransmuteSettingsHost {
@@ -16,17 +21,6 @@ export interface TransmuteSettingsHost {
   /** Der Schalter „Statusleiste“ wurde umgelegt (Eintrag anlegen oder abhängen). */
   setStatusBar?(on: boolean): void;
 }
-
-type ControlDef = {
-  type: "text" | "textarea" | "toggle" | "dropdown" | "number";
-  key: string;
-  options?: Record<string, string>;
-  placeholder?: string;
-  min?: number;
-};
-
-type ItemDef = { name?: string; desc?: string; control?: ControlDef; render?: (setting: Setting) => void | (() => void) };
-type GroupDef = { type?: string; heading?: string; items?: ItemDef[] };
 
 /**
  * Deklarativer Settings-Tab: der Host zeichnet aus getSettingDefinitions() (Floor 1.15.1),
@@ -42,35 +36,29 @@ export class TransmuteSettingTab extends PluginSettingTab {
     private readonly owner: TransmuteSettingsHost,
   ) {
     super(app, plugin);
+    installSettingsOverviewRefresh(this, () => this.areas());
   }
 
   getSettingDefinitions(): SettingDefinitionItem[] {
-    // Hilfe-Zeile (UI-STANDARD §8): ERSTES Element, vor jeder Gruppe. Repo-Name, nicht Plugin-ID.
-    const help = helpSettingDefinition({
-      ...githubHelpUrls("obsidian-transmute"),
-      texts: {
-        name: t("help.name"),
-        desc: t("help.desc"),
-        openDocs: t("help.openDocs"),
-        reportIssue: t("help.reportIssue"),
+    return settingsOverviewDefinitions({
+      help: {
+        ...githubHelpUrls("obsidian-transmute"),
+        texts: { name: t("help.name"), desc: t("help.desc"), openDocs: t("help.openDocs"), reportIssue: t("help.reportIssue") },
       },
+      areas: this.areas(),
+      lang: getLang() === "de" ? "de" : "en",
     });
-    const defs: (GroupDef | typeof help)[] = [
-      help,
+  }
+
+  /** Die Bereiche der Seite (Spec Einstellungs-Angleichung): zuerst die Fachbereiche, dann Darstellung, Verbindung, Erweitert.
+   *  Dieselbe Funktion speist `getSettingDefinitions()` und die Auffrischung nach `setControlValue`. */
+  private areas(): SettingsArea[] {
+    const s = this.owner.settings;
+    return [
       {
-        type: "group",
-        heading: t("set.groupConnection"),
-        items: [
-          // Endpunkte, Modell, Anfrage-Abschnitt (Sampling, Denken): alles aus der Kit-Verbindung.
-          // Eigener Host, weil die Verbindung ihren Container bei jedem Neuzeichnen leert.
-          {
-            render: (setting) => this.renderConnection(setting),
-          },
-        ],
-      },
-      {
-        type: "group",
-        heading: t("set.groupBehaviour"),
+        kind: "fach",
+        name: t("set.groupBehaviour"),
+        desc: t("set.areaBehaviourDesc"),
         items: [
           {
             name: t("set.scope"),
@@ -78,118 +66,69 @@ export class TransmuteSettingTab extends PluginSettingTab {
             control: {
               type: "dropdown",
               key: "defaultScope",
-              options: {
-                file: t("view.scope.file"),
-                selection: t("view.scope.selection"),
-                vault: t("view.scope.vault"),
-              },
+              options: { file: t("view.scope.file"), selection: t("view.scope.selection"), vault: t("view.scope.vault") },
             },
           },
-          { name: t("set.sampleChars"), desc: t("set.sampleCharsDesc"), control: { type: "number", key: "sampleChars", min: 200 } },
-          { name: t("set.budgetMs"), desc: t("set.budgetMsDesc"), control: { type: "number", key: "budgetMs", min: 200 } },
-          { name: t("set.confirmThreshold"), desc: t("set.confirmThresholdDesc"), control: { type: "number", key: "confirmThreshold", min: 1 } },
+          { name: t("set.confirmThreshold"), desc: t("set.confirmThresholdDesc"), control: { type: "number", key: "confirmThreshold", min: 1, defaultValue: DEFAULT_SETTINGS.confirmThreshold } },
+        ],
+      },
+      {
+        kind: "fach",
+        name: t("set.presets"),
+        desc: t("set.areaPresetsDesc"),
+        items: [
+          raw({ desc: t("set.presetsDesc") }),
+          namedListSettingDefinition<PresetDef>({
+            app: this.app,
+            items: () => this.owner.settings.presets,
+            onChange: async (list) => {
+              this.owner.settings.presets = list;
+              await this.owner.saveSettings();
+            },
+            update: () => refreshSettingsTab(this),
+            name: (p) => p.name,
+            summary: (p) => (p.regex.length > 0 ? `/${p.regex}/${p.flags}` : ""),
+            idOf: (p) => p.id,
+            createItem: () => ({ id: `preset-${Date.now()}-${s.presets.length}`, name: "", regex: "", flags: "", replacement: "" }),
+            // Muster und Ersetzung unbeschnitten: Leerraum ist Teil einer Regel (Datenform unveraendert).
+            fields: [
+              { type: "text", key: "name", label: t("set.presetName"), required: true },
+              { type: "text", key: "regex", label: t("set.presetPattern"), trim: false },
+              { type: "text", key: "flags", label: t("set.presetFlags") },
+              { type: "text", key: "replacement", label: t("set.presetReplacement"), trim: false, wide: true },
+            ],
+            lang: getLang() === "de" ? "de" : "en",
+          }),
+        ],
+      },
+      {
+        kind: "appearance",
+        items: [
           { name: t("set.showTargetField"), desc: t("set.showTargetFieldDesc"), control: { type: "toggle", key: "showTargetField" } },
           statusBarSettingDefinition({
-            value: this.owner.settings.showStatusBar,
+            value: s.showStatusBar,
             strings: { lang: getLang() === "de" ? "de" : "en" },
             onChange: async (value) => {
               this.owner.settings.showStatusBar = value;
               this.owner.setStatusBar?.(value);
               await this.owner.saveSettings();
             },
-          }) as ItemDef,
+          }),
         ],
       },
       {
-        type: "group",
-        heading: t("set.groupPresets"),
+        // Die Verbindung zeichnet sich selbst (Endpunkte, Modell, Anfrage); eigener Host, weil sie ihren Container bei jedem Neuzeichnen leert.
+        kind: "connection",
+        items: [raw({ render: (setting: Setting) => this.renderConnection(setting) })],
+      },
+      {
+        kind: "advanced",
         items: [
-          {
-            name: t("set.presets"),
-            desc: t("set.presetsDesc"),
-            render: (setting) => {
-              this.renderPresets(setting);
-            },
-          },
+          { name: t("set.sampleChars"), desc: t("set.sampleCharsDesc"), control: { type: "number", key: "sampleChars", min: 200, defaultValue: DEFAULT_SETTINGS.sampleChars } },
+          { name: t("set.budgetMs"), desc: t("set.budgetMsDesc"), control: { type: "number", key: "budgetMs", min: 200, defaultValue: DEFAULT_SETTINGS.budgetMs } },
         ],
       },
     ];
-    return defs as unknown as SettingDefinitionItem[];
-  }
-
-  /**
-   * Presets-Liste: Name + Muster + Flags + Ersetzung, eine Zeile je Preset.
-   *
-   * Commit bei Aenderung direkt ins Array (kein eigener Zwischenzustand) — ein
-   * vollstaendiger Redraw passiert nur bei Hinzufuegen/Loeschen, nicht bei jedem
-   * Tastendruck (sonst verliert das Feld unter dem Cursor Fokus und Undo-Stack).
-   */
-  private renderPresets(setting: Setting): void {
-    const host = settingBodyHost(setting);
-    const list = host.createDiv({ cls: "transmute-preset-list" });
-
-    const renderRow = (preset: PresetDef): void => {
-      const row = new Setting(list).setName(preset.name.length > 0 ? preset.name : t("set.presetUnnamed"));
-      row.addText((c) =>
-        c
-          .setPlaceholder(t("set.presetName"))
-          .setValue(preset.name)
-          .onChange((value) => {
-            preset.name = value;
-            void this.owner.saveSettings();
-          }),
-      );
-      row.addText((c) =>
-        c
-          .setPlaceholder(t("set.presetPattern"))
-          .setValue(preset.regex)
-          .onChange((value) => {
-            preset.regex = value;
-            void this.owner.saveSettings();
-          }),
-      );
-      row.addText((c) =>
-        c
-          .setPlaceholder(t("set.presetFlags"))
-          .setValue(preset.flags)
-          .onChange((value) => {
-            preset.flags = value;
-            void this.owner.saveSettings();
-          }),
-      );
-      row.addText((c) =>
-        c
-          .setPlaceholder(t("set.presetReplacement"))
-          .setValue(preset.replacement)
-          .onChange((value) => {
-            preset.replacement = value;
-            void this.owner.saveSettings();
-          }),
-      );
-      row.addExtraButton((b) =>
-        b
-          .setIcon("trash-2")
-          .setTooltip(t("set.presetDelete"))
-          .onClick(() => {
-            this.owner.settings.presets = this.owner.settings.presets.filter((p) => p.id !== preset.id);
-            void this.owner.saveSettings().then(() => this.update());
-          }),
-      );
-    };
-
-    for (const preset of this.owner.settings.presets) renderRow(preset);
-
-    new Setting(host).addButton((b) =>
-      b
-        .setButtonText(t("set.presetAdd"))
-        .onClick(() => {
-          this.owner.settings.presets = [
-            ...this.owner.settings.presets,
-            { id: `preset-${Date.now()}-${this.owner.settings.presets.length}`, name: "", regex: "", flags: "", replacement: "" },
-          ];
-          void this.owner.saveSettings().then(() => this.update());
-        }),
-    );
   }
 
   /** Gibt den Abbau zurueck: der Host ruft ihn bei update(), Tabwechsel und Schliessen. */

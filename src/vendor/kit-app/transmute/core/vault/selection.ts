@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.132.0, src/apps/transmute/core/vault/selection.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/transmute/core/vault/selection.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { FileHits } from "./run";
 
 /**

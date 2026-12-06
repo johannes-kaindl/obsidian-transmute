@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- The settings page is now an overview with sections (Behaviour, Saved rules, Appearance, Connection, Advanced) and a help line on top. Your saved rules are a list you can add to, edit and remove from. Stored values keep working; no keys change.
+
 ## [0.25.0] — 2026-12-05
 
 ### Added
