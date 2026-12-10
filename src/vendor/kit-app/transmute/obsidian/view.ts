@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/apps/transmute/obsidian/view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.144.0, src/apps/transmute/obsidian/view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Das Fenster „Suchen und Ersetzen“: ein Hub aus Arbeitsbereich und Bibliothek. Der Arbeitsbereich ist das Auftrags-Fenster des Kits (`buildPromptPanel`); dieses Modul zeichnet nur das Eigene:
 // Station 3 Bereich, Vault-Filter, Zielfeld und „Regel selbst schreiben“, den Editor-Platz mit den Regel-Feldern, die Regel-Auskunft als Vorschau und darunter Problem, Treffer (Prüfliste),
 // Vault-Rumpf und Diagnose. Sitzung, Lauf und Schreibwege liegen in `./desk`.
@@ -11,7 +11,7 @@ import { t } from "../../../kit/i18n";
 import type { PresetDef } from "../core/settings";
 import type { RuleDraft, Version } from "../core/types";
 import { countSelected } from "../core/vault/selection";
-import type { RuleSession, TransmuteDesk } from "./desk";
+import { ruleKey, type RuleSession, type TransmuteDesk } from "./desk";
 import { runOptions } from "./snapshot-io";
 import { renderScopeBlock, renderVaultBody, updateScopeStatus } from "./vault-render";
 import { renderDiagnosis, renderHits, renderLibrary, renderProblem, renderRule, renderRuleInfo, renderScopeSwitch, type HitFocus } from "./view-render";
@@ -21,11 +21,10 @@ export const VIEW_TYPE_TRANSMUTE = "transmute-panel";
 /** Die zwei Tabs des Hubs: der Arbeitsbereich und die Bibliothek der gespeicherten Regeln. */
 type TabId = "work" | "library";
 
-/** Woran Getipptes hängt: eine Runde mit anderem Muster, anderer Ersetzung oder anderen Flags bekommt es nicht. */
-const ruleKey = (rule: RuleDraft): string => JSON.stringify([rule.regex, rule.replacement, rule.flags]);
-
 /** Tipppause, nach der die Regel neu gerechnet wird: ohne sie liefe jeder halbfertige Zwischenstand, von denen manche teuer sind. */
 const EDIT_DELAY_MS = 300;
+/** So lange wartet die Tipppause nach einem `mousedown` in der Trefferliste auf den Klick. */
+const CLICK_WINDOW_MS = 1000;
 
 export type TransmuteViewDeps = {
   desk: TransmuteDesk;
@@ -42,6 +41,8 @@ export class TransmuteView extends ItemView {
   private offs: (() => void)[] = [];
   private refs: EventRef[] = [];
   private editTimer: number | null = null;
+  /** Schreibt das Getippte der gezeichneten Regel-Felder sofort in die Sitzung. */
+  private flushEdit: (() => void) | null = null;
   /** Getipptes, das noch nicht in der Regel steht, samt der Regel, an der es begann: übersteht ein Neuzeichnen des Editors innerhalb der Tipppause. */
   private unflushed: { base: string; patch: Partial<RuleDraft> } | null = null;
   private readonly cheatsheet = { open: false };
@@ -220,6 +221,7 @@ export class TransmuteView extends ItemView {
       this.clearEditTimer();
       this.editTimer = window.setTimeout(flush, EDIT_DELAY_MS);
     };
+    this.flushEdit = flush;
     if (carried !== null && carried.base === base) {
       this.unflushed = carried;
       wait();
@@ -235,6 +237,23 @@ export class TransmuteView extends ItemView {
     });
   }
 
+  /** Offene Eingabe und `mousedown` auf einer Treffer-Karte: das Feld behält den Fokus und die Tipppause wartet, sonst baute das Spülen die Karten zwischen `mousedown` und Klick neu und der Klick ginge ins Leere. */
+  private holdEdit(event: Event): void {
+    if (this.unflushed === null) return;
+    event.preventDefault();
+    this.clearEditTimer();
+    // Ohne folgenden Klick (Maus weggezogen) läuft die Eingabe trotzdem durch.
+    this.editTimer = window.setTimeout(() => this.flushEdit?.(), CLICK_WINDOW_MS);
+  }
+
+  /** Spült erst die offene Eingabe. `false`, wenn die Regel danach an anderen Stellen trifft als die Liste, auf die geklickt wurde. */
+  private settled(shown: Version): boolean {
+    if (this.unflushed === null) return true;
+    this.flushEdit?.();
+    const hits = this.desk.activeVersion()?.hits ?? [];
+    return hits.length === shown.hits.length && hits.every((h, i) => h.start === shown.hits[i]?.start && h.end === shown.hits[i]?.end);
+  }
+
   private clearEditTimer(): void {
     if (this.editTimer !== null) {
       window.clearTimeout(this.editTimer);
@@ -247,17 +266,28 @@ export class TransmuteView extends ItemView {
     if (round === null) return;
     const desk = this.desk;
     renderProblem(host, round, () => desk.acceptRisk());
-    if (desk.session().scope === "vault") {
+    const vault = desk.session().scope === "vault";
+    if (vault) {
+      desk.syncPreview();
       this.vaultBody = host.createDiv({ cls: "transmute-vault-body" });
       this.drawVaultBody(busy);
     } else {
       const focus = this.hitFocus;
       this.hitFocus = null;
       renderHits(host, round, {
-        onToggle: (index) => { this.hitFocus = { id: String(index), cls: round.selected[index] ? "okit-review-reject" : "okit-review-accept" }; desk.toggle(index); },
-        onSetAll: (value) => { desk.setAll(value); },
+        onPress: (event) => { this.holdEdit(event); },
+        onToggle: (index) => {
+          const want = round.selected[index] !== true;
+          if (!this.settled(round)) return;
+          this.hitFocus = { id: String(index), cls: want ? "okit-review-accept" : "okit-review-reject" };
+          // Nach dem Spülen ist die Auswahl neu: gesetzt wird, was der Klick meinte.
+          if (desk.activeVersion()?.selected[index] !== want) desk.toggle(index);
+        },
+        onSetAll: (value) => { if (this.settled(round)) desk.setAll(value); },
       }, focus);
     }
+    // Über den ganzen Vault ist „findet nichts“ erst nach der Vorschau eine Aussage.
+    if (vault && round.diagnosis === null && (desk.vault.pending === true || desk.vault.totalHits > 0)) return;
     renderDiagnosis(host, round, { onDiagnose: () => desk.diagnose(), onApplyFix: () => desk.applyFix() });
   }
 

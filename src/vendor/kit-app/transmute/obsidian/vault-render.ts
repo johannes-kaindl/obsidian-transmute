@@ -1,9 +1,10 @@
-// vendored from obsidian-kit@0.136.0, src/apps/transmute/obsidian/vault-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.144.0, src/apps/transmute/obsidian/vault-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { t } from "../../../kit/i18n";
 import type { VaultFilter } from "../core/vault/scope";
 import type { FileHits } from "../core/vault/run";
 import { countSelected, fileCheckState } from "../core/vault/selection";
 import { canAbort, type RunPhase, type RunState } from "../core/vault/state";
+import { summarizeList } from "../../../kit/list-summary";
 
 type El = HTMLElement;
 
@@ -187,6 +188,8 @@ export function renderRunState(parent: El, state: RunState, onAbort?: () => void
 export type VaultOutcome = {
   applied: { files: number; hits: number; snapshotDir: string } | null;
   skippedChanged: string[];
+  /** Kein UTF-8-Text: nicht gesichert, nicht geschrieben. Die Zeile nennt die Dateien. */
+  notText?: string[];
   unreadable: string[];
   /** Zu gross, um vollstaendig gemessen zu werden — bewusst nicht geschrieben. */
   incomplete: string[];
@@ -215,10 +218,20 @@ export function renderVaultOutcome(parent: El, outcome: VaultOutcome, onUndo: ()
     if (items.length === 0) continue;
     parent.createDiv({ cls, text: t(key, String(items.length)) });
   }
+  if ((outcome.notText?.length ?? 0) > 0) parent.createDiv({ cls: "transmute-skipped-not-text", text: notTextMessage(outcome) });
+}
+
+/** Die übersprungenen Nicht-Text-Dateien: Zahl und die ersten fünf beim Namen. */
+export function notTextMessage(outcome: VaultOutcome): string {
+  const all = outcome.notText ?? [];
+  const { shown, rest } = summarizeList(all, 5);
+  return t("view.skippedNotText", String(all.length), rest > 0 ? `${shown.join(", ")} … (+${rest})` : shown.join(", "));
 }
 
 /** Alles, was unterhalb der Regel gezeichnet wird: Fortschritt, Liste, Ergebnis. */
 export type VaultBodyModel = VaultListModel & {
+  /** Die Vorschau zur aktiven Regel ist noch nicht gerechnet: statt „0 Dateien · 0 Treffer“ steht der Hinweis da. */
+  pending?: boolean;
   run: RunState;
   outcome: VaultOutcome;
 };
@@ -246,6 +259,7 @@ export function renderVaultBody(
 ): void {
   renderRunState(parent, model.run, handlers.onAbort);
   if (model.run.status === "running") return;
-  renderVaultList(parent, model, handlers);
+  if (model.pending === true) parent.createDiv({ cls: "transmute-pending", text: t("view.previewPending", t("view.computePreview")) });
+  else renderVaultList(parent, model, handlers);
   renderVaultOutcome(parent, model.outcome, () => handlers.onUndo());
 }

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/apps/transmute/obsidian/desk.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.144.0, src/apps/transmute/obsidian/desk.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Stand hinter dem Fenster „Suchen und Ersetzen“ (Welle 42, Auftrags-Fenster Etappe 5): Sitzung, Lauf, Schreibwege und der Vault-Lauf leben im Halter des Kits (`createPromptPanelHost`) und
 // überstehen das Schließen der Ansicht. Die Ansicht (`./view`) zeichnet nur.
 //
@@ -43,10 +43,10 @@ import { buildSample, chooseSampleSource } from "../core/vault/sample";
 import { EMPTY_FILTER, type VaultFilter } from "../core/vault/scope";
 import { countSelected, setAllFiles, toggleFile, toggleHit } from "../core/vault/selection";
 import { RUN_IDLE, runAborted, runFinished, runPhaseChanged, runProgressed, runStarted, type RunState } from "../core/vault/state";
-import { ConfirmModal } from "./confirm-modal";
 import { readScope } from "./editor-io";
-import { PLUGIN_ID, restoreVaultRun, runOptions, startVaultRun, type VaultRun } from "./snapshot-io";
+import { PLUGIN_ID, restoreVaultRun, runOptions, splitByEncoding, startVaultRun, type VaultRun } from "./snapshot-io";
 import { allTags, listCandidates, makeReader, writeSelected } from "./vault-io";
+import { notTextMessage } from "./vault-render";
 import { problemText } from "./view-render";
 import type { VaultPanel } from "./view-render";
 
@@ -85,6 +85,10 @@ const EMPTY_OUTCOME = (): VaultPanel["outcome"] => ({ applied: null, skippedChan
 
 const NEW_TARGET: Target = { kind: "new" };
 
+/** Woran Getipptes und die Vault-Vorschau hängen: eine Runde mit anderem Muster, anderer Ersetzung oder anderen Flags ist eine andere Regel. */
+export const ruleKey = (rule: RuleDraft): string => JSON.stringify([rule.regex, rule.replacement, rule.flags]);
+
+
 /** Die Texte, die Rahmen und Halter von diesem Plugin bekommen; alles andere bleibt beim Kit. Ohne Notiz und beim ganzen Vault ist das Ziel „neu“: die Beschriftung muss für beides stimmen. */
 export function transmutePanelStrings(): Partial<PromptPanelStrings> {
   return {
@@ -109,13 +113,15 @@ export class TransmuteDesk {
   targetField = "";
   /** Alles, was der vault-weite Lauf zum Zeichnen braucht. */
   vault: VaultPanel = {
-    filter: EMPTY_FILTER, candidates: 0, total: 0, folders: [], tags: [], files: [], expanded: new Set<string>(), totalHits: 0, run: RUN_IDLE, outcome: EMPTY_OUTCOME(),
+    filter: EMPTY_FILTER, candidates: 0, total: 0, folders: [], tags: [], files: [], expanded: new Set<string>(), totalHits: 0, pending: true, run: RUN_IDLE, outcome: EMPTY_OUTCOME(),
   };
   /** Die Kandidaten zum aktuellen Filter: Grundlage für Lauf und Stichprobe. */
   private vaultPaths: string[] = [];
   private vaultSample: { text: string; label: string } | null = null;
   private candidateTicket = 0;
   private previewTicket = 0;
+  /** Die Regel (`ruleKey`), mit der die Vorschau gerechnet wurde; `null` ohne Vorschau. */
+  private previewRule: string | null = null;
   /** Pause des Vault-Laufs (Kit `macrotask-pause`): ein Makrotask ohne Timer, den Chromium im Hintergrund nicht drosselt. */
   private readonly macrotask = createMacrotaskPause();
   private lastSnapshot: string | null = null;
@@ -125,6 +131,8 @@ export class TransmuteDesk {
   private next: RuleSession | null = null;
   /** Was nach einem gelungenen Übernehmen noch geschieht (Meldung, Textstand nachziehen). */
   private after: (() => Promise<void>) | null = null;
+  /** Die Diagnose ist ohne Antwort geblieben: die Statuszeile bekommt den Fehler, sobald der Lauf zu ist (der Rahmen meldet ihn sonst als Erfolg, die Runde muss ihn aber behalten). */
+  private failure: string | null = null;
   private readonly listeners = new Set<(change: DeskChange) => void>();
 
   constructor(private readonly o: TransmuteDeskOptions) {
@@ -461,7 +469,8 @@ export class TransmuteDesk {
     const s = this.session();
     const version = activeRound(s.rounds);
     if (version === null || s.pin === null || !canDiagnose(version)) return;
-    this.panelHost.start("", async (call) => {
+    this.failure = null;
+    const started = this.panelHost.start("", async (call) => {
       const current = call.session;
       const index = current.rounds.active;
       const target = activeRound(current.rounds);
@@ -473,7 +482,13 @@ export class TransmuteDesk {
       if (call.signal.aborted) return { ok: false, kind: "aborted" };
       if (seen.noEndpoint !== null) return { ok: false, kind: "no-endpoint", detail: seen.noEndpoint };
       const rounds = settleDiagnosis(current.rounds, index, target.rule.regex, diagnosis);
-      return { ok: true, session: { ...current, rounds }, message: diagnosis.kind === "failed" ? t(diagnosis.messageKey, ...diagnosis.args) : t("view.diagnosed") };
+      if (diagnosis.kind === "failed") this.failure = t(diagnosis.messageKey, ...diagnosis.args);
+      return { ok: true, session: { ...current, rounds }, message: this.failure ?? t("view.diagnosed") };
+    });
+    // `settled`, nie `panelHost.subscribe`: jede Anmeldung dort zählt als offenes Fenster, und der Eintrag der Statusleiste bliebe aus.
+    if (started) void this.panelHost.settled().then(() => {
+      if (this.failure !== null) this.panelHost.setStatus("error", this.failure);
+      this.failure = null;
     });
   }
 
@@ -561,12 +576,28 @@ export class TransmuteDesk {
 
   private clearVaultResults(): void {
     this.previewTicket++;
+    this.previewRule = null;
+    this.vault.pending = true;
     this.vault.files = [];
     this.vault.totalHits = 0;
     this.vault.expanded.clear();
     this.vault.run = RUN_IDLE;
     this.vault.outcome = EMPTY_OUTCOME();
     this.lastSnapshot = null;
+  }
+
+  /** Trägt die aktive Runde eine andere Regel als die Vorschau, fällt die Liste weg; Ergebnis und „Rückgängig“ des letzten Schreibens bleiben stehen. */
+  syncPreview(): void {
+    if (this.previewRule === null || this.panelHost.busy()) return;
+    const rule = this.activeVersion()?.rule;
+    if (rule !== undefined && ruleKey(rule) === this.previewRule) return;
+    this.previewRule = null;
+    this.vault.pending = true;
+    this.vault.files = [];
+    this.vault.totalHits = 0;
+    this.vault.expanded.clear();
+    this.vault.run = RUN_IDLE;
+    this.vault.outcome = { ...this.vault.outcome, unreadable: [], incomplete: [] };
   }
 
   setFilter(patch: Partial<VaultFilter>): Promise<void> {
@@ -628,6 +659,7 @@ export class TransmuteDesk {
       const alive = (): boolean => ticket === this.previewTicket;
       this.vault.expanded.clear();
       this.vault.outcome = EMPTY_OUTCOME();
+      this.previewRule = ruleKey(version.rule);
       this.setRun(runStarted(this.vaultPaths.length));
       const run = await runOverFiles(this.vaultPaths, version.rule, version.riskAccepted === version.rule.regex, makeReader(this.app), this.evalOptions(), {
         signal: call.signal,
@@ -636,6 +668,7 @@ export class TransmuteDesk {
         yieldToUi: () => this.macrotask.pause(),
       });
       if (!alive()) return { ok: false, kind: "aborted" };
+      this.vault.pending = false;
       this.vault.files = run.files;
       this.vault.totalHits = run.totalHits;
       this.vault.outcome = { applied: null, skippedChanged: [], unreadable: run.unreadable, incomplete: run.files.filter((f) => !f.complete).map((f) => f.path) };
@@ -660,10 +693,18 @@ export class TransmuteDesk {
   /** Der Knopf im Vault-Rumpf: ab der Schwelle mit Rückfrage. */
   applyVault(): void {
     if (this.panelHost.busy()) return;
+    this.syncPreview();
     const counted = countSelected(this.vault.files);
     if (counted.files === 0 || this.activeVersion() === null) return;
     if (counted.files >= this.o.settings().confirmThreshold) {
-      new ConfirmModal(this.app, counted.files, counted.hits, () => { void this.writeVault(); }).open();
+      void confirmAction(this.app, {
+        title: t("view.confirmTitle", String(counted.files)),
+        message: t("view.confirmBody", String(counted.hits), String(counted.files)),
+        confirmLabel: t("view.confirmApply"),
+        cancelLabel: t("view.cancel"),
+        // Kein roter Knopf: der Lauf lässt sich zurückholen.
+        warning: false,
+      }).then((ok) => { if (ok) void this.writeVault(); });
       return;
     }
     void this.writeVault();
@@ -674,34 +715,65 @@ export class TransmuteDesk {
    * Dateien nicht, bei denen es schiefging. Die Schreibphase ist nicht abbrechbar.
    */
   async writeVault(): Promise<void> {
+    this.syncPreview();
+    // Ohne angehakte Datei zur aktiven Regel gibt es nichts zu schreiben, und es entsteht kein Lauf.
+    if (countSelected(this.vault.files).files === 0) return;
     await this.panelHost.accept(async (s) => {
       const active = activeRound(s.rounds);
       if (active === null) return { ok: false, message: t("view.noCandidates") };
       const touched = this.vault.files.filter((f) => f.selected.some((x) => x)).map((f) => f.path);
       let run: VaultRun;
+      let notText: string[];
+      let writable: string[];
       try {
-        run = await startVaultRun(this.app, active.rule, touched);
+        ({ text: writable, notText } = await splitByEncoding(this.app, touched));
+        if (writable.length === 0) {
+          // Kein Lauf ohne Datei: er stünde leer in der Läufe-Liste.
+          this.vault.outcome = { ...this.vault.outcome, notText };
+          this.changed("body");
+          return { ok: false, message: notTextMessage(this.vault.outcome) };
+        }
+        run = await startVaultRun(this.app, active.rule, writable);
       } catch (err) {
         const message = t("error.snapshotFailed", errorMessage(err));
         new Notice(message);
         return { ok: false, message };
       }
-      this.setRun(runPhaseChanged(runStarted(touched.length), "writing"));
+      this.setRun(runPhaseChanged(runStarted(writable.length), "writing"));
+      const keep = new Set(writable);
       const out = await writeSelected(
-        this.app, this.vault.files, active.rule, active.riskAccepted === active.rule.regex, this.evalOptions(),
+        this.app, this.vault.files.filter((f) => keep.has(f.path)), active.rule, active.riskAccepted === active.rule.regex, this.evalOptions(),
         (done, _total, path) => { this.setRun(runProgressed(this.vault.run, done, path)); },
         (path, text) => { run.wrote(path, text); },
       );
+      if (out.written === 0 && out.failedAt === null) {
+        // Nichts geschrieben: kein leerer Lauf, Ergebnis und „Rückgängig“ des vorigen bleiben.
+        await run.discard().catch(() => undefined);
+        this.vault.outcome = { ...this.vault.outcome, skippedChanged: out.skippedChanged, notText };
+        this.vault.run = runFinished(this.vault.run, 0, 0);
+        this.changed("body");
+        return { ok: false, message: t("view.skippedChanged", String(out.skippedChanged.length)) };
+      }
       await run.finish();
+      if (out.written === 0 && out.failedAt !== null) {
+        // Die Sicherung bleibt in der Läufe-Liste (ein abgebrochener Schreibvorgang kann die Datei angefangen haben),
+        // Ergebnis und „Rückgängig“ zeigen aber weiter auf den vorigen Lauf.
+        const message = t("error.writeFailed", "0", String(writable.length), out.failedAt.message);
+        new Notice(message);
+        this.vault.run = runFinished(this.vault.run, 0, 0);
+        this.changed("body");
+        return { ok: false, message };
+      }
       this.lastSnapshot = run.id;
       this.vault.outcome = {
         // Angezeigt wird der Zeitstempel; der Ordner liegt unter `snapshots/by-run/`.
         applied: { files: out.written, hits: out.hits, snapshotDir: run.id.slice(run.id.lastIndexOf("/") + 1) },
         skippedChanged: out.skippedChanged,
+        notText,
         unreadable: this.vault.outcome.unreadable,
         incomplete: this.vault.outcome.incomplete,
       };
-      if (out.failedAt !== null) new Notice(t("error.writeFailed", String(out.written), String(touched.length), out.failedAt.message));
+      if (out.failedAt !== null) new Notice(t("error.writeFailed", String(out.written), String(writable.length), out.failedAt.message));
       this.vault.run = runFinished(this.vault.run, out.written, out.hits);
       this.next = { ...s };
       return { ok: true, message: t("view.appliedVault", String(out.hits), String(out.written)) };

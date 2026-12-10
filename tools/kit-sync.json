@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.136.0"
+      "ref": "0.144.0"
     },
     "code-kit": {
-      "ref": "0.115.0"
+      "ref": "0.119.0"
     }
   },
   "targets": [
@@ -73,7 +73,9 @@
         "machine-read",
         "panel-host",
         "panel-session",
-        "run-slot"
+        "run-slot",
+        "list-summary",
+        "embed-prefix"
       ]
     },
     {
@@ -162,6 +164,7 @@
         "plugin-language",
         "main-markdown-view",
         "run-snapshot",
+        "non-utf8-linkers",
         "file-snapshot",
         "write-ports",
         "path-reservation",

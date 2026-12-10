@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/apps/transmute/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.144.0, src/apps/transmute/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Transmute — UI-Texte (EN kanonisch, DE Uebersetzung; Kit-Konvention `…_STRINGS_EN/DE`). Aus obsidian-transmute `src/core/i18n/strings.ts` gehoben (Welle 42); registriert werden sie von `mountTransmute`.
 export const TRANSMUTE_STRINGS_EN = {
   "view.title": "Search and replace",
@@ -38,6 +38,8 @@ export const TRANSMUTE_STRINGS_EN = {
   "view.snapshotAt": "Snapshot {0}",
   "view.skippedChanged": "{0} files changed since the preview and were skipped.",
   "view.skippedUnreadable": "{0} files could not be read.",
+  "view.skippedNotText": "{0} files are not UTF-8 text and were left unchanged: {1}",
+  "view.previewPending": "The preview has not been computed yet. Press “{0}”.",
   "view.skippedIncomplete": "{0} files were too large to measure completely and are not selected.",
   "view.confirmTitle": "Apply to {0} files?",
   "view.confirmBody": "{0} matches in {1} files will be replaced. A snapshot is written first, so this can be undone.",
@@ -217,6 +219,8 @@ export const TRANSMUTE_STRINGS_DE = {
   "view.snapshotAt": "Snapshot {0}",
   "view.skippedChanged": "{0} Dateien haben sich seit der Vorschau geändert und wurden übersprungen.",
   "view.skippedUnreadable": "{0} Dateien konnten nicht gelesen werden.",
+  "view.skippedNotText": "{0} Dateien sind kein UTF-8-Text und blieben unverändert: {1}",
+  "view.previewPending": "Die Vorschau steht noch aus. Drücke „{0}“.",
   "view.skippedIncomplete": "{0} Dateien waren zu groß, um vollständig gemessen zu werden, und sind nicht ausgewählt.",
   "view.confirmTitle": "Auf {0} Dateien anwenden?",
   "view.confirmBody": "{0} Treffer in {1} Dateien werden ersetzt. Vorher entsteht ein Snapshot, es lässt sich also zurückholen.",

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/apps/transmute/obsidian/view-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.144.0, src/apps/transmute/obsidian/view-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die eigenen Teile des Fensters „Suchen und Ersetzen“ als reine DOM-Funktionen (headless mit einem Fake-Element testbar): Bereichswahl, Regel-Felder, Regel-Auskunft, Problem, Trefferliste als
 // Prüfliste des Kits, Diagnose und die Bibliothek. Ziel, Modellzeile, Auftragsfeld, Lauf, Gedankenblock, Runden und Übernehmen trägt der Rahmen (`buildPromptPanel`).
 import { setIcon } from "obsidian";
@@ -190,7 +190,12 @@ function hitStrings(): ReviewListStrings {
   };
 }
 
-export type HitHandlers = { onToggle(index: number): void; onSetAll(value: boolean): void };
+export type HitHandlers = {
+  onToggle(index: number): void;
+  onSetAll(value: boolean): void;
+  /** `mousedown` irgendwo in der Liste, vor Fokuswechsel und Klick. */
+  onPress?(event: Event): void;
+};
 
 /** Welche Karte den Fokus zurückbekommt, wenn die Liste nach einer Entscheidung neu gezeichnet wird. */
 export type HitFocus = { id: string; cls: string } | null;
@@ -204,6 +209,7 @@ export function renderHits(parent: El, version: Version, handlers: HitHandlers, 
     return;
   }
   const box = parent.createDiv({ cls: "transmute-hits" });
+  box.addEventListener("mousedown", (event) => handlers.onPress?.(event));
   const root = buildReviewList(box, {
     items: version.hits.map((hit, i) => hitCard(hit, i, version.hits.length, version.selected[i] === true)),
     strings: hitStrings(),

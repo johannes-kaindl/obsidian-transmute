@@ -1,9 +1,10 @@
-// vendored from obsidian-kit@0.136.0, src/apps/transmute/obsidian/snapshot-io.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.144.0, src/apps/transmute/obsidian/snapshot-io.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { App } from "obsidian";
 import type { RuleDraft } from "../core/types";
 import { getLang, t } from "../../../kit/i18n";
-import { startRunSnapshot, vaultRunIo, type RunInfo, type RunLegacy, type RunSnapshotIo } from "../../../kit-obsidian/run-snapshot";
+import { startRunSnapshot, type RunInfo, type RunLegacy } from "../../../kit-obsidian/run-snapshot";
 import { restoreRunInteractive, type RunRestoreInteractiveOptions, type RunRestoreOutcome } from "../../../kit-obsidian/run-restore-modal";
+import { strictText } from "../../../kit-obsidian/file-snapshot";
 import type { RunListOptions } from "../../../kit-obsidian/snapshot-browser";
 import { capText } from "../../../kit/text-clip";
 
@@ -25,6 +26,8 @@ export interface VaultRun {
   wrote(path: string, text: string): void;
   /** Phase 2: Hashes nachtragen, danach ausdünnen. */
   finish(): Promise<void>;
+  /** Verwirft den Lauf: er hat nichts geschrieben und stünde sonst leer in der Läufe-Liste. */
+  discard(): Promise<void>;
 }
 
 /**
@@ -32,38 +35,39 @@ export interface VaultRun {
  *
  * Wirft, wenn eine Datei nicht gesichert werden kann oder fehlt; dann wird nichts geschrieben.
  *
- * Abweichung vom Kit-Standardweg, mit Grund: `finish()` des Kits hasht, was am ENDE des Laufs in der Datei steht. Ein
- * vault-weiter Lauf dauert über tausende Notizen Minuten; bearbeitet jemand währenddessen eine schon geschriebene Notiz
- * (oder eine, die der Drift-Schutz übersprungen hat), gälte seine Änderung als Ergebnis des Laufs, und „Rückgängig“
- * schriebe still darüber. Deshalb liest `finish` hier nicht die Platte, sondern was der Lauf hinterlassen hat: den
- * geschriebenen Text oder, bei einer übersprungenen Datei, den gesicherten Vorabstand (`done`, solange sie unverändert
- * ist, sonst `changed`). Der Preis: je betroffener Datei ein Text im Speicher, bis der Lauf durch ist.
+ * `finish` bekommt vom Kit, was der Lauf hinterlassen hat (`finish(left)`), statt die Platte zu lesen: ein vault-weiter
+ * Lauf dauert über tausende Notizen Minuten; bearbeitet jemand währenddessen eine schon geschriebene Notiz (oder eine,
+ * die der Drift-Schutz übersprungen hat), gälte seine Änderung sonst als Ergebnis des Laufs, und „Rückgängig“ schriebe
+ * still darüber. Eine nicht gemeldete Datei gilt als unverändert (Vorabstand).
  */
 export async function startVaultRun(app: App, rule: RuleDraft, paths: readonly string[]): Promise<VaultRun> {
-  const base = vaultRunIo(app);
-  const left = new Map<string, string>();
-  let finishing = false;
-  const io: RunSnapshotIo = {
-    ...base,
-    async read(path) {
-      if (finishing) return left.get(path) ?? base.read(path);
-      const text = await base.read(path);
-      if (text !== null) left.set(path, text);
-      return text;
-    },
-  };
-  const run = await startRunSnapshot(app, { pluginId: PLUGIN_ID, legacy: LEGACY, io, origin: "transmute", meta: { rule } });
+  const run = await startRunSnapshot(app, { pluginId: PLUGIN_ID, legacy: LEGACY, origin: "transmute", meta: { rule } });
   await run.capture(paths);
   const missing = run.manifest().entries.find((e) => !e.existed);
   if (missing !== undefined) throw new Error(missing.path);
+  const left = new Map<string, string>();
   return {
     id: run.id,
-    wrote: (path, text) => { left.set(path, text); },
-    finish: async () => {
-      finishing = true;
-      await run.finish();
-    },
+    // Ohne BOM: gegen diesen Stand vergleicht das Zurückholen, was `vault.read` liefert, und das zieht ihn ab.
+    wrote: (path, text) => { left.set(path, text.replace(/^\uFEFF/, "")); },
+    finish: async () => { await run.finish(left); },
+    discard: () => run.discard(),
   };
+}
+
+/**
+ * Trennt vor dem Lauf die Dateien ab, deren Bytes kein UTF-8 sind: sie lassen sich weder sichern noch ohne Verlust
+ * umschreiben (`vault.read` liefert Ersatzzeichen), der Lauf überspringt und nennt sie. Gelesen werden die Bytes.
+ * Eine fehlende Datei bleibt in `text`: an ihr scheitert `startVaultRun` wie bisher.
+ */
+export async function splitByEncoding(app: App, paths: readonly string[]): Promise<{ text: string[]; notText: string[] }> {
+  const adapter = app.vault.adapter;
+  const out = { text: [] as string[], notText: [] as string[] };
+  for (const path of paths) {
+    const binary = (await adapter.exists(path)) && strictText(await adapter.readBinary(path)) === null;
+    (binary ? out.notText : out.text).push(path);
+  }
+  return out;
 }
 
 /** Anzeigename eines Laufs: die Regel, mit der er lief. Das Manifest ist eine Eingabe; ohne brauchbare Regel steht der allgemeine Name da. */
