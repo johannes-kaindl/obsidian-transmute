@@ -1608,7 +1608,10 @@ async function abschnittSetter(cdp: Cdp): Promise<void> {
   );
 
   // Und ueberlebt er auch das Neuladen? Das prueft den Lade-Pfad (mergeSettings).
+  // Vorher die offene Runde der Vorgaenger-Abschnitte verwerfen: mit ihr fragt das Fenster beim Entladen „unapplied round(s) will be lost“, der Dialog bliebe bis zum Laufende
+  // ueber dem Panel liegen (P1–P2c nichts gemessen, MZ2 ohne Fokus; benannt 2026-12-10).
   const nachReload = await cdp.evaluate<string>(`
+    app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}].desk.panelHost.startNew();
     await app.plugins.disablePlugin(${JSON.stringify(PLUGIN_ID)});
     await app.plugins.enablePlugin(${JSON.stringify(PLUGIN_ID)});
     await new Promise((r) => setTimeout(r, 800));
