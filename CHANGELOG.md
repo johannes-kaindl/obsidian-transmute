@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- The confirmation before a large vault-wide replacement uses Obsidian's standard dialog.
+
+### Fixed
+
+- A vault-wide replacement no longer refuses to run because one note is not valid UTF-8. Such files are left unchanged and named in the result; the others are replaced.
+- Changing the rule discards the vault preview, so you cannot apply a list computed for an earlier rule. Before the first preview a hint replaces "0 files · 0 matches", and a replacement that finds nothing to write no longer leaves an empty entry in "Saved runs".
+- A diagnosis that gets no usable answer shows as an error in the status line instead of with a green check.
+- Clicking a match card right after typing in a rule field is no longer lost.
+
 ## [0.26.0] — 2026-12-06
 
 ### Changed
