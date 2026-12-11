@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.149.0, src/apps/transmute/core/llm/client.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.150.0, src/apps/transmute/core/llm/client.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { classifyShortcutFailure, type ShortcutFailure } from "../../../../kit/shortcut-failure";
 
 export type CompleteResult =

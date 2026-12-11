@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.149.0, src/apps/transmute/core/regex/probe.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.150.0, src/apps/transmute/core/regex/probe.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { RuleDraft } from "../types";
 import { effectiveFlags } from "./compile";
 

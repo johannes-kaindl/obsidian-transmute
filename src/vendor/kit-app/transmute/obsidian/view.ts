@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.149.0, src/apps/transmute/obsidian/view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.150.0, src/apps/transmute/obsidian/view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Das Fenster „Suchen und Ersetzen“: ein Hub aus Arbeitsbereich und Bibliothek. Der Arbeitsbereich ist das Auftrags-Fenster des Kits (`buildPromptPanel`); dieses Modul zeichnet nur das Eigene:
 // Station 3 Bereich, Vault-Filter, Zielfeld und „Regel selbst schreiben“, den Editor-Platz mit den Regel-Feldern, die Regel-Auskunft als Vorschau und darunter Problem, Treffer (Prüfliste),
 // Vault-Rumpf und Diagnose. Sitzung, Lauf und Schreibwege liegen in `./desk`.

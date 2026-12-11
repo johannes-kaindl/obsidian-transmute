@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.149.0, src/obsidian/critic-review-strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.150.0, src/obsidian/critic-review-strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Texte (EN/DE) für „In der Notiz prüfen“: die Karten (`critic-review-panel`), der Schreibweg (`in-note-review`) und die Rückmeldung an die nächste Runde. Muster wie `change-review-strings`:
  *  `{ lang: "de", noNote: "…" }` ist ein Teil-Merge über dem Standard der Sprache; `list`, `refusal`, `proposal` und `feedback` werden je Eintrag zusammengeführt. */
 import type { ProposalRefusal } from "../kit/critic-proposal";

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.149.0, src/obsidian/llm-connection.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.150.0, src/obsidian/llm-connection.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Die LLM-Anbindung eines Fachplugins als EINE Komposition: Endpunkt-Quelle (Manager oder lokale
  *  Liste mit Schlüsselbund), gemerkte Auflösung, Modellliste, Anfrage-Parameter je Modus, Client mit
  *  Transport und Fristen, Prüfung der Antwort und beide Settings-Abschnitte.
@@ -65,8 +65,7 @@ import {
   type BackendId, type Deviation, type FamilyKey, type ModeId, type RequestSettings, type ResponseFacts, type ThinkingLevel, type TruncatedPolicy,
 } from "../kit/sampling-profiles";
 import {
-  resolveEndpointSource, describeModel, sanitizeChoice,
-  type ApiModelInfo, type Capability, type EndpointChoice, type EndpointSourceResult, type ModelBarEndpoint, type ShortcutTransportConfig,
+  resolveEndpointSource, describeModel, sanitizeChoice, type Capability, type EndpointChoice, type EndpointSourceResult, type ModelBarEndpoint, type ShortcutTransportConfig,
 } from "../kit/endpoint-source";
 import {
   createChatClient, JIT_FIRST_CHUNK_TIMEOUT_MS, DEFAULT_IDLE_TIMEOUT_MS,
@@ -83,7 +82,7 @@ import { buildEndpointList } from "./endpoint-list";
 import { prepareLocalEndpoints } from "./endpoint-secrets";
 import { createEndpointPlumbing, managerModelList } from "./endpoint-plumbing";
 import { createEmbeddingConnection, type EmbeddingConnection, type EmbeddingConnectionOptions } from "./embedding-connection";
-import { buildEndpointSourceSection, findEndpointManager, openEndpointManagerSettings } from "./endpoint-source";
+import { buildEndpointSourceSection, filterModelIds, findEndpointManager, openEndpointManagerSettings, type ModelFilter } from "./endpoint-source";
 import { buildRequestSection, type RequestSectionState } from "./request-section";
 import { createRequestSession, type RequestSession } from "./request-session";
 import { LLM_CONNECTION_STRINGS_DE, LLM_CONNECTION_STRINGS_EN, resolveLlmConnectionStrings, type LlmConnectionStrings, type LlmConnectionStringsOverride } from "./llm-connection-strings";
@@ -137,9 +136,8 @@ export interface LlmConnectionOptions {
   probe?: (cfg: EndpointConfig) => Promise<boolean>;
   /** Modell-Ids einer lokalen Zeile (Default: `GET /v1/models`). */
   listModels?: (cfg: EndpointConfig) => Promise<string[]>;
-  /** Blendet Modelle aus der Liste aus (`models()` und `modelsOf()`, damit Modellzeile und Modellwahl): `false` heißt ausblenden. `info` ist die Beschreibung aus dem Endpoint-Manager, ohne Manager oder ohne Eintrag fehlt sie;
-   *  was der Filter nicht weiß, sollte er behalten. Die gespeicherte Wahl ändert der Filter nicht. */
-  modelFilter?: (model: { id: string; info?: ApiModelInfo }) => boolean;
+  /** Blendet Modelle aus: in `models()` und `modelsOf()` (Modellzeile und Modellwahl), in der Modell-Zeile der Einstellungen und in der lokalen Endpunkt-Liste. Vertrag: {@link ModelFilter}. */
+  modelFilter?: ModelFilter;
   /** Zeigt in der lokalen Endpunkt-Liste unter jeder erreichbaren Zeile mit Modell die Kontextlänge („geladen N · max M“),
    *  wenn der Server sie nennt (LM Studio, Ollama). Default an; `false` schaltet sie ab. */
   contextLength?: boolean;
@@ -479,7 +477,7 @@ function createChatConnection(o: LlmConnectionOptions): LlmConnection {
     const api = endpointId === undefined ? null : findEndpointManager(o.app);
     const transports = optInTransports();
     const infos = api?.list(transports ? { capability: o.capability, transports } : { capability: o.capability }).find((e) => e.id === endpointId)?.models;
-    return { ...list, models: list.models.filter((id) => { const info = infos?.find((m) => m.id === id); return keep(info ? { id, info } : { id }); }) };
+    return { ...list, models: filterModelIds(list.models, infos, keep) };
   }
 
   // ── Anzeige ────────────────────────────────────────────────────────────────────────────────
@@ -670,6 +668,7 @@ function createChatConnection(o: LlmConnectionOptions): LlmConnection {
     let saved: Promise<void> = Promise.resolve();
     buildEndpointSourceSection({
       app: o.app, containerEl, capability: o.capability, caller: o.caller, pluginId: o.pluginId,
+      ...(o.modelFilter ? { modelFilter: o.modelFilter } : {}),
       ...(optInTransports() ? { transports: optInTransports() } : {}),
       ...(autoTransports() ? { autoTransports: autoTransports() } : {}),
       choice: () => o.getSettings().choice ?? {},
@@ -685,7 +684,10 @@ function createChatConnection(o: LlmConnectionOptions): LlmConnection {
           get: () => o.getSettings().endpoints,
           set: (eps) => { saved = persist({ endpoints: eps }); },
           active: () => shown?.config?.url ?? null,
-          clientFor,
+          clientFor: (cfg) => {
+            const c = clientFor(cfg);
+            return o.modelFilter ? { probe: () => c.probe(), listModels: async () => filterModelIds(await c.listModels(), undefined, o.modelFilter) } : c;
+          },
           save: () => saved,
           reconnect: async () => { invalidate(); await resolve().catch(() => undefined); },
           rerender, app: o.app, pluginId: o.pluginId,

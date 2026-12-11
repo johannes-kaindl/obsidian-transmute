@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.149.0, src/obsidian/in-note-review.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.150.0, src/obsidian/in-note-review.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Schreibweg „In der Notiz prüfen“ (Welle 42, K-C, F4 und F5) für `createChangeReviewHook({ mode, inNote: createInNoteReview(...) })`: der Vorschlag geht nicht als Ergebnis in die Notiz, sondern als
 // CriticMarkup, und jede Änderung wird danach in der Notiz entschieden (`critic-review-panel`).
 //

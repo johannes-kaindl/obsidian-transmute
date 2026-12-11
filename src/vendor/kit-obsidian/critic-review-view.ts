@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.149.0, src/obsidian/critic-review-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.150.0, src/obsidian/critic-review-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // „In der Notiz prüfen“ fertig verdrahtet (Welle 42, K-C): eine Ansicht in der Seitenleiste mit den Karten (`critic-review-panel`), ein Befehl, die Marken im Editor (`critic-editor`),
 // Klick auf eine Marke hebt die Karte hervor, und die Warnung beim Tippen in eine Notiz mit offener Prüfung. Ein Plugin ruft einmal `registerCriticReview(this, {...})` in `onload`.
 //

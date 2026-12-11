@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.149.0, src/obsidian/critic-review-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.150.0, src/obsidian/critic-review-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // „In der Notiz prüfen“ (Welle 42, K-C, Design Runde A, F4 und F6): eine Karte je CriticMarkup-Änderung und je Kommentarfaden der aktiven Notiz, jede einzeln annehmen, ablehnen, kommentieren.
 //
 // Herkunft: diachronic `src/obsidian/review-panel.ts` (ins Kit gezogen unter `src/apps/diachronic/`, in Welle 42 zum Baustein gehoben; die App benutzt ihn selbst). Der Kern (Marken lesen,

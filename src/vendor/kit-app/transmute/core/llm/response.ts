@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.149.0, src/apps/transmute/core/llm/response.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.150.0, src/apps/transmute/core/llm/response.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { firstJsonObject } from "../../../../kit/llm-json";
 import { stripThinkBlocks } from "../../../../kit/think-splitter";
 import type { RuleDraft } from "../types";

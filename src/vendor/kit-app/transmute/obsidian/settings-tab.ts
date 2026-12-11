@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.149.0, src/apps/transmute/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.150.0, src/apps/transmute/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { changeReviewSettingDefinition } from "../../../kit-obsidian/change-review";
 import { App, PluginSettingTab, Setting, type Plugin, type SettingDefinitionItem } from "obsidian";
 import type { LlmConnection } from "../../../kit-obsidian/llm-connection";
@@ -72,7 +72,7 @@ export class TransmuteSettingTab extends PluginSettingTab {
           },
           { name: t("set.confirmThreshold"), desc: t("set.confirmThresholdDesc"), control: { type: "number", key: "confirmThreshold", min: 1, defaultValue: DEFAULT_SETTINGS.confirmThreshold } },
           changeReviewSettingDefinition({
-            value: s.changeReview,
+            value: () => this.owner.settings.changeReview,
             inNoteAvailable: true,
             strings: { lang: getLang() === "de" ? "de" : "en" },
             onChange: async (mode) => {
@@ -116,7 +116,7 @@ export class TransmuteSettingTab extends PluginSettingTab {
         items: [
           { name: t("set.showTargetField"), desc: t("set.showTargetFieldDesc"), control: { type: "toggle", key: "showTargetField" } },
           statusBarSettingDefinition({
-            value: s.showStatusBar,
+            value: () => this.owner.settings.showStatusBar,
             strings: { lang: getLang() === "de" ? "de" : "en" },
             onChange: async (value) => {
               this.owner.settings.showStatusBar = value;

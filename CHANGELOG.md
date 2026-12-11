@@ -15,6 +15,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - A long press on a match card right after typing is no longer lost.
 - The vault preview over thousands of files freezes Obsidian for a much shorter time.
 - Restoring an earlier version of a file that starts with a byte order mark keeps that mark, also while the note is open in the editor.
+- The "Status bar" switch in the settings shows the saved choice again after the settings are closed and reopened.
 
 ### Security
 
