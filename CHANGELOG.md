@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.26.1] — 2026-12-11
+
 ### Changed
 
 - The confirmation before a large vault-wide replacement uses Obsidian's standard dialog.
