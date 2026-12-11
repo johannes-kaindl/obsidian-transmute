@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.144.0, src/apps/transmute/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/transmute/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { mergeSettings } from "../../../kit/settings";
 import { fillMissingRowModels, migrateEndpointList, type EndpointConfig } from "../../../kit/endpoint_config";
 import type { EndpointChoice } from "../../../kit/endpoint-source";
@@ -34,6 +34,8 @@ export type TransmuteSettings = {
   showTargetField: boolean;
   /** Ab wie vielen betroffenen Dateien vor dem Schreiben nachgefragt wird. */
   confirmThreshold: number;
+  /** „Änderungen prüfen“ vor dem Schreiben in eine Notiz: im Dialog oder als CriticMarkup in der Notiz (Vorgabe im Dialog: ohne bewusste Wahl landen keine Marken in Notizen). */
+  changeReview: "before-write" | "in-note";
   /** In den Einstellungen angelegt, in der Sidebar per Klick abfeuerbar. */
   presets: PresetDef[];
   /** Eintrag in der Statusleiste, solange ein Lauf ohne Fenster läuft oder sein Ergebnis wartet (UI-STANDARD §8, Vorgabe an). */
@@ -59,6 +61,7 @@ export const DEFAULT_SETTINGS: TransmuteSettings = {
   defaultScope: "file",
   showTargetField: false,
   confirmThreshold: 50,
+  changeReview: "before-write",
   presets: [],
   showStatusBar: true,
 };
@@ -88,8 +91,9 @@ export function loadSettings(raw: unknown): TransmuteSettings {
         ...(rawChoice.model ? { model: String(rawChoice.model) } : {}),
       }
     : {};
+  const changeReview = merged.changeReview === "in-note" ? "in-note" : "before-write";
   const showStatusBar = typeof merged.showStatusBar === "boolean" ? merged.showStatusBar : DEFAULT_SETTINGS.showStatusBar;
-  return { ...merged, endpoints: fillMissingRowModels(migrateEndpointList(undefined, rawList), legacyModel), presets, choice, request: migrateRequest(raw), showStatusBar };
+  return { ...merged, endpoints: fillMissingRowModels(migrateEndpointList(undefined, rawList), legacyModel), presets, choice, request: migrateRequest(raw), showStatusBar, changeReview };
 }
 
 /** `request` aus der data.json — und die beiden Einstellungen, die der Verbindungs-Tausch (Welle 15) abloest:

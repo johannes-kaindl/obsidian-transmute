@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.144.0, src/apps/transmute/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/transmute/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The plugin's actions at the Obsidian CLI (`transmute:<name>`), under the contract of the kit (`cli-actions`).
 // Every action only reads. The plugin promises that you review every match before anything is written, so the command line has previews
 // and no action that applies a rule: applying stays in the panel. Each action translates parameters into the call the panel makes and the

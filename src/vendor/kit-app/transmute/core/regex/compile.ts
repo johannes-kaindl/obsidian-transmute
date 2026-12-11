@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.144.0, src/apps/transmute/core/regex/compile.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/transmute/core/regex/compile.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { compileUserRegex, type RegexRiskRule } from "../../../../kit/user-regex";
 import type { RuleDraft } from "../types";
 

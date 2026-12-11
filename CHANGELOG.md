@@ -4,6 +4,23 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- Review changes can now be written into the note as marks (setting "Review changes" > "In the note"). You accept or reject each one in the note or in the new sidebar (command "Review the changes in this note"). The default stays "Before writing".
+- The help row in the settings has a button to request a feature.
+
+### Fixed
+
+- The confirmation before a vault-wide replacement counts only the files that will be written, and nothing is written if the selection or the rule changes in the meantime.
+- A long press on a match card right after typing is no longer lost.
+- The vault preview over thousands of files freezes Obsidian for a much shorter time.
+- Restoring an earlier version of a file that starts with a byte order mark keeps that mark, also while the note is open in the editor.
+
+### Security
+
+- API keys still stored as plain text in the plugin's data file are moved to Obsidian's secret storage on load, also when LLM Endpoint Manager provides the connection. A key is only removed from the file once the secret storage returns exactly that value.
+- More patterns that can freeze Obsidian are refused, such as `(a+){3}`.
+
 ## [0.26.1] — 2026-12-11
 
 ### Changed

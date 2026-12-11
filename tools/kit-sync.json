@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.144.0"
+      "ref": "0.149.0"
     },
     "code-kit": {
-      "ref": "0.119.0"
+      "ref": "0.123.0"
     }
   },
   "targets": [
@@ -75,7 +75,9 @@
         "panel-session",
         "run-slot",
         "list-summary",
-        "embed-prefix"
+        "embed-prefix",
+        "marker-zone",
+        "llm-answer"
       ]
     },
     {
@@ -111,7 +113,8 @@
         "block-writer",
         "note-edit",
         "filename-sanitizer-source",
-        "link-retarget"
+        "link-retarget",
+        "unknown-overrides"
       ],
       "rewrite": [
         [
@@ -193,7 +196,12 @@
         "status-bar-item",
         "stream-area",
         "named-list-settings",
-        "settings-overview"
+        "settings-overview",
+        "critic-editor",
+        "critic-review-panel",
+        "critic-review-strings",
+        "critic-review-view",
+        "in-note-review"
       ],
       "rewrite": [
         [

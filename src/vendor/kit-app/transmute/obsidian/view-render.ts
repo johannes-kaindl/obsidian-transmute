@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.144.0, src/apps/transmute/obsidian/view-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/transmute/obsidian/view-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die eigenen Teile des Fensters „Suchen und Ersetzen“ als reine DOM-Funktionen (headless mit einem Fake-Element testbar): Bereichswahl, Regel-Felder, Regel-Auskunft, Problem, Trefferliste als
 // Prüfliste des Kits, Diagnose und die Bibliothek. Ziel, Modellzeile, Auftragsfeld, Lauf, Gedankenblock, Runden und Übernehmen trägt der Rahmen (`buildPromptPanel`).
 import { setIcon } from "obsidian";

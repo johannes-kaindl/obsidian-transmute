@@ -1,10 +1,12 @@
-// vendored from obsidian-kit@0.144.0, src/apps/transmute/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/transmute/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** TRANSMUTE_CSS — das Stylesheet der App (Welle 42, gehoben aus obsidian-transmute `styles.css`): eigene Regeln (Praefix transmute-) und dazwischen, an ihrer bisherigen Stelle, die Kit-Konstanten der Bausteine.
  *  Das Kit injiziert kein CSS: das Plugin erzeugt seine `styles.css` aus dieser Konstante (Skript `npm run styles`). Nur Theme-Variablen (UI-STANDARD Abschnitt 3). Bewusst nicht ueber den Index exportiert. */
 import { CHANGE_REVIEW_CSS } from "../../kit-obsidian/change-review";
 import { CHAT_HOST_CSS } from "../../kit-obsidian/chat-host";
 import { COLLAPSIBLE_CSS } from "../../kit-obsidian/collapsible";
 import { COPY_BUTTON_CSS } from "../../kit-obsidian/copy-button";
+import { CRITIC_EDITOR_CSS } from "../../kit-obsidian/critic-editor";
+import { CRITIC_REVIEW_CSS } from "../../kit-obsidian/critic-review-panel";
 import { ENDPOINT_LIST_CSS } from "../../kit-obsidian/endpoint-list";
 import { HUB_CSS } from "../../kit-obsidian/hub";
 import { NAMED_LIST_SETTINGS_CSS } from "../../kit-obsidian/named-list-settings";
@@ -387,12 +389,15 @@ export const TRANSMUTE_CSS = [
   color: var(--text-muted);
 }
 
+/* content-visibility: Zeilen ausserhalb des Sichtfelds werden nicht gelegt. Gemessen an Obsidian 1.15.1 mit 6000 Zeilen: laengster Block des Hauptstrangs 5,3 bis 5,6 s ohne, 2,1 s mit. */
 .transmute-file-row {
   display: flex;
   align-items: center;
   gap: var(--size-4-1);
   padding: var(--size-4-1) 0;
   border-bottom: 1px solid var(--background-modifier-border);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 28px;
 }
 
 .transmute-file-name {
@@ -505,6 +510,9 @@ export const TRANSMUTE_CSS = [
   SEGMENTED_CONTROL_CSS.trim(),
   REVIEW_LIST_CSS.trim(),
   CHANGE_REVIEW_CSS.trim(),
+  `/* „In der Notiz prüfen“: Karten in der Seitenleiste und Marken im Editor. */`,
+  CRITIC_REVIEW_CSS.trim(),
+  CRITIC_EDITOR_CSS.trim(),
   PROMPT_TEXT_CSS.trim(),
   `/* Auftrags-Fenster (buildPromptPanel) samt seinen Bausteinen; die eigenen Regeln dazu stehen darunter. */
 `,

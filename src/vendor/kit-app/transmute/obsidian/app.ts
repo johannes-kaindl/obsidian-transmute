@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.144.0, src/apps/transmute/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/transmute/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Transmute — der Ablauf (Welle 42, gehoben aus obsidian-transmute `src/main.ts`): Einstellungen, Verbindung, Halter des Auftrags-Fensters (`./desk`), Panel, Befehle, Ribbon, Einstellungs-Tab, lab-Meldung und die lesenden Befehle am Obsidian-CLI.
 // Kein Leaf-Detach beim Entladen (PROF-OBS-13): Obsidian räumt registrierte Views selbst ab.
 import type { Plugin, WorkspaceLeaf } from "obsidian";
@@ -20,6 +20,7 @@ import { TransmuteDesk, type DeskCompletion, type DeskIo } from "./desk";
 import { registerThinkingCommand } from "../../../kit-obsidian/model-bar";
 import { openSidebarView } from "../../../kit-obsidian/sidebar-view";
 import { registerCliActions } from "../../../kit-obsidian/cli-actions";
+import { registerCriticReview } from "../../../kit-obsidian/critic-review-view";
 import { addRunListCommand, addSnapshotBrowserCommand } from "../../../kit-obsidian/snapshot-browser";
 import { runOptions } from "./snapshot-io";
 
@@ -129,6 +130,9 @@ export class TransmuteApp {
     const snapshots = { ...runOptions(), onRestored: (id?: string) => this.desk.runRestored(id) };
     addSnapshotBrowserCommand(this.plugin, snapshots);
     addRunListCommand(this.plugin, snapshots);
+
+    // „In der Notiz prüfen“: die Karten in der Seitenleiste, der Befehl dazu und die Marken im Editor. Entschieden wird dort, auch wenn die Stellung inzwischen zurückgestellt ist.
+    registerCriticReview(this.plugin, { strings: () => ({ lang: getLang() === "de" ? "de" : "en" }) });
 
     this.plugin.addSettingTab(new TransmuteSettingTab(this.app, this.plugin, this));
 

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.144.0, src/apps/transmute/obsidian/view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/transmute/obsidian/view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Das Fenster „Suchen und Ersetzen“: ein Hub aus Arbeitsbereich und Bibliothek. Der Arbeitsbereich ist das Auftrags-Fenster des Kits (`buildPromptPanel`); dieses Modul zeichnet nur das Eigene:
 // Station 3 Bereich, Vault-Filter, Zielfeld und „Regel selbst schreiben“, den Editor-Platz mit den Regel-Feldern, die Regel-Auskunft als Vorschau und darunter Problem, Treffer (Prüfliste),
 // Vault-Rumpf und Diagnose. Sitzung, Lauf und Schreibwege liegen in `./desk`.
@@ -23,8 +23,8 @@ type TabId = "work" | "library";
 
 /** Tipppause, nach der die Regel neu gerechnet wird: ohne sie liefe jeder halbfertige Zwischenstand, von denen manche teuer sind. */
 const EDIT_DELAY_MS = 300;
-/** So lange wartet die Tipppause nach einem `mousedown` in der Trefferliste auf den Klick. */
-const CLICK_WINDOW_MS = 1000;
+/** So lange wartet die Tipppause nach einem `mousedown` in der Trefferliste höchstens auf das Loslassen: ein verschlucktes `mouseup` (Kontextmenü, Fensterwechsel) soll die Eingabe nicht festhalten. */
+const PRESS_LIMIT_MS = 10_000;
 
 export type TransmuteViewDeps = {
   desk: TransmuteDesk;
@@ -43,6 +43,8 @@ export class TransmuteView extends ItemView {
   private editTimer: number | null = null;
   /** Schreibt das Getippte der gezeichneten Regel-Felder sofort in die Sitzung. */
   private flushEdit: (() => void) | null = null;
+  /** Nimmt den Zuhörer auf das Loslassen der Maustaste zurück. */
+  private releaseOff: (() => void) | null = null;
   /** Getipptes, das noch nicht in der Regel steht, samt der Regel, an der es begann: übersteht ein Neuzeichnen des Editors innerhalb der Tipppause. */
   private unflushed: { base: string; patch: Partial<RuleDraft> } | null = null;
   private readonly cheatsheet = { open: false };
@@ -242,8 +244,15 @@ export class TransmuteView extends ItemView {
     if (this.unflushed === null) return;
     event.preventDefault();
     this.clearEditTimer();
-    // Ohne folgenden Klick (Maus weggezogen) läuft die Eingabe trotzdem durch.
-    this.editTimer = window.setTimeout(() => this.flushEdit?.(), CLICK_WINDOW_MS);
+    // Solange die Taste unten ist, wird nicht gespült, egal wie lange. Der Klick kommt unmittelbar nach `mouseup`, vor dem Zeitgeber; bleibt er aus (Maus weggezogen), läuft die Eingabe trotzdem durch.
+    const doc = this.contentEl.ownerDocument;
+    const released = (): void => {
+      this.clearEditTimer();
+      this.editTimer = window.setTimeout(() => this.flushEdit?.(), EDIT_DELAY_MS);
+    };
+    doc.addEventListener("mouseup", released, true);
+    this.releaseOff = (): void => doc.removeEventListener("mouseup", released, true);
+    this.editTimer = window.setTimeout(() => this.flushEdit?.(), PRESS_LIMIT_MS);
   }
 
   /** Spült erst die offene Eingabe. `false`, wenn die Regel danach an anderen Stellen trifft als die Liste, auf die geklickt wurde. */
@@ -255,6 +264,8 @@ export class TransmuteView extends ItemView {
   }
 
   private clearEditTimer(): void {
+    this.releaseOff?.();
+    this.releaseOff = null;
     if (this.editTimer !== null) {
       window.clearTimeout(this.editTimer);
       this.editTimer = null;

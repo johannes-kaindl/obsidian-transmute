@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.144.0, src/apps/transmute/obsidian/desk.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/transmute/obsidian/desk.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Stand hinter dem Fenster „Suchen und Ersetzen“ (Welle 42, Auftrags-Fenster Etappe 5): Sitzung, Lauf, Schreibwege und der Vault-Lauf leben im Halter des Kits (`createPromptPanelHost`) und
 // überstehen das Schließen der Ansicht. Die Ansicht (`./view`) zeichnet nur.
 //
@@ -12,6 +12,7 @@ import type { PromptPanelAnyWay, PromptPanelDeps } from "../../../kit-obsidian/p
 import type { PromptPanelStrings } from "../../../kit-obsidian/prompt-panel-strings";
 import { resolveAcceptStrings } from "../../../kit-obsidian/panel-accept-strings";
 import { captureSelection } from "../../../kit-obsidian/capture-selection";
+import { createInNoteReview } from "../../../kit-obsidian/in-note-review";
 import { confirmAction } from "../../../kit-obsidian/confirm";
 import { copyToClipboard } from "../../../kit-obsidian/clipboard";
 import { mainMarkdownView } from "../../../kit-obsidian/main-markdown-view";
@@ -26,7 +27,7 @@ import type { PanelSession, Target } from "../../../kit/panel-session";
 import { sameTarget } from "../../../kit/panel-session";
 import { activeRound, EMPTY_ROUNDS, type Rounds } from "../../../kit/rounds";
 import { errorMessage } from "../../../kit/error-message";
-import { getLang, t } from "../../../kit/i18n";
+import { getLang, t, tn } from "../../../kit/i18n";
 import { onLevelFor, thinkingFor, withThinkingLevel } from "../../../kit/sampling-profiles";
 import type { CompleteResult } from "../core/llm/client";
 import { effectiveFlags } from "../core/regex/compile";
@@ -127,6 +128,8 @@ export class TransmuteDesk {
   private lastSnapshot: string | null = null;
   /** Zurückholen läuft: ein zweiter Klick tut nichts. */
   private restoring = false;
+  /** Die Rückfrage vor dem vault-weiten Lauf ist unterwegs. */
+  private asking = false;
   /** Die Sitzung, die das nächste `fresh` des Halters liefert (gelungenes Übernehmen: die Regel bleibt stehen). */
   private next: RuleSession | null = null;
   /** Was nach einem gelungenen Übernehmen noch geschieht (Meldung, Textstand nachziehen). */
@@ -248,7 +251,7 @@ export class TransmuteDesk {
         strings: resolveAcceptStrings({ lang: this.uiLang() }),
         readingMode: "refuse",
       },
-      changeReview: { mode: () => "before-write" },
+      changeReview: { mode: () => this.o.settings().changeReview, inNote: createInNoteReview({ strings: () => ({ lang: this.uiLang() }) }) },
       strings: transmutePanelStrings(),
     };
   }
@@ -690,24 +693,58 @@ export class TransmuteDesk {
     this.changed("body");
   }
 
+  private activeRuleKey(): string | null {
+    const rule = this.activeVersion()?.rule;
+    return rule === undefined ? null : ruleKey(rule);
+  }
+
   /** Der Knopf im Vault-Rumpf: ab der Schwelle mit Rückfrage. */
   applyVault(): void {
-    if (this.panelHost.busy()) return;
+    if (this.panelHost.busy() || this.asking) return;
     this.syncPreview();
     const counted = countSelected(this.vault.files);
     if (counted.files === 0 || this.activeVersion() === null) return;
     if (counted.files >= this.o.settings().confirmThreshold) {
-      void confirmAction(this.app, {
-        title: t("view.confirmTitle", String(counted.files)),
-        message: t("view.confirmBody", String(counted.hits), String(counted.files)),
+      void this.confirmThenWrite();
+      return;
+    }
+    void this.writeVault();
+  }
+
+  /**
+   * Die Rückfrage nennt, was wirklich geschrieben wird: Dateien, die kein UTF-8 sind, zählen nicht mit. Bleibt keine übrig, nennt `writeVault` sie ohne Rückfrage.
+   * Ändern sich Auswahl oder Regel, während geprüft oder gefragt wird, gilt die Zahl der Rückfrage nicht mehr: dann wird nichts geschrieben.
+   */
+  private async confirmThenWrite(): Promise<void> {
+    // Das Prüfen der Bytes dauert: ohne diese Sperre fragte ein zweiter Klick ein zweites Mal.
+    this.asking = true;
+    try {
+      // Jede Änderung der Auswahl ersetzt das Array, jede neue Vorschau auch.
+      const files = this.vault.files;
+      const rule = this.activeRuleKey();
+      const stale = (): boolean => {
+        if (this.vault.files === files && this.activeRuleKey() === rule) return false;
+        new Notice(t("view.confirmStale"));
+        return true;
+      };
+      const chosen = files.filter((f) => f.selected.some((x) => x));
+      // Scheitert das Lesen, zählt die Rückfrage alle; `writeVault` liest erneut und meldet den Fehler.
+      const { notText } = await splitByEncoding(this.app, chosen.map((f) => f.path)).catch(() => ({ notText: [] as string[] }));
+      if (stale()) return;
+      const skip = new Set(notText);
+      const counted = countSelected(chosen.filter((f) => !skip.has(f.path)));
+      const ok = counted.files === 0 || (await confirmAction(this.app, {
+        title: tn("view.confirmTitle", counted.files),
+        message: tn("view.confirmBody", counted.files, counted.hits),
         confirmLabel: t("view.confirmApply"),
         cancelLabel: t("view.cancel"),
         // Kein roter Knopf: der Lauf lässt sich zurückholen.
         warning: false,
-      }).then((ok) => { if (ok) void this.writeVault(); });
-      return;
+      }));
+      if (ok && !stale()) await this.writeVault();
+    } finally {
+      this.asking = false;
     }
-    void this.writeVault();
   }
 
   /**

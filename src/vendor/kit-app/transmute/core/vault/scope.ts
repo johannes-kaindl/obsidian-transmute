@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.144.0, src/apps/transmute/core/vault/scope.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/transmute/core/vault/scope.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { isInFolder } from "../../../../kit/folder-scope";
 
 /** Welche Notizen ein vault-weiter Lauf anfasst. Alle gesetzten Bedingungen sind verundet. */

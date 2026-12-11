@@ -1,4 +1,5 @@
-// vendored from obsidian-kit@0.144.0, src/apps/transmute/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/transmute/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import { changeReviewSettingDefinition } from "../../../kit-obsidian/change-review";
 import { App, PluginSettingTab, Setting, type Plugin, type SettingDefinitionItem } from "obsidian";
 import type { LlmConnection } from "../../../kit-obsidian/llm-connection";
 import { DEFAULT_SETTINGS, type PresetDef, type ScopeKind, type TransmuteSettings } from "../core/settings";
@@ -70,6 +71,15 @@ export class TransmuteSettingTab extends PluginSettingTab {
             },
           },
           { name: t("set.confirmThreshold"), desc: t("set.confirmThresholdDesc"), control: { type: "number", key: "confirmThreshold", min: 1, defaultValue: DEFAULT_SETTINGS.confirmThreshold } },
+          changeReviewSettingDefinition({
+            value: s.changeReview,
+            inNoteAvailable: true,
+            strings: { lang: getLang() === "de" ? "de" : "en" },
+            onChange: async (mode) => {
+              this.owner.settings.changeReview = mode;
+              await this.owner.saveSettings();
+            },
+          }),
         ],
       },
       {

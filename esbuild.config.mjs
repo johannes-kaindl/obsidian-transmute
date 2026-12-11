@@ -6,7 +6,7 @@ const prod = process.argv.includes("--production");
 const ctx = await esbuild.context({
   entryPoints: ["src/main.ts"],
   bundle: true,
-  external: ["obsidian", "electron", "node:*"],
+  external: ["obsidian", "electron", "node:*", "@codemirror/state", "@codemirror/view"],
   format: "cjs",
   target: "es2022",
   sourcemap: prod ? false : "inline",

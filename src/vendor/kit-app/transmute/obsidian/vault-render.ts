@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.144.0, src/apps/transmute/obsidian/vault-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-import { t } from "../../../kit/i18n";
+// vendored from obsidian-kit@0.149.0, src/apps/transmute/obsidian/vault-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import { t, tn } from "../../../kit/i18n";
 import type { VaultFilter } from "../core/vault/scope";
 import type { FileHits } from "../core/vault/run";
 import { countSelected, fileCheckState } from "../core/vault/selection";
@@ -225,7 +225,7 @@ export function renderVaultOutcome(parent: El, outcome: VaultOutcome, onUndo: ()
 export function notTextMessage(outcome: VaultOutcome): string {
   const all = outcome.notText ?? [];
   const { shown, rest } = summarizeList(all, 5);
-  return t("view.skippedNotText", String(all.length), rest > 0 ? `${shown.join(", ")} … (+${rest})` : shown.join(", "));
+  return tn("view.skippedNotText", all.length, rest > 0 ? `${shown.join(", ")} … (+${rest})` : shown.join(", "));
 }
 
 /** Alles, was unterhalb der Regel gezeichnet wird: Fortschritt, Liste, Ergebnis. */

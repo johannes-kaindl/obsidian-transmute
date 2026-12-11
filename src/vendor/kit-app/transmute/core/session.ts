@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.144.0, src/apps/transmute/core/session.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/transmute/core/session.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Nachschaerf-Sitzung als Zustandsmaschine: die duenne Huelle ueber den reinen Schritten (`./steps`) fuer die Befehle am Obsidian-CLI (`obsidian/cli`). Bewusst obsidian-frei.
 import { activeRound, selectRound, type Rounds } from "../../../kit/rounds";
 import {
