@@ -39,7 +39,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { attachTo, beimAbbruch, bereiteInstanzVor, Cdp, entferneFakeManager, installFakeManager, closeExtraLeaves, istAbgebrochen, klicke, notices, pollUntil, releaseAlwaysOnTop, requireVisible, schliesseEinstellungen, setPluginSetting }
+import { attachTo, beimAbbruch, bereiteInstanzVor, Cdp, clearNotices, entferneFakeManager, installFakeManager, closeExtraLeaves, istAbgebrochen, klicke, notices, oeffneBereich, oeffnePluginEinstellungen, pollUntil, releaseAlwaysOnTop, requireVisible, schliesseEinstellungen, setPluginSetting }
   from "../../tools/obsidian-cdp/cdp.js";
 import { fakeManagerAendereMit as fakeManagerAendere, type FakeEndpunkt } from "../../tools/obsidian-cdp/fake-manager.js";
 import { boxOf, capture } from "../../tools/obsidian-cdp/shot.js";
@@ -172,6 +172,7 @@ const ABSCHNITTE: Record<string, readonly string[]> = {
     "P2b ... im kurzen Panel (420 px)",
     "P2c Gegenprobe: ohne Rollbalken wird ein Bedienelement unerreichbar",
   ],
+  ReviewZeile: ["CR1 Einstellung Review changes: die geklickte Wahl steht nach Schliessen und erneutem Oeffnen"],
   Manager: [
     "M1 Einstellungen zeigen den Manager statt der lokalen Liste",
     "M2 Lauf nutzt den Manager-Endpunkt und dessen Standardmodell",
@@ -1230,6 +1231,7 @@ async function abschnittAbbruch(cdp: Cdp): Promise<void> {
   try {
     await abschnittAbbruchMessen(cdp, aufbau.gesamt);
   } finally {
+    await cdp.evaluate("window.__tmLesenZurueck?.(); return true;").catch(() => undefined);
     await langerLaufAbbauen(cdp);
   }
 }
@@ -1312,6 +1314,18 @@ async function abschnittAbbruchMessen(cdp: Cdp, kandidaten: number): Promise<voi
     };
     const abbauen = () => { window.setTimeout = orig; MessagePort.prototype.postMessage = origPost; };
 
+    // Der Lauf muss laenger als der Freigabe-Takt (250 ms) sein, und das darf nicht an Maschine und Last haengen (6000 Notizen waren seit Welle 42
+    // mal durch, bevor die erste Abfrage kam). Jedes Lesen kostet deshalb 0,5 ms Rechenzeit: synchron, also ohne eigene Makrotask-Pause, die der
+    // Punkt sonst mitzaehlte. Zurueckgebaut wird im finally von abschnittAbbruch (window.__tmLesenZurueck), denn auch der Abbrechen-Punkt braucht einen noch laufenden Lauf.
+    const eigen = Object.prototype.hasOwnProperty.call(app.vault, "cachedRead");
+    const lesen = app.vault.cachedRead;
+    app.vault.cachedRead = function (...a) {
+      const bis = performance.now() + 0.5;
+      while (performance.now() < bis) {}
+      return lesen.apply(this, a);
+    };
+    window.__tmLesenZurueck = () => { if (eigen) app.vault.cachedRead = lesen; else delete app.vault.cachedRead; delete window.__tmLesenZurueck; };
+
     // Lage VOR dem Klick festhalten. Ohne sie ist „kein Lauf" nicht von „nichts zu tun"
     // zu unterscheiden — und das ist genau die Verwechslung, an der dieser Pruefpunkt
     // schon dreimal gescheitert ist.
@@ -1326,12 +1340,17 @@ async function abschnittAbbruchMessen(cdp: Cdp, kandidaten: number): Promise<voi
       return { yields: -1, fremdTimer: 0, runden: -1, abortSichtbar: false, dauer: 0, refMs, gestartet: false, hidden: document.hidden, vorher, muster, zeilen: -1, kopf: !compute ? "Knopf fehlt" : "Knopf gesperrt" };
     }
 
-    const t0 = performance.now();
-    compute.click();
-
     let runden = 0;
     let abortSichtbar = false;
     let gestartet = false;
+    // Der Beobachter laeuft als Mikrotask und sieht den Start auch dann, wenn der Lauf nie freigibt: sonst waere genau der gesuchte Defekt
+    // „nichts gemessen“ statt rot.
+    const beobachter = new MutationObserver(() => { if (document.querySelector(".transmute-run")) { gestartet = true; beobachter.disconnect(); } });
+    beobachter.observe(document.body, { childList: true, subtree: true });
+
+    const t0 = performance.now();
+    compute.click();
+
     // ERST BEOBACHTEN, DANN EINGREIFEN.
     //
     // Hier stand bis zum 2026-09-02 ein abbrechen.click() in derselben Schleife, und zwar
@@ -1363,6 +1382,7 @@ async function abschnittAbbruchMessen(cdp: Cdp, kandidaten: number): Promise<voi
       runden++;
     }
     const dauer = performance.now() - t0;
+    beobachter.disconnect();
     abbauen();
     // Mitberichten, WAS gelaufen ist: ohne das ist „0 Freigaben" nicht von „gar kein
     // Lauf" zu unterscheiden.
@@ -2882,6 +2902,44 @@ async function abschnittHilfe(cdp: Cdp): Promise<void> {
   record("H1 Hilfe-Zeile ist die erste Zeile der Einstellungen", ok, `erste Zeile „${r.name}“, ${r.buttons} Text-Knopf, bug-Icon ${r.bug ? "da" : "fehlt"}`);
 }
 
+// --- Abschnitt: Einstellungszeile „Review changes“ ---------------------------
+
+/** CR1: Die Zeile liest den gespeicherten Wert bei jedem Zeichnen. Gemessen per echtem Klick, Schliessen, erneutem Oeffnen: zeigt die Zeile
+ *  danach den alten Wert, glaubt der Nutzer „vor dem Schreiben“, waehrend das Plugin Marken in die Notiz schreibt. */
+async function abschnittReviewZeile(cdp: Cdp): Promise<void> {
+  const [CR1] = ABSCHNITTE.ReviewZeile!;
+  const P = `app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}]`;
+  const gespeichert = (): Promise<string> => cdp.evaluate<string>(`return ${P}.settings.changeReview;`);
+  const vorher = await gespeichert();
+  const KNOPF = `document.querySelector(".okit-segmented-btn[data-value='in-note']")`;
+  const oeffne = async (): Promise<{ sicht: Cdp; schliessen: () => Promise<void>; aktiv: string | null }> => {
+    const e = await oeffnePluginEinstellungen(cdp, PLUGIN_ID);
+    const sicht = e.sicht as Cdp;
+    if (e.lage.art !== "abschnitte") await oeffneBereich(sicht, ["Behaviour", "Verhalten"]);
+    const aktiv = await pollUntil<string>(sicht, `return ${KNOPF}?.closest(".okit-segmented")?.querySelector("[aria-checked='true']")?.getAttribute("data-value") ?? null;`, 5_000, 200).catch(() => null);
+    return { sicht, schliessen: e.schliessen, aktiv };
+  };
+  try {
+    await cdp.evaluate(`${P}.settings.changeReview = "before-write"; await ${P}.saveSettings(); return true;`);
+    const erst = await oeffne();
+    const geklickt = await klickAusdruck(erst.sicht, KNOPF);
+    await new Promise((r) => setTimeout(r, 500));
+    const nachKlick = await gespeichert();
+    await erst.schliessen();
+    const zweit = await oeffne();
+    await zweit.schliessen();
+    if (erst.aktiv === null || !geklickt) {
+      unmeasured(CR1, `die Zeile war nicht bedienbar: angezeigt ${erst.aktiv}, Klick ${geklickt}`);
+    } else {
+      record(CR1, erst.aktiv === "before-write" && nachKlick === "in-note" && zweit.aktiv === "in-note",
+        `vor dem Klick angezeigt ${erst.aktiv}; nach dem Klick gespeichert ${nachKlick}; nach erneutem Oeffnen angezeigt ${zweit.aktiv}`);
+    }
+  } finally {
+    await schliesseEinstellungen(cdp).catch(() => undefined);
+    await cdp.evaluate(`${P}.settings.changeReview = ${JSON.stringify(vorher)}; await ${P}.saveSettings(); return true;`);
+  }
+}
+
 // --- Abschnitt: Hub ----------------------------------------------------------
 
 /** Tab-Leiste und Bibliothek (0.13.0): der Hub wird einmal gebaut, die Bibliothek zeichnet beim
@@ -2899,6 +2957,8 @@ async function abschnittHub(cdp: Cdp): Promise<void> {
   await dateiOeffnen(cdp, pfad);
   const vorher = await cdp.evaluate<unknown>(`return app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}].settings.presets;`);
   try {
+    // Eine stehende Meldung eines frueheren Abschnitts (Fenster: „the result is ready“) liegt ueber der Tab-Leiste und faengt den Klick ab (Welle 46: T2 und T3 rot).
+    await clearNotices(cdp);
     await setPluginSetting(cdp, PLUGIN_ID, "presets", [{ id: "smoke-p", name: "Smoke-Regel", regex: ALT, flags: "g", replacement: NEU }]);
     // Bereich "Notiz" (Position 0) und zurueck in den Arbeitsbereich, falls ein Vorgaenger woanders stand.
     await click(cdp, ".okit-hub-tab[data-tab='work']");
@@ -3405,6 +3465,7 @@ async function main(): Promise<void> {
     await abschnitt("Gemma", () => abschnittGemma(cdp));
     await abschnitt("Linkschutz", async () => { await abschnittLinkschutz(cdp); await abschnittLinkschutzHaertung(cdp); });
     await abschnitt("Pflicht", () => abschnittPflicht(cdp));
+    await abschnitt("ReviewZeile", () => abschnittReviewZeile(cdp));
     await abschnitt("Manager", () => abschnittManager(cdp));
     await abschnitt("Apple Intelligence", () => abschnittApple(cdp));
     await abschnitt("Claude", () => abschnittClaude(cdp));
