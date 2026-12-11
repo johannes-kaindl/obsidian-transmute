@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.27.0] — 2026-12-11
+
 ### Added
 
 - Review changes can now be written into the note as marks (setting "Review changes" > "In the note"). You accept or reject each one in the note or in the new sidebar (command "Review the changes in this note"). The default stays "Before writing".
