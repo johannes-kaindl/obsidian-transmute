@@ -1,18 +1,17 @@
-// vendored from obsidian-kit@0.150.0, src/apps/transmute/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.151.0, src/apps/transmute/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { changeReviewSettingDefinition } from "../../../kit-obsidian/change-review";
 import { App, PluginSettingTab, Setting, type Plugin, type SettingDefinitionItem } from "obsidian";
 import type { LlmConnection } from "../../../kit-obsidian/llm-connection";
 import { DEFAULT_SETTINGS, type PresetDef, type ScopeKind, type TransmuteSettings } from "../core/settings";
 import { getLang, t } from "../../../kit/i18n";
 import { settingBodyHost } from "../../../kit-obsidian/setting-body-host";
+import { rawSettingItem } from "../../../kit-obsidian/setting-rows";
 import { githubHelpUrls } from "../../../kit-obsidian/help-setting";
 import { namedListSettingDefinition } from "../../../kit-obsidian/named-list-settings";
 import { installSettingsOverviewRefresh, settingsOverviewDefinitions, type SettingsArea } from "../../../kit-obsidian/settings-overview";
 import { refreshSettingsTab } from "../../../kit-obsidian/settings_walker";
 import { statusBarSettingDefinition } from "../../../kit-obsidian/status-bar-item";
-
-/** Zeilen ohne Namen (Erklaerzeile, Hatch-Host der Verbindung): der Host zeichnet sie, der Typ verlangt `name`. */
-const raw = (def: object): SettingDefinitionItem => def as unknown as SettingDefinitionItem;
+import { replacementLabel } from "./view-render";
 
 /** Was der Tab von der App braucht (Welle 42: die Einstellungen liegen in `TransmuteApp`, nicht mehr in der Plugin-Klasse). */
 export interface TransmuteSettingsHost {
@@ -87,7 +86,7 @@ export class TransmuteSettingTab extends PluginSettingTab {
         name: t("set.presets"),
         desc: t("set.areaPresetsDesc"),
         items: [
-          raw({ desc: t("set.presetsDesc") }),
+          rawSettingItem({ desc: t("set.presetsDesc") }),
           namedListSettingDefinition<PresetDef>({
             app: this.app,
             items: () => this.owner.settings.presets,
@@ -97,7 +96,7 @@ export class TransmuteSettingTab extends PluginSettingTab {
             },
             update: () => refreshSettingsTab(this),
             name: (p) => p.name,
-            summary: (p) => (p.regex.length > 0 ? `/${p.regex}/${p.flags}` : ""),
+            summary: (p) => (p.regex.length > 0 ? `/${p.regex}/${p.flags} ${replacementLabel(p)}` : ""),
             idOf: (p) => p.id,
             createItem: () => ({ id: `preset-${Date.now()}-${s.presets.length}`, name: "", regex: "", flags: "", replacement: "" }),
             // Muster und Ersetzung unbeschnitten: Leerraum ist Teil einer Regel (Datenform unveraendert).
@@ -129,7 +128,7 @@ export class TransmuteSettingTab extends PluginSettingTab {
       {
         // Die Verbindung zeichnet sich selbst (Endpunkte, Modell, Anfrage); eigener Host, weil sie ihren Container bei jedem Neuzeichnen leert.
         kind: "connection",
-        items: [raw({ render: (setting: Setting) => this.renderConnection(setting) })],
+        items: [rawSettingItem({ render: (setting: Setting) => this.renderConnection(setting) })],
       },
       {
         kind: "advanced",

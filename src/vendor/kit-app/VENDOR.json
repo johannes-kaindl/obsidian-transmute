@@ -1,7 +1,7 @@
 {
   "source": "obsidian-kit",
-  "version": "0.150.0",
-  "sha": "16868bb",
+  "version": "0.151.0",
+  "sha": "9c966b1",
   "vendored": "index.ts, strings.ts, styles.ts",
   "license": "AGPL-3.0-or-later"
 }

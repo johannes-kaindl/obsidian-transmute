@@ -1,22 +1,7 @@
-// vendored from obsidian-kit@0.150.0, src/apps/transmute/obsidian/editor-io.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-import { MarkdownView, type Editor, type Workspace } from "obsidian";
+// vendored from obsidian-kit@0.151.0, src/apps/transmute/obsidian/editor-io.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import type { Editor, MarkdownView } from "obsidian";
 import type { ScopeKind } from "../core/settings";
 import type { Hit } from "../core/types";
-
-/**
- * Die offene Notiz zu einem Pfad — unabhaengig davon, welcher Reiter gerade Fokus hat.
- *
- * Damit bleibt eine Regel an der Notiz haengen, an der sie erzeugt wurde. Sonst muesste
- * man beim Nachschaerfen erst den richtigen Reiter suchen, obwohl laengst feststeht,
- * worum es geht.
- */
-export function viewForPath(workspace: Workspace, path: string): MarkdownView | null {
-  const found: MarkdownView[] = [];
-  workspace.iterateRootLeaves((leaf) => {
-    if (leaf.view instanceof MarkdownView && leaf.view.file?.path === path) found.push(leaf.view);
-  });
-  return found[0] ?? null;
-}
 
 export type ScopeRead =
   /** baseOffset = Dokument-Offset, an dem der gelesene Ausschnitt beginnt. */

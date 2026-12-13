@@ -1,10 +1,10 @@
-// vendored from obsidian-kit@0.150.0, src/apps/transmute/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.151.0, src/apps/transmute/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Transmute — der Ablauf (Welle 42, gehoben aus obsidian-transmute `src/main.ts`): Einstellungen, Verbindung, Halter des Auftrags-Fensters (`./desk`), Panel, Befehle, Ribbon, Einstellungs-Tab, lab-Meldung und die lesenden Befehle am Obsidian-CLI.
 // Kein Leaf-Detach beim Entladen (PROF-OBS-13): Obsidian räumt registrierte Views selbst ab.
-import type { Plugin, WorkspaceLeaf } from "obsidian";
+import { Notice, type Plugin, type WorkspaceLeaf } from "obsidian";
 import { toCompleteResult, type CompleteResult } from "../core/llm/client";
 import type { CompleteFeature } from "../core/steps";
-import { DEFAULT_SETTINGS, loadSettings, type TransmuteSettings } from "../core/settings";
+import { DEFAULT_SETTINGS, findSamePreset, loadSettings, type PresetDef, type TransmuteSettings } from "../core/settings";
 import type { ChatMessage } from "../core/types";
 import { getLang, t } from "../../../kit/i18n";
 import { noEndpointText, resolveLlmConnectionStrings } from "../../../kit-obsidian/llm-connection-strings";
@@ -23,6 +23,7 @@ import { registerCliActions } from "../../../kit-obsidian/cli-actions";
 import { registerCriticReview } from "../../../kit-obsidian/critic-review-view";
 import { addRunListCommand, addSnapshotBrowserCommand } from "../../../kit-obsidian/snapshot-browser";
 import { runOptions } from "./snapshot-io";
+import { promptText } from "../../../kit-obsidian/prompt-text";
 
 /** Das Plugin-Objekt, wie es nach `mountTransmute` aussieht (die Naht für Treiber und Einstellungs-Tab). */
 export type TransmuteHost = Plugin & TransmuteSettingsHost;
@@ -100,6 +101,7 @@ export class TransmuteApp {
           desk: this.desk,
           showTargetField: () => this.settings.showTargetField,
           getPresets: () => this.settings.presets,
+          addPreset: (rule) => this.addPreset(rule),
         }),
     );
 
@@ -229,6 +231,25 @@ export class TransmuteApp {
       this.labMismatchWarned = true;
       console.warn(`Transmute: ${lab.detail} — Aufzeichnung im Lab ist aus`);
     }
+  }
+
+  /** „In Bibliothek speichern“ im Arbeitsbereich: die Gegenrichtung zum Ausführen eines Eintrags. Eine Regel, die schon dasteht, wird mit ihrem Namen genannt statt verdoppelt. */
+  private async addPreset(rule: Pick<PresetDef, "regex" | "flags" | "replacement">): Promise<void> {
+    if (rule.regex === "") {
+      new Notice(t("view.presetNoPattern"));
+      return;
+    }
+    const known = findSamePreset(this.settings.presets, rule);
+    if (known !== undefined) {
+      new Notice(t("view.presetExists", known.name));
+      return;
+    }
+    const name = await promptText(this.app, { title: t("view.presetTitle"), placeholder: t("set.presetName"), okLabel: t("view.presetOk"), cancelLabel: t("view.presetCancel") });
+    if (name === null) return;
+    const { regex, flags, replacement } = rule;
+    this.settings.presets = [...this.settings.presets, { id: `preset-${Date.now()}-${this.settings.presets.length}`, name, regex, flags, replacement }];
+    await this.saveSettings();
+    new Notice(t("view.presetSaved", name));
   }
 
   async saveSettings(): Promise<void> {

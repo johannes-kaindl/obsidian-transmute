@@ -4,6 +4,19 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- "Save to library" under a rule saves the current pattern, flags and replacement under a name.
+
+### Changed
+
+- The library (sidebar and settings) shows each rule's replacement, with whitespace made visible and an empty one as "(delete)".
+- A pattern or replacement proposed by the model is used as written: non-breaking hyphens and narrow no-break spaces in it are no longer turned into plain ones.
+
+### Fixed
+
+- After an "In the note" review, the notice says that marks were written instead of "Applied replacements".
+
 ## [0.27.0] — 2026-12-11
 
 ### Added

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.150.0, src/apps/transmute/obsidian/view-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.151.0, src/apps/transmute/obsidian/view-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die eigenen Teile des Fensters „Suchen und Ersetzen“ als reine DOM-Funktionen (headless mit einem Fake-Element testbar): Bereichswahl, Regel-Felder, Regel-Auskunft, Problem, Trefferliste als
 // Prüfliste des Kits, Diagnose und die Bibliothek. Ziel, Modellzeile, Auftragsfeld, Lauf, Gedankenblock, Runden und Übernehmen trägt der Rahmen (`buildPromptPanel`).
 import { setIcon } from "obsidian";
@@ -43,6 +43,8 @@ export type RuleFieldHandlers = {
   onPatch(patch: Partial<RuleDraft>, now: boolean): void;
   /** Das Feld ist verlassen oder bestätigt: Ausstehendes sofort übernehmen. */
   onFlush(): void;
+  /** „In Bibliothek speichern“: die Regel, wie sie in den Feldern steht. */
+  onSavePreset(rule: Pick<RuleDraft, "regex" | "flags" | "replacement">): void;
 };
 
 function flagButton(row: El, flag: string, current: { flags: string }, handlers: RuleFieldHandlers): void {
@@ -109,6 +111,9 @@ export function renderRule(parent: El, version: Version, cheatsheet: { open: boo
   forced.setAttribute("aria-label", t("view.flagAlways"));
   const current = { flags: version.rule.flags };
   for (const flag of TOGGLE_FLAGS) flagButton(flagRow, flag, current, handlers);
+
+  const save = form.createEl("button", { text: t("view.savePreset"), cls: "transmute-save-preset transmute-link", attr: { type: "button" } });
+  save.addEventListener("click", () => handlers.onSavePreset({ regex: regex.value, replacement: replacement.value, flags: current.flags }));
 
   renderCheatsheet(form, cheatsheet);
 }
@@ -265,6 +270,12 @@ export function renderDiagnosis(parent: El, version: Version, handlers: Diagnosi
   use.addEventListener("click", () => handlers.onApplyFix());
 }
 
+/** Die Ersetzung eines Presets als lesbare Zeile: Leerraum sichtbar (␣ ⇥ ⏎), eine leere Ersetzung als „(delete)“, sonst sähe man sie nicht. */
+export function replacementLabel(preset: PresetDef): string {
+  const shown = preset.replacement.replace(/ /g, "␣").replace(/\t/g, "⇥").replace(/\r\n|\r|\n/g, "⏎");
+  return `→ ${shown === "" ? t("view.replacementDelete") : shown}`;
+}
+
 /**
  * Tab „Bibliothek“: die gespeicherten Regeln als Liste, je Zeile ein Ausführen-Knopf. Ein Preset ERSETZT genau den Schritt, der sonst eine Regel erst entstehen lässt, nicht die Auswertung danach
  * (`onLoadPreset` hängt eine Handrunde mit befüllten Feldern an). Verwaltet wird in den Einstellungen; es gibt hier kein zweites Datenmodell. Listen-Zeile vertikal (UI-STANDARD §8).
@@ -282,6 +293,7 @@ export function renderLibrary(root: El, presets: PresetDef[], handlers: { onLoad
     const text = row.createDiv({ cls: "transmute-library-text" });
     text.createDiv({ cls: "transmute-library-name", text: preset.name });
     text.createEl("code", { cls: "transmute-library-pattern", text: `/${preset.regex}/${preset.flags}` });
+    text.createEl("code", { cls: "transmute-library-replacement", text: replacementLabel(preset) });
     const btn = row.createEl("button", { cls: "transmute-preset-btn", text: t("view.libraryRun"), attr: { "aria-label": t("view.libraryRunAria", preset.name), type: "button" } });
     btn.addEventListener("click", () => handlers.onLoadPreset(preset));
   }

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.150.0, src/apps/transmute/obsidian/desk.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.151.0, src/apps/transmute/obsidian/desk.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Stand hinter dem Fenster „Suchen und Ersetzen“ (Welle 42, Auftrags-Fenster Etappe 5): Sitzung, Lauf, Schreibwege und der Vault-Lauf leben im Halter des Kits (`createPromptPanelHost`) und
 // überstehen das Schließen der Ansicht. Die Ansicht (`./view`) zeichnet nur.
 //
@@ -134,6 +134,8 @@ export class TransmuteDesk {
   private next: RuleSession | null = null;
   /** Was nach einem gelungenen Übernehmen noch geschieht (Meldung, Textstand nachziehen). */
   private after: (() => Promise<void>) | null = null;
+  /** Die Meldung von „In der Notiz“, wenn beim laufenden Anwenden Marken statt Ersetzungen geschrieben werden; `null` beim Schreiben (auch beim Rückfall auf den Dialog). */
+  private marked: string | null = null;
   /** Die Diagnose ist ohne Antwort geblieben: die Statuszeile bekommt den Fehler, sobald der Lauf zu ist (der Rahmen meldet ihn sonst als Erfolg, die Runde muss ihn aber behalten). */
   private failure: string | null = null;
   private readonly listeners = new Set<(change: DeskChange) => void>();
@@ -251,7 +253,14 @@ export class TransmuteDesk {
         strings: resolveAcceptStrings({ lang: this.uiLang() }),
         readingMode: "refuse",
       },
-      changeReview: { mode: () => this.o.settings().changeReview, inNote: createInNoteReview({ strings: () => ({ lang: this.uiLang() }) }) },
+      changeReview: {
+        mode: () => this.o.settings().changeReview,
+        inNote: async (request) => {
+          const verdict = await createInNoteReview({ strings: () => ({ lang: this.uiLang() }) })(request);
+          this.marked = verdict.action === "apply" ? (verdict.message ?? null) : null;
+          return verdict;
+        },
+      },
       strings: transmutePanelStrings(),
     };
   }
@@ -363,6 +372,7 @@ export class TransmuteDesk {
   private forget(): void {
     this.next = null;
     this.after = null;
+    this.marked = null;
   }
 
   // ── Handregeln ─────────────────────────────────────────────────────────────
@@ -536,7 +546,7 @@ export class TransmuteDesk {
     // Muster, Flags und Ersetzung bleiben stehen (ein zweites Anwenden mit kleiner Korrektur braucht keine neue Anfrage); „Neu“ räumt bewusst weg.
     this.next = { ...s, rounds: { rounds: [version], active: 0 } };
     this.after = async () => {
-      new Notice(t("view.applied", count));
+      new Notice(this.marked ?? t("view.applied", count));
       await this.followAfterWrite(s);
     };
     return { ok: true, text: proposal };

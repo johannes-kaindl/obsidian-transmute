@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.150.0, src/apps/transmute/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.151.0, src/apps/transmute/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { mergeSettings } from "../../../kit/settings";
 import { fillMissingRowModels, migrateEndpointList, type EndpointConfig } from "../../../kit/endpoint_config";
 import type { EndpointChoice } from "../../../kit/endpoint-source";
@@ -41,6 +41,14 @@ export type TransmuteSettings = {
   /** Eintrag in der Statusleiste, solange ein Lauf ohne Fenster läuft oder sein Ergebnis wartet (UI-STANDARD §8, Vorgabe an). */
   showStatusBar: boolean;
 };
+
+/** Schon in der Bibliothek? Gleich sind Muster, Flags und Ersetzung; der Name zählt nicht. Die Reihenfolge der Flags und das ohnehin erzwungene `g` sind kein Unterschied. */
+export function findSamePreset(presets: PresetDef[], rule: Pick<PresetDef, "regex" | "flags" | "replacement">): PresetDef | undefined {
+  const key = (r: Pick<PresetDef, "regex" | "flags" | "replacement">): string =>
+    JSON.stringify([r.regex, [...new Set(r.flags)].filter((f) => f !== "g").sort().join(""), r.replacement]);
+  const wanted = key(rule);
+  return presets.find((p) => key(p) === wanted);
+}
 
 /**
  * Obergrenze fuer die Treffer eines Laufs.
