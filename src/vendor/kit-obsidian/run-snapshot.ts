@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.151.0, src/obsidian/run-snapshot.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.153.0, src/obsidian/run-snapshot.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Herkunft: obsidian-transmute `src/obsidian/snapshot-io.ts:21` (`writeSnapshot`, `finalizeSnapshot`, `restoreSnapshot`, `rotateSnapshots`; bestes Exemplar), settings-assistant
 // `src/obsidian/snapshots.ts:34` (`beginSnapshot` mit `existed`, `pruneSnapshots` mit `protect`, `freeDirName`), vault-crews `src/obsidian/snapshot-store.ts:19` (`capture` je Schreibvorgang,
 // `captureMove`, `finalize`, GFS mit `keepNewest`). Divergenz-Lauf 2026-11-25, Task „Schnappschuss je Lauf mit Manifest und Rückholen“, gebaut Welle 39 (kw39c). Der reine Teil (Format,
@@ -128,6 +128,9 @@ import { reservePath } from "./path-reservation";
 export interface RunSnapshotIo {
   read(path: string): Promise<string | null>;
   write(path: string, text: string): Promise<void>;
+  /** Legt eine Datei an, die es nicht gibt, und wirft, wenn doch eine da ist (seit Welle 47). `restoreRun` nimmt das statt `write`, wenn am Ort laut Nachprüfung nichts liegt: eine Datei, die zwischen
+   *  Nachprüfung und Schreiben entsteht, wird so nicht überschrieben. Ohne die Methode schreibt `restoreRun` wie bisher mit `write`; wer `vaultRunIo` umhüllt, reicht sie weiter. */
+  create?(path: string, text: string): Promise<void>;
   remove(path: string): Promise<void>;
   rename(from: string, to: string): Promise<void>;
 }
@@ -423,6 +426,13 @@ export function vaultRunIo(app: App): RunSnapshotIo {
       if (parentOf(path) !== "") await ensureDir(adapter, parentOf(path));
       if (path.startsWith(`${app.vault.configDir}/`)) await adapter.write(path, text);
       else await app.vault.create(path, text);
+    },
+    async create(path, text) {
+      if (parentOf(path) !== "") await ensureDir(adapter, parentOf(path));
+      if (!path.startsWith(`${app.vault.configDir}/`)) { await app.vault.create(path, text); return; }
+      // Unter `configDir` führt Obsidian keinen Index und der Adapter kennt kein „nur anlegen“: geprüft, dann geschrieben.
+      if (await exists(adapter, path)) throw new Error("File already exists.");
+      await adapter.write(path, text);
     },
     async remove(path) {
       const f = fileAt(path);
@@ -1020,7 +1030,10 @@ async function restore(app: App, o: RestoreRunOptions): Promise<RestoreRunResult
             const text = saved.get(a.saved);
             if (text === undefined) throw refuse(`pre-image ${a.saved} is missing or not text`, "the saved version is missing");
             await still(a.path);
-            await io.write(a.path, withBom.has(a.saved) ? `${BOM}${text}` : text);
+            const content = withBom.has(a.saved) ? `${BOM}${text}` : text;
+            // Liegt am Ort nichts, wird angelegt, nie überschrieben: eine Datei, die seit `still` entstand, bleibt (gemessen 1.15.1, `pilot/staende-editor.ts`: `write` überschrieb sie).
+            if ((expected.get(a.path) ?? null) === null && io.create) await io.create(a.path, content);
+            else await io.write(a.path, content);
             expected.set(a.path, text);
             expectedBytes.delete(a.path);
           } else {

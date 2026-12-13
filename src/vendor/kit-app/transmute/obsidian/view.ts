@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.151.0, src/apps/transmute/obsidian/view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.153.0, src/apps/transmute/obsidian/view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Das Fenster „Suchen und Ersetzen“: ein Hub aus Arbeitsbereich und Bibliothek. Der Arbeitsbereich ist das Auftrags-Fenster des Kits (`buildPromptPanel`); dieses Modul zeichnet nur das Eigene:
 // Station 3 Bereich, Vault-Filter, Zielfeld und „Regel selbst schreiben“, den Editor-Platz mit den Regel-Feldern, die Regel-Auskunft als Vorschau und darunter Problem, Treffer (Prüfliste),
 // Vault-Rumpf und Diagnose. Sitzung, Lauf und Schreibwege liegen in `./desk`.
@@ -10,7 +10,7 @@ import { type ModelBarThinkingResult } from "../../../kit-obsidian/model-bar";
 import { t } from "../../../kit/i18n";
 import type { PresetDef } from "../core/settings";
 import type { RuleDraft, Version } from "../core/types";
-import { countSelected } from "../core/vault/selection";
+import { countSelected } from "../../../kit/hit-selection";
 import { ruleKey, type RuleSession, type TransmuteDesk } from "./desk";
 import { runOptions } from "./snapshot-io";
 import { renderScopeBlock, renderVaultBody, updateScopeStatus } from "./vault-render";

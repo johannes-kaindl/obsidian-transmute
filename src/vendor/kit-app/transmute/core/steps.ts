@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.151.0, src/apps/transmute/core/steps.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.153.0, src/apps/transmute/core/steps.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Schritte des Nachschaerf-Workflows als reine Funktionen auf den Runden (`Rounds<Version>`): Regel erzeugen und nachschaerfen (eine Rueckfrage bei ungueltiger Antwort), Handregel, Risiko-Quittung,
 // Haken, Diagnose und deren Reparaturvorschlag. Der Halter des Auftrags-Fensters traegt die Runden selbst; `TransmuteSession` (`./session`, Befehle am CLI) ist die duenne Huelle darueber.
 //
@@ -10,10 +10,10 @@ import { activeRound, pushRound, refineBase, EMPTY_ROUNDS, type Rounds } from ".
 import { buildDiagnosePrompt, buildInitialPrompt, buildRefinePrompt, RETRY_INSTRUCTION, sampleForPrompt } from "./llm/prompt";
 import { parseDiagnoseResponse, parseRuleResponse } from "./llm/response";
 import type { CompleteResult } from "./llm/client";
-import { compileRule } from "./regex/compile";
-import { evaluate, type EvalOptions } from "./regex/evaluate";
-import { probeRisky } from "./regex/probe";
-import { probeRelaxations } from "./regex/relax";
+import { compileRule } from "../../../kit/regex-compile";
+import { evaluate, type EvalOptions } from "../../../kit/regex-evaluate";
+import { probeRisky } from "../../../kit/regex-probe";
+import { probeRelaxations } from "../../../kit/regex-relax";
 import type { ChatMessage, Diagnosis, Hit, Round, RuleDraft, RuleProblem, Version } from "./types";
 
 export type Revalidation = { kind: "ok"; hits: Hit[] } | { kind: "changed" };

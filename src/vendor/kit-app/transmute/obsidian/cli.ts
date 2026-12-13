@@ -1,14 +1,19 @@
-// vendored from obsidian-kit@0.151.0, src/apps/transmute/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.153.0, src/apps/transmute/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The plugin's actions at the Obsidian CLI (`transmute:<name>`), under the contract of the kit (`cli-actions`).
 // Every action only reads. The plugin promises that you review every match before anything is written, so the command line has previews
 // and no action that applies a rule: applying stays in the panel. Each action translates parameters into the call the panel makes and the
-// result into an answer. The answers are English and do not go through the plugin's i18n.
+// result into an answer. The answers are English and do not go through the plugin's i18n. `preview-vault` runs blocking, one file after the
+// other with a pause for the UI in between; the command line has no way to cancel it.
 import type { App } from "obsidian";
-import { effectiveFlags, isMultilinePattern } from "../core/regex/compile";
+import { effectiveFlags, isMultilinePattern } from "../../../kit/regex-compile";
 import { TransmuteSession, type SessionOptions } from "../core/session";
+import { buildSample, chooseSampleSource } from "../core/vault/sample";
 import { MAX_HITS, type TransmuteSettings } from "../core/settings";
 import type { Hit, RuleDraft, RuleProblem, Version } from "../core/types";
 import { clipContext } from "../../../kit/clip-context";
+import { runOverFiles, type FileHits } from "../../../kit/file-run";
+import { machineReadText } from "../../../kit/machine-read";
+import { createMacrotaskPause } from "../../../kit/macrotask-pause";
 import { CliActionError, cliNumberParam, cliStateText, type CliOutcome } from "../../../kit/cli-contract";
 import { cliTargetLabel, cliTargetNote, type CliAction, type CliCall } from "../../../kit-obsidian/cli-actions";
 import { listCandidates, makeReader } from "./vault-io";
@@ -51,8 +56,16 @@ function filterValue(call: CliCall, name: string): string | null {
   return value;
 }
 
-function candidates(app: App, call: CliCall): CliOutcome {
-  const limit = cliNumberParam(call.values, "limit", { fallback: 100, min: 1, max: 10000, whole: true });
+type Scope = {
+  /** The notes of the scope, chosen by the panel's filters. */
+  paths: string[];
+  vaultNotes: number;
+  /** Scope and filters in words, for the summary. */
+  words: string;
+};
+
+/** The notes of `folder=`/`all` (or the whole vault) with `tag=`, `field=` and `no-subfolders`, as the panel filters them. */
+function scopeOf(app: App, call: CliCall): Scope {
   const target = call.target;
   const recursive = call.flags["no-subfolders"] !== true;
   if (!recursive && target?.kind !== "folder") throw new CliActionError("usage", "no-subfolders needs a folder", "Give folder= as well.");
@@ -60,22 +73,27 @@ function candidates(app: App, call: CliCall): CliOutcome {
   const key = filterValue(call, "field");
   const value = filterValue(call, "field-value");
   if ((key === null) !== (value === null)) throw new CliActionError("usage", "field= and field-value= only work together", "Give both, the property and the value it has.");
-  const found = listCandidates(app, {
+  const paths = listCandidates(app, {
     folder: target?.kind === "folder" ? (target.folder.isRoot() ? "" : target.folder.path) : null,
     includeSubfolders: recursive,
     tag,
     field: key === null || value === null ? null : { key, value },
   });
-  const notes = found.slice(0, limit);
-  const total = app.vault.getMarkdownFiles().length;
   // The root folder without its subfolders is not the whole vault.
   const where = target === null ? "the whole vault" : !recursive && target.kind === "folder" && target.folder.isRoot() ? "the root folder" : cliTargetLabel(target);
   const filters = `${recursive ? "" : " without subfolders"}${tag === null ? "" : `, tag ${tag}`}${key === null ? "" : `, ${key} = ${value}`}`;
+  return { paths, vaultNotes: app.vault.getMarkdownFiles().length, words: `${where}${filters}` };
+}
+
+function candidates(app: App, call: CliCall): CliOutcome {
+  const limit = cliNumberParam(call.values, "limit", { fallback: 100, min: 1, max: 10000, whole: true });
+  const found = scopeOf(app, call);
+  const notes = found.paths.slice(0, limit);
   return {
-    summary: `${found.length} of ${plural(total, "note")} are in scope: ${where}${filters}${shownOf(notes.length, found.length)}.`,
+    summary: `${found.paths.length} of ${plural(found.vaultNotes, "note")} are in scope: ${found.words}${shownOf(notes.length, found.paths.length)}.`,
     details: notes,
     effect: "none",
-    data: { count: found.length, vault_notes: total, notes },
+    data: { count: found.paths.length, vault_notes: found.vaultNotes, notes },
   };
 }
 
@@ -153,6 +171,85 @@ async function previewRule(
   };
 }
 
+/** The sample the panel builds for a run over many notes (without an open note: the first notes of the scope). */
+async function scopeSample(app: App, paths: string[], maxChars: number): Promise<string> {
+  const source = chooseSampleSource(null, paths);
+  if (source.kind !== "candidates") return "";
+  const read = makeReader(app);
+  const parts: { path: string; text: string }[] = [];
+  for (const path of source.paths) {
+    const text = await read(path);
+    if (text !== null) parts.push({ path, text: machineReadText(text) });
+  }
+  return buildSample(parts, maxChars);
+}
+
+/** A file whose list of matches is not the whole truth. With too many matches there is no list at all, so no count either. */
+const gapOf = (file: FileHits): { path: string; reason: "too-many" | "time-budget"; stopped_at_line: number | null } => ({
+  path: file.path,
+  reason: file.timedOutAtLine === null ? "too-many" : "time-budget",
+  stopped_at_line: file.timedOutAtLine === null ? null : file.timedOutAtLine + 1,
+});
+
+async function previewVault(settings: TransmuteSettings, call: CliCall): Promise<CliOutcome> {
+  const limit = cliNumberParam(call.values, "limit", { fallback: 50, min: 1, max: MAX_HITS, whole: true });
+  const fileLimit = cliNumberParam(call.values, "files", { fallback: 100, min: 1, max: 10000, whole: true });
+  const scope = scopeOf(call.app, call);
+  const draft = { regex: call.values.regex ?? "", flags: call.values.flags ?? "", replacement: call.values.replacement ?? "" };
+  const allowRisky = call.flags["allow-risky"] === true;
+  // The same gate as for one note and as in the panel: flags, risk, syntax and the probe, here on the sample of the scope. Without
+  // allow-risky there is nothing to probe. Too many matches in the sample is no refusal: the run says it per file.
+  const version = asInThePanel(draft, allowRisky ? await scopeSample(call.app, scope.paths, settings.sampleChars) : "", allowRisky, {
+    sampleChars: settings.sampleChars, budgetMs: settings.budgetMs, maxHits: MAX_HITS,
+  });
+  if (version.problem !== null && version.problem.kind !== "too-many") throw problemError(version.problem);
+  const pause = createMacrotaskPause();
+  const run = await runOverFiles(
+    scope.paths, version.rule, version.riskAccepted === version.rule.regex, makeReader(call.app),
+    { budgetMs: settings.budgetMs, maxHits: MAX_HITS, now: () => performance.now() },
+    { yieldToUi: () => pause.pause() },
+  ).finally(() => pause.close());
+  if (run.problem !== null) throw problemError(run.problem);
+
+  const multiline = isMultilinePattern(version.rule);
+  const flags = effectiveFlags(version.rule.flags);
+  let room = limit;
+  const files = run.files.slice(0, fileLimit).map((f) => {
+    const hits = f.hits.slice(0, room).map((h) => shownHit(h, multiline));
+    room -= hits.length;
+    return { path: f.path, count: !f.complete && f.timedOutAtLine === null ? null : f.hits.length, complete: f.complete, hits };
+  });
+  const gaps = run.files.filter((f) => !f.complete).map(gapOf);
+  const shownHits = limit - room;
+  const cut = [
+    ...(files.length < run.files.length ? [`${files.length} of ${run.files.length} notes (raise files= for more)`] : []),
+    ...(shownHits < run.totalHits ? [`${shownHits} of ${run.totalHits} matches (raise limit= for more)`] : []),
+  ];
+  const remarks = [
+    cut.length === 0 ? "" : ` (showing ${cut.join(", ")})`,
+    gaps.length === 0 ? "" : `; ${plural(gaps.length, "note")} could not be searched completely, the count is incomplete`,
+    run.unreadable.length === 0 ? "" : `; ${plural(run.unreadable.length, "note")} could not be read`,
+  ].join("");
+  return {
+    summary: `${plural(run.totalHits, "match", "matches")} of /${version.rule.regex}/${flags} in ${plural(run.files.length, "note")}, `
+      + `${run.scanned} of ${plural(scope.vaultNotes, "note")} searched: ${scope.words}${remarks}. Nothing was written.`,
+    details: [
+      ...gaps.slice(0, fileLimit).map((g) => `${g.path}: incomplete, ${g.reason === "too-many" ? `more than ${MAX_HITS} matches` : `time budget ran out at line ${g.stopped_at_line}`}`),
+      ...run.unreadable.slice(0, fileLimit).map((path) => `${path}: cannot be read`),
+      ...files.flatMap((f) => f.hits.map((h) => `${f.path}, ${h.line === null ? `offset ${h.offset}` : `line ${h.line}`}: `
+        + `${JSON.stringify(h.match)} -> ${JSON.stringify(h.replacement)} in ${JSON.stringify(`${h.lead}${h.match}${h.lag}`)}`)),
+    ],
+    effect: "none",
+    data: {
+      regex: version.rule.regex, flags, replacement: version.rule.replacement,
+      count: run.totalHits, complete: gaps.length === 0 && run.unreadable.length === 0, vault_notes: scope.vaultNotes, searched: run.scanned,
+      file_count: run.files.length, files,
+      incomplete_count: gaps.length, incomplete: gaps.slice(0, fileLimit),
+      unreadable_count: run.unreadable.length, unreadable: run.unreadable.slice(0, fileLimit),
+    },
+  };
+}
+
 function previewSaved(settings: TransmuteSettings, call: CliCall): Promise<CliOutcome> {
   const id = call.values.id ?? "";
   const preset = settings.presets.find((p) => p.id === id);
@@ -164,6 +261,15 @@ function previewSaved(settings: TransmuteSettings, call: CliCall): Promise<CliOu
 const ALLOW_RISKY = { name: "allow-risky", description: "Run a pattern that is flagged as risky (it can hang the app), after a short probe." };
 const HIT_LIMIT = { name: "limit", value: "<n>", description: `How many matches to list, 1 to ${MAX_HITS} (default 50).` };
 const REVIEW_STAYS = "Writes nothing; applying stays in the panel, where you review every match.";
+const REGEX = { name: "regex", value: "<pattern>", description: "The JavaScript regular expression; the flag g is always on.", required: true };
+const FLAGS = { name: "flags", value: "<flags>", description: "Further flags, for example i or m." };
+const REPLACEMENT = { name: "replacement", value: "<text>", description: "The replacement, with $1, $&, \\n and \\t; left out, a match is replaced by nothing." };
+const FILTERS = [
+  { name: "tag", value: "<tag>", description: "Only notes with this tag or a tag below it." },
+  { name: "field", value: "<property>", description: "Only notes whose property has the value of field-value=." },
+  { name: "field-value", value: "<value>", description: "The value of the property named by field=." },
+];
+const NO_SUBFOLDERS = { name: "no-subfolders", description: "Only the notes directly in the folder of folder=." };
 
 /** The actions of this plugin, all of them reading. `current` is read once per call. */
 export function transmuteCliActions(current: () => TransmuteSettings): CliAction[] {
@@ -181,11 +287,9 @@ export function transmuteCliActions(current: () => TransmuteSettings): CliAction
       writes: false,
       scope: ["folder", "all"],
       params: [
-        { name: "tag", value: "<tag>", description: "Only notes with this tag or a tag below it." },
-        { name: "field", value: "<property>", description: "Only notes whose property has the value of field-value=." },
-        { name: "field-value", value: "<value>", description: "The value of the property named by field=." },
+        ...FILTERS,
         { name: "limit", value: "<n>", description: "How many paths to list, 1 to 10000 (default 100)." },
-        { name: "no-subfolders", description: "Only the notes directly in the folder of folder=." },
+        NO_SUBFOLDERS,
       ],
       run: (call) => candidates(call.app, call),
     },
@@ -195,15 +299,32 @@ export function transmuteCliActions(current: () => TransmuteSettings): CliAction
       writes: false,
       scope: ["path", "file"],
       params: [
-        { name: "regex", value: "<pattern>", description: "The JavaScript regular expression; the flag g is always on.", required: true },
-        { name: "flags", value: "<flags>", description: "Further flags, for example i or m." },
-        { name: "replacement", value: "<text>", description: "The replacement, with $1, $&, \\n and \\t; left out, a match is replaced by nothing." },
+        REGEX,
+        FLAGS,
+        REPLACEMENT,
         HIT_LIMIT,
         ALLOW_RISKY,
       ],
       run: (call) => previewRule(current(), call, {
         regex: call.values.regex ?? "", flags: call.values.flags ?? "", replacement: call.values.replacement ?? "",
       }),
+    },
+    {
+      name: "preview-vault",
+      description: `Show the matches of a pattern in the notes of a folder or the vault (without folder= the whole vault), with the panel's filters. ${REVIEW_STAYS}`,
+      writes: false,
+      scope: ["folder", "all"],
+      params: [
+        REGEX,
+        FLAGS,
+        REPLACEMENT,
+        ...FILTERS,
+        { name: "limit", value: "<n>", description: `How many matches to list over all notes, 1 to ${MAX_HITS} (default 50).` },
+        { name: "files", value: "<n>", description: "How many notes to list, 1 to 10000 (default 100)." },
+        NO_SUBFOLDERS,
+        ALLOW_RISKY,
+      ],
+      run: (call) => previewVault(current(), call),
     },
     {
       name: "preset-preview",

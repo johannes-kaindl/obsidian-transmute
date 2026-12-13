@@ -1,7 +1,7 @@
-// vendored from obsidian-kit@0.151.0, src/apps/transmute/core/llm/prompt.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.153.0, src/apps/transmute/core/llm/prompt.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { getLang, type Lang } from "../../../../kit/i18n";
-import { isMultilinePattern } from "../regex/compile";
-import type { ProbeFinding, ProbeKind } from "../regex/relax";
+import { isMultilinePattern } from "../../../../kit/regex-compile";
+import type { ProbeFinding, ProbeKind } from "../../../../kit/regex-relax";
 import type { ChatMessage, Hit, Round, RuleDraft } from "../types";
 import { capText } from "../../../../kit/text-clip";
 

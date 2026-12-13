@@ -1,9 +1,9 @@
-// vendored from obsidian-kit@0.151.0, src/apps/transmute/obsidian/view-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.153.0, src/apps/transmute/obsidian/view-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die eigenen Teile des Fensters „Suchen und Ersetzen“ als reine DOM-Funktionen (headless mit einem Fake-Element testbar): Bereichswahl, Regel-Felder, Regel-Auskunft, Problem, Trefferliste als
 // Prüfliste des Kits, Diagnose und die Bibliothek. Ziel, Modellzeile, Auftragsfeld, Lauf, Gedankenblock, Runden und Übernehmen trägt der Rahmen (`buildPromptPanel`).
 import { setIcon } from "obsidian";
 import type { PresetDef, ScopeKind } from "../core/settings";
-import { effectiveFlags } from "../core/regex/compile";
+import { effectiveFlags } from "../../../kit/regex-compile";
 import { CHEATSHEET } from "../core/cheatsheet";
 import { clipContext } from "../../../kit/clip-context";
 import type { Hit, RuleDraft, RuleProblem, Version } from "../core/types";

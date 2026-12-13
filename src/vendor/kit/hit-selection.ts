@@ -1,11 +1,12 @@
-// vendored from obsidian-kit@0.151.0, src/apps/transmute/core/vault/selection.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-import type { FileHits } from "./run";
+// vendored from code-kit@0.124.0, src/ts/pure/hit-selection.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// Origin: obsidian-plugins `obsidian-kit/src/apps/transmute/core/vault/selection.ts`, moved for the second user (the pseudonymizer). The code is the
+// original's.
+import type { FileHits } from "./file-run";
 
 /**
- * Der Zustand des Dateihakens — ABGELEITET, nie gespeichert.
+ * The state of the file checkbox: DERIVED, never stored.
  *
- * Zwei parallel gepflegte Auswahlebenen laufen auseinander, sobald in einer aufgeklappten
- * Datei einzelne Treffer abgewaehlt werden. Wahrheit ist immer `selected` je Treffer.
+ * Two levels of selection kept side by side drift apart as soon as single hits are unchecked in an expanded file. The truth is always `selected` per hit.
  */
 export type FileCheck = "all" | "none" | "some";
 
@@ -28,7 +29,7 @@ export function toggleHit(files: FileHits[], path: string, index: number): FileH
   });
 }
 
-/** Teilweise gewaehlt zaehlt als „noch nicht ganz" → der Klick waehlt alles an. */
+/** Partly selected counts as "not quite all", so the click selects everything. */
 export function toggleFile(files: FileHits[], path: string): FileHits[] {
   return replace(files, path, (f) => {
     if (!f.complete) return f;

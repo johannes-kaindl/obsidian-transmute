@@ -1,7 +1,7 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.151.0"
+      "ref": "0.153.0"
     },
     "code-kit": {
       "ref": "0.124.0"
@@ -79,7 +79,17 @@
         "marker-zone",
         "llm-answer",
         "iso-date",
-        "decode-entities"
+        "decode-entities",
+        "regex-compile",
+        "regex-execute",
+        "regex-evaluate",
+        "regex-probe",
+        "regex-relax",
+        "file-filter",
+        "file-run",
+        "hit-apply",
+        "hit-selection",
+        "filename-template"
       ]
     },
     {
@@ -118,7 +128,9 @@
         "link-retarget",
         "unknown-overrides",
         "link-sources",
-        "link-target"
+        "link-target",
+        "output-target",
+        "shared-settings"
       ],
       "rewrite": [
         [
@@ -207,7 +219,9 @@
         "critic-review-view",
         "in-note-review",
         "setting-rows",
-        "resolve-link"
+        "resolve-link",
+        "once-per-app",
+        "shared-settings"
       ],
       "rewrite": [
         [
@@ -319,30 +333,6 @@
       "dir": "src/vendor/kit-app/transmute/core/presets",
       "source": "obsidian-kit",
       "fromDir": "src/apps/transmute/core/presets",
-      "rewrite": [
-        [
-          "../../../../vendor/code-kit/pure/",
-          "../../../../kit/"
-        ],
-        [
-          "../../../../vendor/code-kit/web/",
-          "../../../../kit/"
-        ],
-        [
-          "../../../../pure/",
-          "../../../../kit/"
-        ],
-        [
-          "../../../../obsidian/",
-          "../../../../kit-obsidian/"
-        ]
-      ],
-      "vendorJson": false
-    },
-    {
-      "dir": "src/vendor/kit-app/transmute/core/regex",
-      "source": "obsidian-kit",
-      "fromDir": "src/apps/transmute/core/regex",
       "rewrite": [
         [
           "../../../../vendor/code-kit/pure/",

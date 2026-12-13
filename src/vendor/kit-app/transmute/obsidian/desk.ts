@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.151.0, src/apps/transmute/obsidian/desk.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.153.0, src/apps/transmute/obsidian/desk.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Stand hinter dem Fenster „Suchen und Ersetzen“ (Welle 42, Auftrags-Fenster Etappe 5): Sitzung, Lauf, Schreibwege und der Vault-Lauf leben im Halter des Kits (`createPromptPanelHost`) und
 // überstehen das Schließen der Ansicht. Die Ansicht (`./view`) zeichnet nur.
 //
@@ -30,19 +30,19 @@ import { errorMessage } from "../../../kit/error-message";
 import { getLang, t, tn } from "../../../kit/i18n";
 import { onLevelFor, thinkingFor, withThinkingLevel } from "../../../kit/sampling-profiles";
 import type { CompleteResult } from "../core/llm/client";
-import { effectiveFlags } from "../core/regex/compile";
-import type { EvalOptions } from "../core/regex/evaluate";
+import { effectiveFlags } from "../../../kit/regex-compile";
+import type { EvalOptions } from "../../../kit/regex-evaluate";
 import { MAX_HITS, type PresetDef, type ScopeKind, type TransmuteSettings } from "../core/settings";
 import {
   acceptRiskRounds, applyFixRounds, canDiagnose, diagnoseVersion, editRounds, evaluateVersion, generateRule, manualRounds, presetRounds, refineRule, revalidateVersion,
   selectAllRound, settleDiagnosis, toggleRound, versionAt, type CompleteFeature, type StepDeps, type StepOptions,
 } from "../core/steps";
 import type { ChatMessage, RuleDraft, Version } from "../core/types";
-import { applyHitsToText } from "../core/vault/apply";
-import { runOverFiles } from "../core/vault/run";
+import { applyHitsToText } from "../../../kit/hit-apply";
+import { runOverFiles } from "../../../kit/file-run";
 import { buildSample, chooseSampleSource } from "../core/vault/sample";
-import { EMPTY_FILTER, type VaultFilter } from "../core/vault/scope";
-import { countSelected, setAllFiles, toggleFile, toggleHit } from "../core/vault/selection";
+import { EMPTY_FILE_FILTER, type FileFilter } from "../../../kit/file-filter";
+import { countSelected, setAllFiles, toggleFile, toggleHit } from "../../../kit/hit-selection";
 import { RUN_IDLE, runAborted, runFinished, runPhaseChanged, runProgressed, runStarted, type RunState } from "../core/vault/state";
 import { readScope } from "./editor-io";
 import { PLUGIN_ID, restoreVaultRun, runOptions, splitByEncoding, startVaultRun, type VaultRun } from "./snapshot-io";
@@ -114,7 +114,7 @@ export class TransmuteDesk {
   targetField = "";
   /** Alles, was der vault-weite Lauf zum Zeichnen braucht. */
   vault: VaultPanel = {
-    filter: EMPTY_FILTER, candidates: 0, total: 0, folders: [], tags: [], files: [], expanded: new Set<string>(), totalHits: 0, pending: true, run: RUN_IDLE, outcome: EMPTY_OUTCOME(),
+    filter: EMPTY_FILE_FILTER, candidates: 0, total: 0, folders: [], tags: [], files: [], expanded: new Set<string>(), totalHits: 0, pending: true, run: RUN_IDLE, outcome: EMPTY_OUTCOME(),
   };
   /** Die Kandidaten zum aktuellen Filter: Grundlage für Lauf und Stichprobe. */
   private vaultPaths: string[] = [];
@@ -613,7 +613,7 @@ export class TransmuteDesk {
     this.vault.outcome = { ...this.vault.outcome, unreadable: [], incomplete: [] };
   }
 
-  setFilter(patch: Partial<VaultFilter>): Promise<void> {
+  setFilter(patch: Partial<FileFilter>): Promise<void> {
     this.vault.filter = { ...this.vault.filter, ...patch };
     return this.refreshCandidates();
   }

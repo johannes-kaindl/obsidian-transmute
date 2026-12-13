@@ -1,15 +1,15 @@
-// vendored from obsidian-kit@0.151.0, src/apps/transmute/obsidian/vault-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.153.0, src/apps/transmute/obsidian/vault-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { t, tn } from "../../../kit/i18n";
-import type { VaultFilter } from "../core/vault/scope";
-import type { FileHits } from "../core/vault/run";
-import { countSelected, fileCheckState } from "../core/vault/selection";
+import type { FileFilter } from "../../../kit/file-filter";
+import type { FileHits } from "../../../kit/file-run";
+import { countSelected, fileCheckState } from "../../../kit/hit-selection";
 import { canAbort, type RunPhase, type RunState } from "../core/vault/state";
 import { summarizeList } from "../../../kit/list-summary";
 
 type El = HTMLElement;
 
 export type VaultScopeModel = {
-  filter: VaultFilter;
+  filter: FileFilter;
   candidates: number;
   total: number;
   /** Vorschlaege fuer die Vervollstaendigung — aus dem Vault, nicht geraten. */
@@ -27,7 +27,7 @@ export type VaultScopeModel = {
 };
 
 export type VaultScopeHandlers = {
-  onFilter(patch: Partial<VaultFilter>): void;
+  onFilter(patch: Partial<FileFilter>): void;
   onComputePreview(): void;
 };
 

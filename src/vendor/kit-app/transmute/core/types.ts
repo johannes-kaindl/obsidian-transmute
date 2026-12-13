@@ -1,20 +1,16 @@
-// vendored from obsidian-kit@0.151.0, src/apps/transmute/core/types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-import type { RegexRiskRule } from "../../../kit/user-regex";
-import type { ProbeFinding } from "./regex/relax";
+// vendored from obsidian-kit@0.153.0, src/apps/transmute/core/types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import type { RuleProblem } from "../../../kit/regex-compile";
+import type { RegexHit } from "../../../kit/regex-execute";
+import type { ProbeFinding } from "../../../kit/regex-relax";
 
 /**
- * Warum eine Regel nicht ausgefuehrt werden konnte.
+ * Warum eine Regel nicht ausgefuehrt werden konnte (code-kit `regex-compile`).
  *
  * Im Modell-Pfad wird daraus ein Fehlerzustand — dort gibt es nichts zu tippen, an dem
  * man es reparieren koennte. Im Handpfad lebt es dagegen IM Stand, weil das Panel beim
  * Tippen nicht aus der Vorschau fliegen darf.
  */
-export type RuleProblem =
-  | { kind: "syntax"; message: string }
-  | { kind: "flags"; message: string }
-  | { kind: "risky"; rule: RegexRiskRule }
-  | { kind: "too-many"; limit: number }
-  | { kind: "too-slow"; ms: number; sampleChars: number; longestLine: number };
+export type { RuleProblem };
 
 /** Die vom Modell gelieferte Regel, nach dem JSON-Vertrag. */
 export type RuleDraft = {
@@ -24,27 +20,8 @@ export type RuleDraft = {
   explanation: string;
 };
 
-/** Ein einzelner Treffer im Scope-Text. */
-export type Hit = {
-  /** 0-basierte Zeilennummer im Scope-Text */
-  line: number;
-  /** absoluter Offset, an dem die Zeile beginnt — die Render-Schicht leitet daraus die
-   *  Position innerhalb der Zeile ab (start - lineStart), statt sie zu erraten */
-  lineStart: number;
-  /** absoluter Start-Offset im Scope-Text */
-  start: number;
-  /** absoluter End-Offset, exklusiv */
-  end: number;
-  /** getroffener Text */
-  matched: string;
-  /** Ersetzung nach $-Expansion */
-  replacement: string;
-  /** ganze Zeile vorher */
-  before: string;
-  /** ganze Zeile nachher — nur DIESER Treffer angewandt (Anzeige; der geschriebene
-   *  Text entsteht in applyHits aus allen ausgewaehlten Treffern) */
-  after: string;
-};
+/** Ein einzelner Treffer im Scope-Text (code-kit `regex-execute`). */
+export type Hit = RegexHit;
 
 export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
 

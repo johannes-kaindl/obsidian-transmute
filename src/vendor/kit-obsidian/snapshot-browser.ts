@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.151.0, src/obsidian/snapshot-browser.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.153.0, src/obsidian/snapshot-browser.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // „Stände dieser Datei“ (Welle 42, K-A, Design Runde A, F2 und F3): jedes schreibende Plugin zeigt die Stände, die es selbst gesichert hat, und holt sie ohne Dateimanager zurück.
 //
 // - **Liste:** die Stände je Datei (`listFileSnapshots`) als `version-list` im Modus `action` mit den Gruppen Heute / Tage / Wochen / Monate, darunter die Läufe aus `listRuns`, die den Pfad berühren (`runTouches`).
@@ -16,6 +16,7 @@ import { type GfsCalendar, type GfsPolicy, localCalendar } from "../kit/rotation
 import { diffWords, wordDiffSegments, type DiffSegment } from "../kit/word-diff";
 import { bytesEqual } from "../kit/bytes-equal";
 import { type FileStand, listFileSnapshots, readCurrentBytes, readCurrentText, readFileSnapshot, readFileSnapshotBytes, restoreFileSnapshot, type RestoreFileResult } from "./file-snapshot";
+import { plainNoteText, sameNoteText } from "../kit/note-edit";
 import { renderRedline } from "./redline";
 import { restoreRunInteractive, type RunRestoreInteractiveOptions } from "./run-restore-modal";
 import { type RunInfo, type RunLegacy, type RunSeal, type RunSnapshotIo, listRuns, readRunPreImage, runTouches } from "./run-snapshot";
@@ -205,7 +206,11 @@ class SnapshotBrowserModal extends Modal {
 
   /** Redline `old` → `today` mit Legende; `today === null`: die Datei fehlt, gezeigt wird `old`. Über `COMPARE_MAX_CHARS` je Seite steht nur ein Hinweis: der Vergleich zweier 40-MB-Texte
    *  kostet ohne DOM schon Sekunden und Gigabytes (Opus-Review K-A 2026-12-05). */
-  private compare(body: HTMLElement, old: string, today: string | null, legend: string): void {
+  private compare(body: HTMLElement, rawOld: string, rawToday: string | null, legend: string, inIndex: boolean): void {
+    // Nur für die Anzeige: ein CRLF-Stand zeigte zwischen allen Zeilen eine Leerzeile und jede Zeile als geändert (gemessen 1.15.1, Welle 47). Zurückgeholt wird über die `id`, byte-getreu.
+    // Außerhalb des Index (`configDir`) schreibt das Zurückholen byte-genau: dort bleibt der Unterschied sichtbar.
+    const old = inIndex || rawToday === null ? plainNoteText(rawOld) : rawOld; // fehlt die Datei, ist nichts zu vergleichen
+    const today = rawToday === null || !inIndex ? rawToday : plainNoteText(rawToday);
     if (old.length > COMPARE_MAX_CHARS || (today?.length ?? 0) > COMPARE_MAX_CHARS) { this.note(body, this.s.tooLarge, "okit-snap-large"); return; }
     if (today === null) { renderRedline(body.createDiv({ cls: "okit-snap-text" }), [{ kind: "same", text: old }]); return; }
     this.note(body, legend, "okit-snap-legend");
@@ -254,9 +259,11 @@ class SnapshotBrowserModal extends Modal {
         if (!r.ok) { this.note(body, r.reason === "not-text" ? this.s.notText : this.s.failed(r.message)); return; }
       }
       if (!old.ok || !today.ok) return;
-      if (today.text === old.text) { this.note(body, this.s.same); return; }
+      // Nur in den Zeilenenden verschieden heißt gleich: bei einer Notiz schreibt `restoreFileSnapshot` dafür nichts. Trägt der Stand einen BOM, bleibt der Knopf (er kann ihn zurückbringen).
+      const eolOnly = today.inIndex && today.text !== null && !old.text.startsWith("\uFEFF") && sameNoteText(today.text, old.text);
+      if (today.text === old.text || eolOnly) { this.note(body, this.s.same); return; }
       if (today.text === null) this.note(body, this.s.missingToday);
-      this.compare(body, old.text, today.text, this.s.legend);
+      this.compare(body, old.text, today.text, this.s.legend, today.inIndex);
       // Zurückgeholt wird nur über dem Stand, den dieser Dialog gezeigt hat (`expected`): hat sich die Datei seither geändert, meldet das Zurückholen „stale“ und schreibt nichts.
       this.action(body, this.s.restoreStand, () => this.restoreStand(stand, { expected: today.text }));
     });
@@ -297,7 +304,7 @@ class SnapshotBrowserModal extends Modal {
       if (old === null) this.note(body, entry.existed && entry.movedFrom !== undefined ? this.s.runMoved : this.s.runCreated);
       else if (!today.ok) this.note(body, today.reason === "not-text" ? this.s.notText : this.s.failed(today.message));
       else if (today.text === old) this.note(body, this.s.same);
-      else this.compare(body, old, today.text, `${this.s.runPreImage} ${this.s.legend}`);
+      else this.compare(body, old, today.text, `${this.s.runPreImage} ${this.s.legend}`, today.inIndex);
       restore();
     });
     // Ist der Vorabstand nicht lesbar, bleibt das Zurückholen des Laufs trotzdem erreichbar: der Dialog plant selbst.

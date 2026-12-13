@@ -29,7 +29,7 @@ import { suppressParams } from "../src/vendor/kit/reasoning";
 import { createChatClient, type SseTransport } from "../src/vendor/kit-obsidian/chat-client";
 import { buildDiagnosePrompt } from "../src/vendor/kit-app/transmute/core/llm/prompt";
 import { parseDiagnoseResponse } from "../src/vendor/kit-app/transmute/core/llm/response";
-import { probeRelaxations, type ProbeKind } from "../src/vendor/kit-app/transmute/core/regex/relax";
+import { probeRelaxations, type ProbeKind } from "../src/vendor/kit/regex-relax";
 import { defineStrings, setLang, type Lang } from "../src/vendor/kit/i18n";
 import type { RuleDraft } from "../src/vendor/kit-app/transmute/core/types";
 import { TRANSMUTE_STRINGS } from "../src/vendor/kit-app/transmute/strings";

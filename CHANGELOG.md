@@ -7,11 +7,11 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Added
 
 - "Save to library" under a rule saves the current pattern, flags and replacement under a name.
+- New CLI action transmute:preview-vault: read-only preview of a rule over a folder or the whole vault.
 
 ### Changed
 
 - The library (sidebar and settings) shows each rule's replacement, with whitespace made visible and an empty one as "(delete)".
-- A pattern or replacement proposed by the model is used as written: non-breaking hyphens and narrow no-break spaces in it are no longer turned into plain ones.
 
 ### Fixed
 

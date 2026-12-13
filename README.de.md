@@ -80,6 +80,7 @@ Ein Plugin-Befehl in einem Vault, der nicht der Standard-Vault ist, wird nur mit
 | `transmute:candidates` | `folder=` oder `all` (ohne beides: der ganze Vault); `no-subfolders`, `tag=`, `field=` mit `field-value=`, `limit=` | Listet die Notizen eines Umfangs mit den Filtern des Panels; führt keine Regel aus |
 | `transmute:preview` | `path=` oder `file=`; `regex=`; `flags=`, `replacement=`, `allow-risky`, `limit=` | Zeigt jeden Treffer eines Musters in einer Notiz und was ihn ersetzen würde |
 | `transmute:preset-preview` | `id=`; `path=` oder `file=`; `allow-risky`, `limit=` | Dasselbe für eine gespeicherte Regel |
+| `transmute:preview-vault` | `regex=`; `folder=` oder `all` (ohne beides: der ganze Vault); `flags=`, `replacement=`, `no-subfolders`, `tag=`, `field=` mit `field-value=`, `allow-risky`, `limit=`, `files=` | Zeigt die Treffer eines Musters in einem Ordner oder im ganzen Vault, mit den Filtern des Panels |
 
 `path=` ist ein genauer Pfad ab der Vault-Wurzel, `file=` wird wie ein Wikilink aufgelöst. Muster und Ersetzung für die Shell in Anführungszeichen setzen; Backslashes und `$1` kommen so an, wie getippt. Treffer werden bis `limit=` gelistet (ohne Angabe 50), `count` ist die Zahl aller Treffer.
 

@@ -78,6 +78,7 @@ A command of a plugin in a vault that is not the default one is only reached wit
 | `transmute:candidates` | `folder=` or `all` (neither means the whole vault); `no-subfolders`, `tag=`, `field=` with `field-value=`, `limit=` | Lists the notes in a scope, with the filters of the panel; runs no rule |
 | `transmute:preview` | `path=` or `file=`; `regex=`; `flags=`, `replacement=`, `allow-risky`, `limit=` | Shows every match of a pattern in one note and what would replace it |
 | `transmute:preset-preview` | `id=`; `path=` or `file=`; `allow-risky`, `limit=` | The same for a saved rule |
+| `transmute:preview-vault` | `regex=`; `folder=` or `all` (neither means the whole vault); `flags=`, `replacement=`, `no-subfolders`, `tag=`, `field=` with `field-value=`, `allow-risky`, `limit=`, `files=` | Shows the matches of a pattern over a folder or the whole vault, with the filters of the panel |
 
 `path=` is an exact path from the vault root, `file=` is resolved like a wikilink. Quote patterns and replacements for your shell; backslashes and `$1` arrive as typed. Matches are listed up to `limit=` (50 unless given), `count` is the number of all matches.
 

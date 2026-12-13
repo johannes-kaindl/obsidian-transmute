@@ -24,8 +24,8 @@ describe("main.ts", () => {
     expect(seam.settings).toBeDefined();
     expect(seam.llm).toBeDefined();
     expect(seam.desk).toBeDefined();
-    // Obsidian-CLI: Status und vier lesende Aktionen sind angemeldet, der Status haelt den Vertrag, jede Aktion lehnt einen unbekannten Parameter ab.
-    const actions = ["status", "presets", "candidates", "preview", "preset-preview"];
+    // Obsidian-CLI: Status und fünf lesende Aktionen sind angemeldet, der Status haelt den Vertrag, jede Aktion lehnt einen unbekannten Parameter ab.
+    const actions = ["status", "presets", "candidates", "preview", "preview-vault", "preset-preview"];
     expect(Object.keys(seam.cliHandlers)).toEqual(actions.map((a) => `transmute:${a}`));
     expect(validateCliStatus(JSON.parse(await runCli(plugin, "transmute:status", { format: "json" })))).toEqual([]);
     for (const a of actions.filter((x) => x !== "preview" && x !== "preset-preview")) {

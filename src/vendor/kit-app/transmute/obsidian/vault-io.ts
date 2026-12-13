@@ -1,9 +1,9 @@
-// vendored from obsidian-kit@0.151.0, src/apps/transmute/obsidian/vault-io.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.153.0, src/apps/transmute/obsidian/vault-io.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { TFile, type App } from "obsidian";
-import { evaluate, type EvalOptions } from "../core/regex/evaluate";
-import { applyHitsToText, sameHits } from "../core/vault/apply";
-import type { FileHits, ReadFile } from "../core/vault/run";
-import { selectCandidates, type Candidate, type VaultFilter } from "../core/vault/scope";
+import { evaluate, type EvalOptions } from "../../../kit/regex-evaluate";
+import { applyHitsToText, sameHits } from "../../../kit/hit-apply";
+import type { FileHits, ReadFile } from "../../../kit/file-run";
+import { selectCandidates, type FileCandidate, type FileFilter } from "../../../kit/file-filter";
 import type { RuleDraft } from "../core/types";
 import { errorMessage } from "../../../kit/error-message";
 
@@ -24,9 +24,9 @@ function tagsOf(cache: FileCache): string[] {
   return out;
 }
 
-export function listCandidates(app: App, filter: VaultFilter): string[] {
+export function listCandidates(app: App, filter: FileFilter): string[] {
   // getMarkdownFiles() statt gefiltertem getFiles() — Scanner-Regel `vault/iterate`.
-  const all: Candidate[] = app.vault.getMarkdownFiles().map((file) => {
+  const all: FileCandidate[] = app.vault.getMarkdownFiles().map((file) => {
     const cache = app.metadataCache.getFileCache(file);
     return {
       path: file.path,

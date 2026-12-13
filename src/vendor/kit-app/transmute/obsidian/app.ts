@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.151.0, src/apps/transmute/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.153.0, src/apps/transmute/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Transmute — der Ablauf (Welle 42, gehoben aus obsidian-transmute `src/main.ts`): Einstellungen, Verbindung, Halter des Auftrags-Fensters (`./desk`), Panel, Befehle, Ribbon, Einstellungs-Tab, lab-Meldung und die lesenden Befehle am Obsidian-CLI.
 // Kein Leaf-Detach beim Entladen (PROF-OBS-13): Obsidian räumt registrierte Views selbst ab.
 import { Notice, type Plugin, type WorkspaceLeaf } from "obsidian";
@@ -158,8 +158,12 @@ export class TransmuteApp {
     // Eine Regel soll bei gleicher Eingabe gleich ausfallen: Temperatur 0 je Aufruf, das Profil gaebe 0.1.
     // Auf Claude entfaellt das: die API lehnt `temperature` ab (Modelle ab 4.7), der Kit sendet den Wert dort nicht und
     // meldet ihn in „Letzte Anfrage“ als `override-dropped`. Dort gilt die Absicht „gleiche Eingabe, gleiche Regel“ nicht.
+    // Every model answer here is newly generated text (rule, explanation, diagnosis, suggested fix); the note is only changed by the rule
+    // engine. So stray non-breaking hyphens and narrow spaces are cleaned, although `restoreContent: "json"` turns that off by default.
+    // A pattern that targets such a character has to write it as a regex escape. A replacement has no such escape (`unescapeTemplate` knows only
+    // `\n`, `\t`, `\\`), so a model cannot make a rule that inserts one; a rule edited by hand still can.
     const r = await this.llm.complete({ messages }, {
-      overrides: { temperature: 0 }, signal: io.signal, onToken: io.onToken, onReasoning: io.onReasoning, onContentReset: io.onContentReset,
+      overrides: { temperature: 0 }, normalizeChars: true, signal: io.signal, onToken: io.onToken, onReasoning: io.onReasoning, onContentReset: io.onContentReset,
     });
     const result = this.toResult(r);
     // Ein abgebrochener Aufruf ist keine Antwort: nichts ans Lab.
