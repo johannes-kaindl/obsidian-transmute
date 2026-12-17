@@ -1,4 +1,4 @@
-// vendored from code-kit@0.124.0, src/ts/pure/hit-selection.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.127.2, src/ts/pure/hit-selection.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Origin: obsidian-plugins `obsidian-kit/src/apps/transmute/core/vault/selection.ts`, moved for the second user (the pseudonymizer). The code is the
 // original's.
 import type { FileHits } from "./file-run";

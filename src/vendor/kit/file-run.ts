@@ -1,4 +1,4 @@
-// vendored from code-kit@0.124.0, src/ts/pure/file-run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.127.2, src/ts/pure/file-run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Origin: obsidian-plugins `obsidian-kit/src/apps/transmute/core/vault/run.ts`, moved for the second user (the pseudonymizer). The code is the
 // original's; `VaultRun` is `FileRun`, the rule parameter is the structural minimum `ReplacementRule`.
 //
@@ -17,8 +17,8 @@ export type FileHits = {
   selected: boolean[];
   timedOutAtLine: number | null;
   /**
-   * false = the list of hits is incomplete (time budget torn or hit limit reached). Such a file starts fully deselected: what was not measured completely
-   * is not written.
+   * false = the list of hits is incomplete (time budget torn, a line over `maxLineChars` or hit limit reached). Such a file starts fully deselected:
+   * what was not measured completely is not written.
    */
   complete: boolean;
 };

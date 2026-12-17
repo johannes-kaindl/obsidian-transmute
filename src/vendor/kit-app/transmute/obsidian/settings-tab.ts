@@ -1,11 +1,11 @@
-// vendored from obsidian-kit@0.153.0, src/apps/transmute/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.158.0, src/apps/transmute/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { changeReviewSettingDefinition } from "../../../kit-obsidian/change-review";
 import { App, PluginSettingTab, Setting, type Plugin, type SettingDefinitionItem } from "obsidian";
 import type { LlmConnection } from "../../../kit-obsidian/llm-connection";
 import { DEFAULT_SETTINGS, type PresetDef, type ScopeKind, type TransmuteSettings } from "../core/settings";
 import { getLang, t } from "../../../kit/i18n";
 import { settingBodyHost } from "../../../kit-obsidian/setting-body-host";
-import { rawSettingItem } from "../../../kit-obsidian/setting-rows";
+import { descRow, rawSettingItem } from "../../../kit-obsidian/setting-rows";
 import { githubHelpUrls } from "../../../kit-obsidian/help-setting";
 import { namedListSettingDefinition } from "../../../kit-obsidian/named-list-settings";
 import { installSettingsOverviewRefresh, settingsOverviewDefinitions, type SettingsArea } from "../../../kit-obsidian/settings-overview";
@@ -86,7 +86,7 @@ export class TransmuteSettingTab extends PluginSettingTab {
         name: t("set.presets"),
         desc: t("set.areaPresetsDesc"),
         items: [
-          rawSettingItem({ desc: t("set.presetsDesc") }),
+          descRow("", t("set.presetsDesc")),
           namedListSettingDefinition<PresetDef>({
             app: this.app,
             items: () => this.owner.settings.presets,

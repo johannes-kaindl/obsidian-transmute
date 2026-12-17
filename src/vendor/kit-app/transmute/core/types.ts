@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.153.0, src/apps/transmute/core/types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.158.0, src/apps/transmute/core/types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { RuleProblem } from "../../../kit/regex-compile";
 import type { RegexHit } from "../../../kit/regex-execute";
 import type { ProbeFinding } from "../../../kit/regex-relax";

@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.153.0"
+      "ref": "0.158.0"
     },
     "code-kit": {
-      "ref": "0.124.0"
+      "ref": "0.127.2"
     }
   },
   "targets": [
@@ -89,7 +89,13 @@
         "file-run",
         "hit-apply",
         "hit-selection",
-        "filename-template"
+        "filename-template",
+        "frontmatter-field",
+        "loopback",
+        "regex-ambiguity",
+        "string-list",
+        "typed-emitter",
+        "validate-input"
       ]
     },
     {
@@ -221,7 +227,8 @@
         "setting-rows",
         "resolve-link",
         "once-per-app",
-        "shared-settings"
+        "shared-settings",
+        "replace-file-safely"
       ],
       "rewrite": [
         [

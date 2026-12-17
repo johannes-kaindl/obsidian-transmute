@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.153.0, src/apps/transmute/obsidian/desk.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.158.0, src/apps/transmute/obsidian/desk.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Stand hinter dem Fenster „Suchen und Ersetzen“ (Welle 42, Auftrags-Fenster Etappe 5): Sitzung, Lauf, Schreibwege und der Vault-Lauf leben im Halter des Kits (`createPromptPanelHost`) und
 // überstehen das Schließen der Ansicht. Die Ansicht (`./view`) zeichnet nur.
 //
@@ -14,6 +14,8 @@ import { resolveAcceptStrings } from "../../../kit-obsidian/panel-accept-strings
 import { captureSelection } from "../../../kit-obsidian/capture-selection";
 import { createInNoteReview } from "../../../kit-obsidian/in-note-review";
 import { confirmAction } from "../../../kit-obsidian/confirm";
+import { openPluginSettings } from "../../../kit-obsidian/plugin-settings";
+import { createSignal } from "../../../kit/typed-emitter";
 import { copyToClipboard } from "../../../kit-obsidian/clipboard";
 import { mainMarkdownView } from "../../../kit-obsidian/main-markdown-view";
 import { statusBarEnabled } from "../../../kit-obsidian/status-bar-item";
@@ -138,7 +140,7 @@ export class TransmuteDesk {
   private marked: string | null = null;
   /** Die Diagnose ist ohne Antwort geblieben: die Statuszeile bekommt den Fehler, sobald der Lauf zu ist (der Rahmen meldet ihn sonst als Erfolg, die Runde muss ihn aber behalten). */
   private failure: string | null = null;
-  private readonly listeners = new Set<(change: DeskChange) => void>();
+  private readonly changes = createSignal<DeskChange>({ onListenerError: (e) => { console.warn("transmute: listener failed", e); } });
 
   constructor(private readonly o: TransmuteDeskOptions) {
     const inner = createPromptPanelHost<RuleSession>(
@@ -192,19 +194,18 @@ export class TransmuteDesk {
   }
 
   onChange(listener: (change: DeskChange) => void): () => void {
-    this.listeners.add(listener);
-    return () => { this.listeners.delete(listener); };
+    return this.changes.on(listener);
   }
 
   private changed(change: DeskChange): void {
-    for (const l of this.listeners) l(change);
+    this.changes.emit(change);
   }
 
   /** Meldet das Plugin beim Entladen: Lauf abbrechen, Statusleiste abhängen, Pause schließen. */
   destroy(): void {
     this.panelHost.destroy();
     this.macrotask.close();
-    this.listeners.clear();
+    this.changes.clear();
   }
 
   private stepOptions(): StepOptions {
@@ -266,9 +267,7 @@ export class TransmuteDesk {
   }
 
   private openSettings(): void {
-    const setting = (this.app as App & { setting?: { open(): void; openTabById(id: string): void } }).setting;
-    setting?.open();
-    setting?.openTabById(this.o.plugin.manifest.id);
+    openPluginSettings(this.app, this.o.plugin.manifest.id);
   }
 
   // ── Ziel und Textstand ─────────────────────────────────────────────────────

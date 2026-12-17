@@ -1,4 +1,4 @@
-// vendored from code-kit@0.124.0, src/ts/pure/regex-compile.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.127.2, src/ts/pure/regex-compile.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Origin: obsidian-plugins `obsidian-kit/src/apps/transmute/core/regex/compile.ts` (with `RuleProblem` and the rule type of `core/types.ts`), moved for the
 // second user (the pseudonymizer). The code is the original's; the rule type became the structural minimum `RegexRule` / `ReplacementRule` (the original's
 // `RuleDraft` has `explanation` on top and is assignable as it is). The compiling itself and the risk guard are `user-regex`; what is here is what a caller
@@ -54,7 +54,7 @@ export type CompileOptions = {
 };
 
 /**
- * Compiles the rule with `compileUserRegex` (flags, then risk, then syntax) and the flags of `effectiveFlags`.
+ * Compiles the rule with `compileUserRegex` (flags, then syntax, then risk) and the flags of `effectiveFlags`.
  *
  * The normalizing of `effectiveFlags` drops unknown characters, so they are checked here first; otherwise `gz` would pass as `g`. A flag given twice is
  * no longer twice after `effectiveFlags`. An empty pattern, which `compileUserRegex` answers with `empty`, is a `syntax` problem here: run as it is it
@@ -62,7 +62,8 @@ export type CompileOptions = {
  */
 export function compileRule(rule: RegexRule, opts: CompileOptions = {}): CompileResult {
   for (const flag of rule.flags) {
-    if (!FLAG_ORDER.includes(flag)) return { ok: false, kind: "flags", message: flag };
+    // `y` too: every caller of this module shows ALL matches, and a sticky pattern finds only one at the start.
+    if (flag === "y" || !FLAG_ORDER.includes(flag)) return { ok: false, kind: "flags", message: flag };
   }
   // The release applies to the risk veto only, on purpose (`compileUserRegex` does the same). Syntax and flags are nothing to weigh, they cannot run.
   const res = compileUserRegex(rule.regex, effectiveFlags(rule.flags), opts);

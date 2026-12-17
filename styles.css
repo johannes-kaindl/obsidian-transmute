@@ -1,4 +1,4 @@
-/* Transmute — styles. Kopie der Kit-Konstante TRANSMUTE_CSS (obsidian-kit 0.153.0, src/apps/transmute/styles.ts); nicht hier aendern, sondern im Kit, dann `npm run styles`. */
+/* Transmute — styles. Kopie der Kit-Konstante TRANSMUTE_CSS (obsidian-kit 0.158.0, src/apps/transmute/styles.ts); nicht hier aendern, sondern im Kit, dann `npm run styles`. */
 /* Nur Theme-CSS-Variablen (UI-STANDARD). Kein Styling auf .setting-item*, kein !important. */
 
 .transmute-panel {
@@ -58,11 +58,13 @@
   color: var(--text-muted);
 }
 
-.transmute-link {
+/* button. davor: Obsidians button-Stil (Hintergrund, Rahmen, Höhe) schlägt die reine Klasse in der Seitenleiste und im Einstellungs-Tab. */
+button.transmute-link {
   background: none;
   border: none;
   box-shadow: none;
   padding: 0;
+  height: auto;
   color: var(--text-accent);
   cursor: pointer;
   font-size: var(--font-smaller);
@@ -198,9 +200,9 @@
   font-size: var(--font-smaller);
 }
 
-.transmute-manual-link {
+button.transmute-manual-link {
   display: block;
-  margin-top: var(--size-2-2);
+  margin-top: var(--size-4-2);
 }
 
 /* Tab „Bibliothek": Listen-Zeile vertikal (UI-STANDARD §8) — Name und Muster links, Knopf rechts. */
@@ -290,11 +292,6 @@
   margin-top: var(--size-2-2);
   color: var(--text-muted);
   font-size: var(--font-smaller);
-}
-
-.transmute-manual-link {
-  display: block;
-  margin-top: var(--size-2-2);
 }
 
 .transmute-preset-btn {
@@ -1189,6 +1186,7 @@ button.okit-hub-more.is-hidden { display: none; }
   gap: var(--size-4-2);
 }
 
+.okit-review-select { display: flex; align-items: center; gap: var(--size-4-2); min-height: var(--size-4-12); }
 .okit-review-owner-select {
   flex: 1 1 auto;
   min-height: calc(var(--size-4-10) + var(--size-4-1));

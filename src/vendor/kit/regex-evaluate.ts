@@ -1,11 +1,11 @@
-// vendored from code-kit@0.124.0, src/ts/pure/regex-evaluate.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.127.2, src/ts/pure/regex-evaluate.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Origin: obsidian-plugins `obsidian-kit/src/apps/transmute/core/regex/evaluate.ts`, moved for the second user (the pseudonymizer). The code is the
 // original's.
 import { compileRule, isMultilinePattern, type ReplacementRule, type RuleProblem } from "./regex-compile";
 import { runRule, type RegexHit } from "./regex-execute";
 
-/** `ignoreTrailingCr`: see `ExecuteOptions`. */
-export type EvalOptions = { budgetMs: number; now: () => number; maxHits: number; ignoreTrailingCr?: boolean };
+/** `ignoreTrailingCr` and `maxLineChars`: see `ExecuteOptions`. */
+export type EvalOptions = { budgetMs: number; now: () => number; maxHits: number; ignoreTrailingCr?: boolean; maxLineChars?: number };
 
 export type EvalResult = { kind: "ok"; hits: RegexHit[]; timedOutAtLine: number | null } | RuleProblem;
 

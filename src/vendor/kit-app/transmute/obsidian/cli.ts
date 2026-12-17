@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.153.0, src/apps/transmute/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.158.0, src/apps/transmute/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The plugin's actions at the Obsidian CLI (`transmute:<name>`), under the contract of the kit (`cli-actions`).
 // Every action only reads. The plugin promises that you review every match before anything is written, so the command line has previews
 // and no action that applies a rule: applying stays in the panel. Each action translates parameters into the call the panel makes and the
@@ -14,7 +14,7 @@ import { clipContext } from "../../../kit/clip-context";
 import { runOverFiles, type FileHits } from "../../../kit/file-run";
 import { machineReadText } from "../../../kit/machine-read";
 import { createMacrotaskPause } from "../../../kit/macrotask-pause";
-import { CliActionError, cliNumberParam, cliStateText, type CliOutcome } from "../../../kit/cli-contract";
+import { CliActionError, cliCount, cliNumberParam, cliStateText, cliTextParam, type CliOutcome } from "../../../kit/cli-contract";
 import { cliTargetLabel, cliTargetNote, type CliAction, type CliCall } from "../../../kit-obsidian/cli-actions";
 import { listCandidates, makeReader } from "./vault-io";
 
@@ -32,7 +32,6 @@ export function cliState(s: TransmuteSettings): Record<string, unknown> {
   };
 }
 
-const plural = (n: number, word: string, many = `${word}s`): string => `${n} ${n === 1 ? word : many}`;
 const shownOf = (shown: number, total: number): string => (shown < total ? ` (showing ${shown}; raise limit= for more)` : "");
 
 function listRules(settings: TransmuteSettings, call: CliCall): CliOutcome {
@@ -40,20 +39,11 @@ function listRules(settings: TransmuteSettings, call: CliCall): CliOutcome {
   const rules = settings.presets.slice(0, limit).map((p) => ({ id: p.id, name: p.name, regex: p.regex, flags: p.flags, replacement: p.replacement }));
   const total = settings.presets.length;
   return {
-    summary: `${plural(total, "saved rule")}${shownOf(rules.length, total)}.`,
+    summary: `${cliCount(total, "saved rule")}${shownOf(rules.length, total)}.`,
     details: rules.map((r) => `${r.id}: ${r.name === "" ? "(no name)" : r.name} /${r.regex}/${r.flags} -> ${JSON.stringify(r.replacement)}`),
     effect: "none",
     data: { count: total, rules },
   };
-}
-
-/** A value parameter that may be left out, but not given empty: an empty filter would silently be none. */
-function filterValue(call: CliCall, name: string): string | null {
-  const raw = call.values[name];
-  if (raw === undefined) return null;
-  const value = raw.trim();
-  if (value === "") throw new CliActionError("usage", `parameter "${name}" is empty`, "Leave it out to not filter by it.");
-  return value;
 }
 
 type Scope = {
@@ -69,9 +59,11 @@ function scopeOf(app: App, call: CliCall): Scope {
   const target = call.target;
   const recursive = call.flags["no-subfolders"] !== true;
   if (!recursive && target?.kind !== "folder") throw new CliActionError("usage", "no-subfolders needs a folder", "Give folder= as well.");
-  const tag = filterValue(call, "tag");
-  const key = filterValue(call, "field");
-  const value = filterValue(call, "field-value");
+  // An empty filter would silently be none, so the kit refuses it.
+  const filterValue = (name: string): string | null => cliTextParam(call.values, name, { hint: "Leave it out to not filter by it." }) ?? null;
+  const tag = filterValue("tag");
+  const key = filterValue("field");
+  const value = filterValue("field-value");
   if ((key === null) !== (value === null)) throw new CliActionError("usage", "field= and field-value= only work together", "Give both, the property and the value it has.");
   const paths = listCandidates(app, {
     folder: target?.kind === "folder" ? (target.folder.isRoot() ? "" : target.folder.path) : null,
@@ -90,7 +82,7 @@ function candidates(app: App, call: CliCall): CliOutcome {
   const found = scopeOf(app, call);
   const notes = found.paths.slice(0, limit);
   return {
-    summary: `${found.paths.length} of ${plural(found.vaultNotes, "note")} are in scope: ${found.words}${shownOf(notes.length, found.paths.length)}.`,
+    summary: `${found.paths.length} of ${cliCount(found.vaultNotes, "note")} are in scope: ${found.words}${shownOf(notes.length, found.paths.length)}.`,
     details: notes,
     effect: "none",
     data: { count: found.paths.length, vault_notes: found.vaultNotes, notes },
@@ -160,7 +152,7 @@ async function previewRule(
   const stoppedAt = version.timedOutAtLine === null ? null : version.timedOutAtLine + 1;
   const incomplete = stoppedAt === null ? "" : `; the time budget ran out at line ${stoppedAt}, the list is incomplete`;
   return {
-    summary: `${plural(total, "match", "matches")} of /${version.rule.regex}/${flags} in ${file.path}${shownOf(hits.length, total)}${incomplete}. Nothing was written.`,
+    summary: `${cliCount(total, "match", "matches")} of /${version.rule.regex}/${flags} in ${file.path}${shownOf(hits.length, total)}${incomplete}. Nothing was written.`,
     details: hits.map((h) => `${h.line === null ? `offset ${h.offset}` : `line ${h.line}`}: ${JSON.stringify(h.match)} -> ${JSON.stringify(h.replacement)}`
       + ` in ${JSON.stringify(`${h.lead}${h.match}${h.lag}`)}`),
     effect: "none",
@@ -227,12 +219,12 @@ async function previewVault(settings: TransmuteSettings, call: CliCall): Promise
   ];
   const remarks = [
     cut.length === 0 ? "" : ` (showing ${cut.join(", ")})`,
-    gaps.length === 0 ? "" : `; ${plural(gaps.length, "note")} could not be searched completely, the count is incomplete`,
-    run.unreadable.length === 0 ? "" : `; ${plural(run.unreadable.length, "note")} could not be read`,
+    gaps.length === 0 ? "" : `; ${cliCount(gaps.length, "note")} could not be searched completely, the count is incomplete`,
+    run.unreadable.length === 0 ? "" : `; ${cliCount(run.unreadable.length, "note")} could not be read`,
   ].join("");
   return {
-    summary: `${plural(run.totalHits, "match", "matches")} of /${version.rule.regex}/${flags} in ${plural(run.files.length, "note")}, `
-      + `${run.scanned} of ${plural(scope.vaultNotes, "note")} searched: ${scope.words}${remarks}. Nothing was written.`,
+    summary: `${cliCount(run.totalHits, "match", "matches")} of /${version.rule.regex}/${flags} in ${cliCount(run.files.length, "note")}, `
+      + `${run.scanned} of ${cliCount(scope.vaultNotes, "note")} searched: ${scope.words}${remarks}. Nothing was written.`,
     details: [
       ...gaps.slice(0, fileLimit).map((g) => `${g.path}: incomplete, ${g.reason === "too-many" ? `more than ${MAX_HITS} matches` : `time budget ran out at line ${g.stopped_at_line}`}`),
       ...run.unreadable.slice(0, fileLimit).map((path) => `${path}: cannot be read`),

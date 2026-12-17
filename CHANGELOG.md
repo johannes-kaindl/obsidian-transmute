@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- The saved-rules explanation line now shows in settings; link-style buttons ("or write the pattern yourself", "save as preset") no longer render as grey buttons and have more spacing.
+
 ## [0.28.0] — 2026-12-13
 
 ### Added

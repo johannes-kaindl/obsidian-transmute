@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.153.0, src/obsidian/critic-review-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.158.0, src/obsidian/critic-review-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // „In der Notiz prüfen“ (Welle 42, K-C, Design Runde A, F4 und F6): eine Karte je CriticMarkup-Änderung und je Kommentarfaden der aktiven Notiz, jede einzeln annehmen, ablehnen, kommentieren.
 //
 // Herkunft: diachronic `src/obsidian/review-panel.ts` (ins Kit gezogen unter `src/apps/diachronic/`, in Welle 42 zum Baustein gehoben; die App benutzt ihn selbst). Der Kern (Marken lesen,
@@ -11,7 +11,7 @@
 // - **Fremder Inhalt:** Notiztext und Kommentare erscheinen nur als Text (`review-list`, `redline` über `textContent`), nie als gerendertes Markdown.
 // - **Neu zeichnen** ist Sache des Aufrufers (`refresh` bei Dateiwechsel und Änderung); `critic-review-view` verdrahtet das samt Editor-Marken und Warnung beim Tippen.
 
-import { MarkdownView, Notice, type App, type Editor, type TFile } from "obsidian";
+import { Notice, type App, type Editor, type TFile } from "obsidian";
 import { criticReview, isForeignReviewId, reviewAuthorSlot, type CriticReview, type ReviewEdit, type ReviewModel, type ReviewPlace } from "../kit/critic-review";
 import { editAtomic, readNoteText, sameNoteText } from "../kit/note-edit";
 import { confirmAction } from "./confirm";
@@ -21,7 +21,7 @@ import type { HubPanel } from "./hub";
 import { mainMarkdownView } from "./main-markdown-view";
 import { promptText } from "./prompt-text";
 import { buildReviewList, type ReviewAction } from "./review-list";
-import { obsidianWritePorts } from "./write-ports";
+import { obsidianWritePorts, sourceEditor } from "./write-ports";
 import { errorMessage } from "../kit/error-message";
 
 const DEFAULT_RADIUS = 40;
@@ -81,11 +81,7 @@ export function noteReviewSource(app: App, file: TFile, opts: { pluginId: string
 function mainSourceEditor(app: App, path: string): Editor | null {
   const main = mainMarkdownView(app, { firstLeaf: true });
   if (main && main.file.path === path && main.editor) return main.editor;
-  for (const leaf of app.workspace.getLeavesOfType("markdown")) {
-    const view = leaf.view;
-    if (view instanceof MarkdownView && view.file?.path === path && view.getMode() === "source") return view.editor;
-  }
-  return null;
+  return sourceEditor(app, path);
 }
 
 /** Warum eine Notiz hier nicht geprüft werden kann, mit einem möglichen Ausweg. */

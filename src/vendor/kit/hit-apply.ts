@@ -1,4 +1,4 @@
-// vendored from code-kit@0.124.0, src/ts/pure/hit-apply.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.127.2, src/ts/pure/hit-apply.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Origin: obsidian-plugins `obsidian-kit/src/apps/transmute/core/vault/apply.ts`, moved for the second user (the pseudonymizer). The code is the
 // original's, but for the refusal of overlapping hits.
 import type { RegexHit } from "./regex-execute";
