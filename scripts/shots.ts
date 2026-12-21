@@ -26,9 +26,9 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { attachTo, bereiteInstanzVor, closeExtraLeaves, openExisting, pollUntil, requireVisible, schliesseEinstellungen, setAppConfig, setPluginSetting, type Cdp } from "../../tools/obsidian-cdp/cdp.js";
-import { boxAround, boxOf, capture, setWindowSize, writeShot } from "../../tools/obsidian-cdp/shot.js";
-import { buildVault, stagingVaultDir } from "../../tools/obsidian-cdp/vault.js";
+import { attachTo, bereiteInstanzVor, closeExtraLeaves, openExisting, pollUntil, requireVisible, schliesseEinstellungen, setAppConfig, setPluginSetting, type Cdp } from "../../../tools/obsidian-cdp/cdp.js";
+import { boxAround, boxOf, capture, setWindowSize, writeShot } from "../../../tools/obsidian-cdp/shot.js";
+import { buildVault, stagingVaultDir } from "../../../tools/obsidian-cdp/vault.js";
 
 const PLUGIN_ID = "transmute";
 const VIEW_TYPE = "transmute-panel";
