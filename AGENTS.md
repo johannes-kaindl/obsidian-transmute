@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Orientierung für KI-Agenten (Claude Code, Codex, …) und Mitwirkende an diesem Repository. Workspace-weite Standards (comply-or-explain): siehe [`../../../workspace/_docs/CONVENTIONS.md`](../../../workspace/_docs/CONVENTIONS.md).
+Orientierung für KI-Agenten (Claude Code, Codex, …) und Mitwirkende an diesem Repository. Workspace-weite Standards (comply-or-explain): siehe [`../../workspace/_docs/CONVENTIONS.md`](../../workspace/_docs/CONVENTIONS.md).
 
 **Profil:** `ts-node` · `obsidian-plugin`.
 
@@ -28,7 +28,7 @@ Orientierung für KI-Agenten (Claude Code, Codex, …) und Mitwirkende an diesem
 - **Der Code liegt im Kit (seit Welle 42).** Im Plugin steht nur `src/main.ts` (ruft `mountTransmute`); die App ist `obsidian-kit/src/apps/transmute/` samt Tests (`tests/apps/transmute/`) und hier nach `src/vendor/kit-app/transmute/` vendort. Fachänderungen: im Kit ändern und testen, Tag, Pin in `tools/kit-sync.json`, `sh tools/sync-kit.sh && npm run styles && npm run gate`. `styles.css` ist erzeugt, nie von Hand ändern.
 - **PROF-OBS-03/04 — reiner Kern ohne `obsidian`-Import.** Alles, was Regex, Diff, Scope-Auswahl, Prompt-Bau und Antwort-Parsing macht, gehört in `core/` der App und ist in Node ohne DOM-Mock testbar. Nur `obsidian/` und `main.ts` importieren `obsidian`. `check:pure` misst die vendorte Kopie.
 - **Safety ist Architektur, nicht Feature:** Catastrophic-Backtracking-Guard mit hartem Timeout pro Regex-Ausführung · Warnschwelle vor vault-weiten Änderungen (konfigurierbar, „betrifft 340 Dateien — sicher?") · Snapshot der betroffenen Dateien vor jeder Anwendung nach `<configDir>/plugins/transmute/snapshots/<Zeitstempel>/`.
-- **Vendored Kit-Module** unter `src/vendor/` nie von Hand ändern; vendort wird mit `node ../../tools/kit-sync/kit-sync.mjs` (Pins und Liste in `tools/kit-sync.json`).
+- **Vendored Kit-Module** unter `src/vendor/` nie von Hand ändern; vendort wird mit `node ../tools/kit-sync/kit-sync.mjs` (Pins und Liste in `tools/kit-sync.json`).
 
 ## Commands
 
@@ -42,7 +42,7 @@ npm run styles                    # styles.css aus TRANSMUTE_CSS der vendorten A
 npm run gate                      # lint + alle Typechecks + test + check:pure + build
 npm run smoke:gui -- --port <port>   # GUI-Smoke gegen eine Zweitinstanz (Rezept im Kopf von scripts/gui-smoke.ts)
 npm run lab:diagnose              # Diagnose-Lab gegen den lokalen Endpoint (scripts/diagnose-lab.ts)
-npm run release / version-bump / preflight   # delegieren ans zentrale ../../tools/release/ (Dach)
+npm run release / version-bump / preflight   # delegieren ans zentrale ../tools/release/ (Dach)
 ```
 
 ## Conventions
@@ -68,11 +68,11 @@ npm run release / version-bump / preflight   # delegieren ans zentrale ../../too
 - Bevor du den vault-weiten Lauf, Snapshot, Drift-Schutz oder die UI-Freigabe änderst: `.claude/rules/vault-lauf.md`.
 - Vor Änderungen am Aufbau (Verzeichnisse, Schichten, Struktur-Vertrag zum Modell): `docs/internal/architecture.md`.
 - Bevor du eine Altentscheidung übernimmst (Kit-first-Befund, Modellagnostik, Lizenz, Release): `docs/internal/decisions.md`.
-- Vor einem GUI-Smoke: `docs/SMOKE.md`; Obsidian-Instanz, Lock, Treiber und Staging-Vaults stehen als Pfadregeln im Dach unter `../../.claude/rules/`.
+- Vor einem GUI-Smoke: `docs/SMOKE.md`; Obsidian-Instanz, Lock, Treiber und Staging-Vaults stehen als Pfadregeln im Dach unter `../.claude/rules/`.
 
 ## Memory
 
-- **Cockpit:** `$VAULT/25_Coding/obsidian-plugins/obsidian-transmute/` (Stand, Tasks, Session-Log, Entscheidungen — mnemetisches Substrat/SSOT). **SDD-Artefakte (Spec/Plan) liegen dort unter `_SDD/`, nicht im Repo** (CORE-META-14) — das Repo behält die verdichtete Design-Essenz in `docs/internal/` und im CHANGELOG.
+- **Cockpit:** `$VAULT/25_Coding/obsidian-transmute/` (Stand, Tasks, Session-Log, Entscheidungen — mnemetisches Substrat/SSOT). **SDD-Artefakte (Spec/Plan) liegen dort unter `_SDD/`, nicht im Repo** (CORE-META-14) — das Repo behält die verdichtete Design-Essenz in `docs/internal/` und im CHANGELOG.
 
 ## UI-Abweichungen
 

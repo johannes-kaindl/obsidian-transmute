@@ -24,7 +24,7 @@
  * npm run build && OBSIDIAN_PLUGIN_DIR="$STAGING_VAULTS_DIR/obsidian-transmute/.obsidian/plugins/transmute" npm run deploy
  * export REPO=obsidian-transmute PORT=<port> OHNE_SETUP=1 \
  *   && python3 ~/.claude/hooks/obsidian-cdp-lock.py acquire --label obsidian-transmute --intent "GUI-Smoke" --exclusive focus --port <port> --ttl 900 \
- *   && ../../tools/obsidian-cdp/messlauf.sh
+ *   && ../tools/obsidian-cdp/messlauf.sh
  * ```
  *
  * Vertrauensdialog, Restricted Mode und Aktivierung erledigt `bereiteInstanzVor` im Treiber.
@@ -40,14 +40,14 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { attachTo, beimAbbruch, bereiteInstanzVor, Cdp, clearNotices, entferneFakeManager, installFakeManager, closeExtraLeaves, istAbgebrochen, klicke, notices, oeffneBereich, oeffnePluginEinstellungen, pollUntil, releaseAlwaysOnTop, requireVisible, schliesseEinstellungen, setPluginSetting }
-  from "../../../tools/obsidian-cdp/cdp.js";
-import { fakeManagerAendereMit as fakeManagerAendere, type FakeEndpunkt } from "../../../tools/obsidian-cdp/fake-manager.js";
-import { boxOf, capture } from "../../../tools/obsidian-cdp/shot.js";
-import { startLlmStub } from "../../../tools/obsidian-cdp/llm-stub.js";
-import { createBilanz, parseArgs, runDriver, Vorbedingung } from "../../../tools/obsidian-cdp/bilanz.js";
-import { gegenprobeErreichbarkeit, gegenprobeFokus, messeErreichbarkeit, messeFokusErhalt, mitHoehe, zeichnePflicht } from "../../../tools/obsidian-cdp/pflichtpunkte.js";
-import { requireEigenerBuild } from "../../../tools/obsidian-cdp/vault.js";
-import { lehneLaunchAb } from "../../../tools/obsidian-cdp/zweitinstanz.js";
+  from "../../tools/obsidian-cdp/cdp.js";
+import { fakeManagerAendereMit as fakeManagerAendere, type FakeEndpunkt } from "../../tools/obsidian-cdp/fake-manager.js";
+import { boxOf, capture } from "../../tools/obsidian-cdp/shot.js";
+import { startLlmStub } from "../../tools/obsidian-cdp/llm-stub.js";
+import { createBilanz, parseArgs, runDriver, Vorbedingung } from "../../tools/obsidian-cdp/bilanz.js";
+import { gegenprobeErreichbarkeit, gegenprobeFokus, messeErreichbarkeit, messeFokusErhalt, mitHoehe, zeichnePflicht } from "../../tools/obsidian-cdp/pflichtpunkte.js";
+import { requireEigenerBuild } from "../../tools/obsidian-cdp/vault.js";
+import { lehneLaunchAb } from "../../tools/obsidian-cdp/zweitinstanz.js";
 import { LAB_API_VERSION } from "../src/vendor/kit-obsidian/lab-client";
 
 const PLUGIN_ID = "transmute";
