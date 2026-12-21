@@ -10,7 +10,7 @@ Die Sondierung vom 2026-07-25 war ungewöhnlich ertragreich: fast der gesamte LL
 - **Aus Nachbar-Plugins übernommen:** Endpoint-Zeilen-Editor + pure Editor-Model (`yijing-oracle`), EndpointResolver/Probe/Modell-Liste (`vim-dojo`), Chat-Response-Auswertung (`vault-crews`), `raceTimeout` (`local-image-generator`, heute im Kit als `withTimeout`), Inline-`eslint-disable`-Gate (`markdown-presentation`), `debrief-lab`-Muster für Prompt-Tuning (`vim-dojo`).
 - **Neu gebaut (kein Vorbild im Ökosystem):** NL→Regex-Prompt + Antwort-Validierung · Regex-Ausführung mit Backtracking-Guard (`evaluate()`) · Scope-Auflösung · Snapshot/Undo.
 
-Die vollständige Sondierung (Quellen-Abwägungen, Registry-Zähler, Gotcha-Herleitungen) liegt im Cockpit (`$VAULT/25_Coding/obsidian-transmute/`). Für neue Vorhaben gilt weiterhin: erst Kit-first (`../AGENTS.md` + `../REGISTRY.md`), dann bauen.
+Die vollständige Sondierung (Quellen-Abwägungen, Registry-Zähler, Gotcha-Herleitungen) liegt im Cockpit (`$VAULT/25_Coding/obsidian-plugins/obsidian-transmute/`). Für neue Vorhaben gilt weiterhin: erst Kit-first (`../AGENTS.md` + `../REGISTRY.md`), dann bauen.
 
 ## Abgrenzung nach außen
 
