@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.29.0] — 2026-12-22
+
 ### Added
 
 - Warning mark in the settings when endpoint or model is missing; docs for reviewing in the note and saving rules.
