@@ -37,6 +37,8 @@ Transmute schließt eine Lücke, die Obsidian offen lässt: Die eingebaute Suche
 6. Nicht ganz richtig? Eine Anschluss-Anweisung im Nachschärf-Feld eintippen (z. B. *„aber nicht in Codeblöcken"*) und **„Nachschärfen"** klicken — das Modell sieht die vorherigen Runden und die tatsächlich erzeugten Treffer.
 7. **„Anwenden“** klicken und den Dialog **„Änderungen prüfen“** bestätigen; einzelne Änderungen lassen sich dort noch ablehnen. Die angenommenen werden geschrieben und landen in Obsidians normalem Undo-Stack — **Cmd+Z** macht sie in einem Schritt rückgängig.
 
+   Lieber in der Notiz selbst entscheiden? Unter **Einstellungen → Transmute → „Änderungen prüfen“** auf **„In der Notiz“** stellen: „Anwenden“ schreibt die Änderungen als Markierungen, und **„Änderungen in dieser Notiz prüfen“** zeigt je Änderung eine Karte. Eine Regel, die funktioniert hat, lässt sich darunter mit **„In der Bibliothek speichern“** behalten.
+
 ### Konfiguration
 
 **Einstellungen → Community-Plugins → Transmute** öffnen. Die Einstellungen sind unter **„Connection"** und **„Behaviour"** gruppiert.
