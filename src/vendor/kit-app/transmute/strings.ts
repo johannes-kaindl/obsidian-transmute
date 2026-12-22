@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.158.0, src/apps/transmute/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.0, src/apps/transmute/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Transmute — UI-Texte (EN kanonisch, DE Uebersetzung; Kit-Konvention `…_STRINGS_EN/DE`). Aus obsidian-transmute `src/core/i18n/strings.ts` gehoben (Welle 42); registriert werden sie von `mountTransmute`.
 export const TRANSMUTE_STRINGS_EN = {
   "view.title": "Search and replace",
@@ -190,6 +190,8 @@ export const TRANSMUTE_STRINGS_EN = {
   "error.shortcut.error": "The Apple Intelligence shortcut failed: {0}",
   "set.scopeDesc": "Which part of the note a new rule starts with.",
   "set.sampleCharsDesc": "How much of the text is sent along so the model can see what it is matching.",
+  "set.noEndpointSet": "No endpoint set up",
+  "set.noModelSet": "No model chosen",
   "set.budgetMsDesc": "A pattern that runs longer than this is stopped, and the matches found so far are shown.",
 } as const;
 
@@ -383,6 +385,8 @@ export const TRANSMUTE_STRINGS_DE = {
   "error.shortcut.error": "Der Apple-Intelligence-Kurzbefehl ist fehlgeschlagen: {0}",
   "set.scopeDesc": "Mit welchem Teil der Notiz eine neue Regel startet.",
   "set.sampleCharsDesc": "Wie viel Text mitgeschickt wird, damit das Modell sieht, worauf es trifft.",
+  "set.noEndpointSet": "Kein Endpunkt eingerichtet",
+  "set.noModelSet": "Kein Modell gewählt",
   "set.budgetMsDesc": "Ein Muster, das länger läuft, wird abgebrochen; die bis dahin gefundenen Treffer werden angezeigt.",
 } as const;
 

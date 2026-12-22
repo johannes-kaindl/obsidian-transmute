@@ -90,7 +90,7 @@ const nodeClock = {
 
 /** Modell-Liste per fetch (das Plugin laedt sie ueber die Verbindung, die es ohne Obsidian nicht gibt). */
 async function listModels(endpoint: string, apiKey: string | undefined): Promise<string[]> {
-  const res = await fetch(`${normalizeEndpoint(endpoint)}/v1/models`, { headers: authHeaders(apiKey), signal: AbortSignal.timeout(180000) });
+  const res = await fetch(`${normalizeEndpoint(endpoint)}/v1/models`, { headers: authHeaders(apiKey, { url: endpoint }), signal: AbortSignal.timeout(180000) });
   if (!res.ok) return [];
   try {
     return extractModelIds(JSON.parse(await res.text()));

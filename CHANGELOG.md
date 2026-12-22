@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- Warning mark in the settings when endpoint or model is missing; docs for reviewing in the note and saving rules.
+
+### Changed
+
+- The plugin is built with obsidian-kit 0.161.0 and code-kit 0.131.0.
+
 ## [0.28.1] — 2026-12-17
 
 ### Fixed

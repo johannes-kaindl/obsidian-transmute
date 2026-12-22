@@ -1,7 +1,9 @@
-// vendored from obsidian-kit@0.158.0, src/apps/transmute/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.0, src/apps/transmute/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { changeReviewSettingDefinition } from "../../../kit-obsidian/change-review";
 import { App, PluginSettingTab, Setting, type Plugin, type SettingDefinitionItem } from "obsidian";
 import type { LlmConnection } from "../../../kit-obsidian/llm-connection";
+import { connectionGap } from "../../../kit-obsidian/connection-gap";
+import type { EndpointSourceResult } from "../../../kit/endpoint-source";
 import { DEFAULT_SETTINGS, type PresetDef, type ScopeKind, type TransmuteSettings } from "../core/settings";
 import { getLang, t } from "../../../kit/i18n";
 import { settingBodyHost } from "../../../kit-obsidian/setting-body-host";
@@ -17,6 +19,8 @@ import { replacementLabel } from "./view-render";
 export interface TransmuteSettingsHost {
   settings: TransmuteSettings;
   llm: LlmConnection;
+  /** Letzte Auflösung der Verbindung, `null` vor der ersten. */
+  resolution: EndpointSourceResult | null;
   saveSettings(): Promise<void>;
   /** Der Schalter „Statusleiste“ wurde umgelegt (Eintrag anlegen oder abhängen). */
   setStatusBar?(on: boolean): void;
@@ -128,6 +132,12 @@ export class TransmuteSettingTab extends PluginSettingTab {
       {
         // Die Verbindung zeichnet sich selbst (Endpunkte, Modell, Anfrage); eigener Host, weil sie ihren Container bei jedem Neuzeichnen leert.
         kind: "connection",
+        // Spec E4: Warnzeichen nur, wo Endpunkt oder Modell fehlt.
+        status: () => (this.gap() === null ? null : "warning"),
+        displayValue: () => {
+          const gap = this.gap();
+          return gap === null ? "" : t(gap === "endpoint" ? "set.noEndpointSet" : "set.noModelSet");
+        },
         items: [rawSettingItem({ render: (setting: Setting) => this.renderConnection(setting) })],
       },
       {
@@ -140,12 +150,19 @@ export class TransmuteSettingTab extends PluginSettingTab {
     ];
   }
 
+  private gap(): ReturnType<typeof connectionGap> {
+    return connectionGap(this.app, this.owner.settings.endpoints, this.owner.resolution);
+  }
+
   /** Gibt den Abbau zurueck: der Host ruft ihn bei update(), Tabwechsel und Schliessen. */
   private renderConnection(setting: Setting): () => void {
     const host = settingBodyHost(setting);
     // Zwei Geschwister: die Verbindung leert ihren Container bei jedem Neuzeichnen, der Hinweis darf das nicht verlieren.
     const connectionEl = host.createDiv({ cls: "transmute-connection" });
     const hintEl = host.createDiv({ cls: "transmute-connection-hint" });
+    // Die offene Seite zieht Warnzeile und Kurzwert nach, sobald sich der Stand aendert.
+    const drawn = this.gap();
+    const unsubscribe = this.owner.llm.subscribe(() => { if (this.gap() !== drawn) refreshSettingsTab(this); });
     this.owner.llm.renderSettings(connectionEl, { lang: getLang() });
     // Der Kurzbefehl-Hinweis haengt an der aufgeloesten Quelle (asynchron, die Verbindung merkt sie sich) und folgt
     // einer Wahl im offenen Tab: die Verbindung zeichnet ihren Container nach jeder Wahl neu, daran haengt der Beobachter.
@@ -162,6 +179,7 @@ export class TransmuteSettingTab extends PluginSettingTab {
     observer?.observe(connectionEl, { childList: true });
     return () => {
       gone = true;
+      unsubscribe();
       observer?.disconnect();
     };
   }

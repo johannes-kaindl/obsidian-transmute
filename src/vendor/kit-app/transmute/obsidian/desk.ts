@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.158.0, src/apps/transmute/obsidian/desk.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.0, src/apps/transmute/obsidian/desk.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Stand hinter dem Fenster „Suchen und Ersetzen“ (Welle 42, Auftrags-Fenster Etappe 5): Sitzung, Lauf, Schreibwege und der Vault-Lauf leben im Halter des Kits (`createPromptPanelHost`) und
 // überstehen das Schließen der Ansicht. Die Ansicht (`./view`) zeichnet nur.
 //
@@ -52,6 +52,8 @@ import { allTags, listCandidates, makeReader, writeSelected } from "./vault-io";
 import { notTextMessage } from "./vault-render";
 import { problemText } from "./view-render";
 import type { VaultPanel } from "./view-render";
+import { vaultDirname } from "../../../kit/vault-path";
+import { baseName } from "../../../kit/rel-path";
 
 /** Der gemerkte Textstand einer Sitzung: woran die Regel rechnet (`text`), was das Modell lesen darf (`modelText`) und wie es heißt. */
 export type Pin = { text: string; modelText: string; name: string; baseOffset: number };
@@ -620,8 +622,8 @@ export class TransmuteDesk {
   private folderChoices(): string[] {
     const out = new Set<string>();
     for (const file of this.app.vault.getMarkdownFiles()) {
-      const cut = file.path.lastIndexOf("/");
-      if (cut > 0) out.add(file.path.slice(0, cut));
+      const dir = vaultDirname(file.path);
+      if (dir) out.add(dir);
     }
     return [...out].sort();
   }
@@ -813,7 +815,7 @@ export class TransmuteDesk {
       this.lastSnapshot = run.id;
       this.vault.outcome = {
         // Angezeigt wird der Zeitstempel; der Ordner liegt unter `snapshots/by-run/`.
-        applied: { files: out.written, hits: out.hits, snapshotDir: run.id.slice(run.id.lastIndexOf("/") + 1) },
+        applied: { files: out.written, hits: out.hits, snapshotDir: baseName(run.id) },
         skippedChanged: out.skippedChanged,
         notText,
         unreadable: this.vault.outcome.unreadable,

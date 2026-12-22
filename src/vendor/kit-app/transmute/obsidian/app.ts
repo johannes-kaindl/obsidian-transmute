@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.158.0, src/apps/transmute/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.0, src/apps/transmute/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Transmute — der Ablauf (Welle 42, gehoben aus obsidian-transmute `src/main.ts`): Einstellungen, Verbindung, Halter des Auftrags-Fensters (`./desk`), Panel, Befehle, Ribbon, Einstellungs-Tab, lab-Meldung und die lesenden Befehle am Obsidian-CLI.
 // Kein Leaf-Detach beim Entladen (PROF-OBS-13): Obsidian räumt registrierte Views selbst ab.
 import { Notice, type Plugin, type WorkspaceLeaf } from "obsidian";
@@ -13,6 +13,7 @@ import { redactExchange } from "../../../kit-obsidian/chat-client";
 import { createShortcutsChatTransport } from "../../../kit-obsidian/chat-transport";
 import { createShortcutsBridge, type ShortcutsBridge } from "../../../kit-obsidian/shortcuts-bridge";
 import { logToLab } from "../../../kit-obsidian/lab-client";
+import type { EndpointSourceResult } from "../../../kit/endpoint-source";
 import { cliState, transmuteCliActions } from "./cli";
 import { TransmuteSettingTab, type TransmuteSettingsHost } from "./settings-tab";
 import { TransmuteView, VIEW_TYPE_TRANSMUTE } from "./view";
@@ -35,13 +36,25 @@ export class TransmuteApp {
   /** Bruecke zu Apples on-device-Modell (Kurzbefehl) — im Konsumenten gebaut, der Manager-Vertrag exponiert keine. */
   private shortcutsBridge!: ShortcutsBridge;
   private labMismatchWarned = false;
+  private settingTab: TransmuteSettingTab | null = null;
   /** Halter des Fensters: Sitzung, Lauf und Schreibwege (überleben das Schließen der Ansicht). */
   desk!: TransmuteDesk;
+
+  /** Letzte gemeldete Auflösung der Verbindung, `null` vor der ersten; die Einstellungsseite liest daraus, ob Endpunkt oder Modell fehlt. */
+  resolution: EndpointSourceResult | null = null;
 
   constructor(private readonly plugin: Plugin) {}
 
   get app() { return this.plugin.app; }
   get manifest() { return this.plugin.manifest; }
+
+  /** data.json kam von außen (Sync): derselbe Prüfweg wie beim Start, ohne zu speichern. */
+  reloadSettings(data: Record<string, unknown>): void {
+    this.settings = loadSettings(data);
+    this.llm.invalidate();
+    this.setStatusBar(this.settings.showStatusBar);
+    this.settingTab?.update();
+  }
 
   async load(): Promise<void> {
     const stored: unknown = await this.plugin.loadData();
@@ -70,6 +83,8 @@ export class TransmuteApp {
       // „Am Limit ohne Text“ ist hier eine eigene Fehlerart (error.truncatedEmpty), kein Ergebnis.
       truncated: "error",
       lang: () => getLang(),
+      // Die Einstellungsseite liest die letzte Auflösung: fehlt Endpunkt oder Modell (Spec E4).
+      onResolved: (r) => { this.resolution = r; },
       getSettings: () => ({
         endpoints: this.settings.endpoints,
         choice: this.settings.choice,
@@ -136,7 +151,8 @@ export class TransmuteApp {
     // „In der Notiz prüfen“: die Karten in der Seitenleiste, der Befehl dazu und die Marken im Editor. Entschieden wird dort, auch wenn die Stellung inzwischen zurückgestellt ist.
     registerCriticReview(this.plugin, { strings: () => ({ lang: getLang() === "de" ? "de" : "en" }) });
 
-    this.plugin.addSettingTab(new TransmuteSettingTab(this.app, this.plugin, this));
+    this.settingTab = new TransmuteSettingTab(this.app, this.plugin, this);
+    this.plugin.addSettingTab(this.settingTab);
 
     // Die Befehle am Obsidian-CLI (`transmute:status` und die Aktionen aus `obsidian/cli.ts`), alle nur lesend: angewendet wird im Panel,
     // wo jeder Treffer geprueft wird. Auf einer App ohne diese API geschieht nichts.
@@ -168,7 +184,7 @@ export class TransmuteApp {
     const result = this.toResult(r);
     // Ein abgebrochener Aufruf ist keine Antwort: nichts ans Lab.
     if (!(!r.ok && r.kind === "aborted")) {
-      this.reportToLab({ feature, result, source: r.source, messages, latencyMs: Date.now() - started, turnId, contextPaths: this.currentNotePath() });
+      this.reportToLab({ feature, result, source: r.source, ...(r.params ? { params: r.params } : {}), messages, latencyMs: Date.now() - started, turnId, contextPaths: this.currentNotePath() });
     }
     const noEndpoint = !r.ok && r.kind === "no-endpoint" && r.source.transport !== "shortcuts" && !result.ok ? result.error : undefined;
     return noEndpoint === undefined ? { result } : { result, noEndpoint };
@@ -201,6 +217,7 @@ export class TransmuteApp {
     result: CompleteResult;
     source: LlmResult["source"];
     messages: ChatMessage[];
+    params?: Record<string, unknown>;
     latencyMs: number;
     turnId: string;
     contextPaths: string[];
@@ -220,6 +237,7 @@ export class TransmuteApp {
       endpointUrl: input.source.config?.url ?? "",
       messages: sent.messages,
       content: sent.answer,
+      ...(input.params ? { params: input.params } : {}),
       ...(sent.reasoning !== null ? { reasoning: sent.reasoning } : {}),
       ...(input.result.ok && input.result.truncated ? { finishReason: "length" } : {}),
       latencyMs: input.latencyMs,

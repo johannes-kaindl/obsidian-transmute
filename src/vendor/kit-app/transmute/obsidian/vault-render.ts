@@ -1,10 +1,11 @@
-// vendored from obsidian-kit@0.158.0, src/apps/transmute/obsidian/vault-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.0, src/apps/transmute/obsidian/vault-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { t, tn } from "../../../kit/i18n";
 import type { FileFilter } from "../../../kit/file-filter";
 import type { FileHits } from "../../../kit/file-run";
 import { countSelected, fileCheckState } from "../../../kit/hit-selection";
 import { canAbort, type RunPhase, type RunState } from "../core/vault/state";
 import { summarizeList } from "../../../kit/list-summary";
+import { makeActivatable } from "../../../kit-obsidian/activatable";
 
 type El = HTMLElement;
 
@@ -147,7 +148,13 @@ export function renderVaultList(
     box.onchange = (): void => handlers.onToggleFile(file.path);
 
     const name = row.createSpan({ cls: "transmute-file-name", text: file.path });
-    name.onclick = (): void => handlers.onExpand(file.path);
+    makeActivatable(name, (e) => {
+      handlers.onExpand(file.path);
+      // Der Aufrufer zeichnet synchron neu; per Tastatur gehört der Fokus auf den neuen Dateinamen, sonst fällt er auf den Body.
+      if (e.type !== "keydown") return;
+      Array.from(parent.querySelectorAll<HTMLElement>(".transmute-file-name")).find((n) => n.textContent === file.path)?.focus();
+    });
+    name.setAttribute("aria-expanded", String(model.expanded.has(file.path)));
     row.createSpan({ cls: "transmute-file-count", text: String(file.hits.length) });
 
     if (!model.expanded.has(file.path)) continue;

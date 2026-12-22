@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.158.0, src/apps/transmute/obsidian/editor-io.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.0, src/apps/transmute/obsidian/editor-io.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { Editor, MarkdownView } from "obsidian";
 import type { ScopeKind } from "../core/settings";
 import type { Hit } from "../core/types";

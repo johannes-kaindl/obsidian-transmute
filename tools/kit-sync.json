@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.158.0"
+      "ref": "0.161.0"
     },
     "code-kit": {
-      "ref": "0.127.2"
+      "ref": "0.131.0"
     }
   },
   "targets": [
@@ -95,7 +95,8 @@
         "regex-ambiguity",
         "string-list",
         "typed-emitter",
-        "validate-input"
+        "validate-input",
+        "race-abort"
       ]
     },
     {
@@ -136,7 +137,8 @@
         "link-sources",
         "link-target",
         "output-target",
-        "shared-settings"
+        "shared-settings",
+        "endpoint-origin"
       ],
       "rewrite": [
         [
@@ -228,7 +230,10 @@
         "resolve-link",
         "once-per-app",
         "shared-settings",
-        "replace-file-safely"
+        "replace-file-safely",
+        "activatable",
+        "connection-gap",
+        "external-settings"
       ],
       "rewrite": [
         [
@@ -253,8 +258,7 @@
         "kit-css",
         "obsidian-mock",
         {
-          "name": "linear-probe",
-          "ref": "0.139.0"
+          "name": "linear-probe"
         },
         "dom-guard-probe"
       ]
