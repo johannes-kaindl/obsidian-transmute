@@ -194,7 +194,17 @@ For the architecture and module layout behind all of this, see [AGENTS.md](../..
 
 ## Run a saved rule without asking the model
 
-1. Save the rule once: **Settings → Transmute → Saved rules → "Add a preset…"** (name, pattern, flags, replacement).
+1. Save the rule once: after a rule ran in the panel, press **"Save to library"** under the rule. You can also add it by hand under **Settings → Transmute → Saved rules → "Add a preset…"** (name, pattern, flags, replacement).
 2. Open a note, or select the text, and open the Transmute panel.
 3. Switch to the **"Library"** tab and press **"Run"** on the row of the rule.
 4. The panel returns to the **"Workspace"** tab and shows the [preview](reference.md#preview) as for any other rule. Edit the pattern there, deselect matches, then **"Apply"**.
+
+---
+
+## Decide on each change in the note instead of the dialog
+
+1. Set **Settings → Transmute → Behaviour → "Review changes"** to **"In the note"**.
+2. Click **"Apply"** in the panel. The changes are written into the note as marks (insertions underlined, deletions struck through) instead of opening the dialog.
+3. Run **"Review the changes in this note"** (or click a mark) to see one card per change, and accept or reject each there.
+
+If the note cannot take marks, you get the dialog and a short notice saying why. The setting applies to the current note and selection; a vault-wide run works as described under [vault scope](reference.md#preview).

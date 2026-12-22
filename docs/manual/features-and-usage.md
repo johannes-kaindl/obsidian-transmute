@@ -47,6 +47,8 @@ Transmute solves a gap Obsidian leaves open: the built-in search is read-only, a
 7. Refined more than once? The panel now shows a **history** above the pattern — click any earlier step to go back to it. Refining from there continues that version; the later ones stay in the list.
 8. Click **"Apply"** and confirm the **"Review changes"** dialog, where you can still reject single changes. The accepted changes are written in a single editor transaction — so **Cmd+Z** reverts the whole thing in one step, and your cursor and scroll position survive. **"Discard"** throws the result away and leaves your instruction standing.
 
+   Prefer to decide in the note itself? Set **Settings → Transmute → "Review changes"** to **"In the note"**: "Apply" writes the changes as marks, and **"Review the changes in this note"** shows one card per change. A rule that worked can be kept with **"Save to library"** under it.
+
 **Across the vault**, two things differ. The preview is not recomputed while you type — reading a few hundred notes is not something to do between two keystrokes, so it sits behind **"Compute preview"**; while it runs you get a progress line and a **"Cancel"** button that really stops it. And applying writes to files that are not open in an editor, so Cmd+Z cannot help: a snapshot is written first, above 50 affected files a dialog asks once more, and afterwards an **"Undo"** button opens the restore dialog for the snapshot, with a checkbox per file; older runs are under **"Saved runs"**. Files that changed between preview and apply are skipped and named — never replaced against a text you did not see.
 
 ### Configuration

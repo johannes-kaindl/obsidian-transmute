@@ -17,7 +17,8 @@
 - **Scope up to the whole vault**, with a snapshot before every vault-wide replacement and a restore dialog with a checkbox per file.
 - **Safety by measurement.** Generated patterns are screened for runaway backtracking; hand-written ones are timed on a sample before they run.
 - **"Why doesn't this match?"** A button that measures relaxed variants of the pattern and explains the miss.
-- **A library of saved rules.** The panel's "Library" tab lists your saved rules; one click on "Run" loads a rule for the current note or selection and shows the preview, without asking the model.
+- **Review in the note.** With "Review changes" set to "In the note", "Apply" writes the changes into the note as marks and you decide on them there.
+- **A library of saved rules.** Keep a rule with "Save to library"; the panel's "Library" tab lists your saved rules; one click on "Run" loads a rule for the current note or selection and shows the preview, without asking the model.
 - **Model-agnostic and bilingual.** No model name is hard-coded, endpoints can be local or hosted, reasoning models are handled, the interface is English and German.
 
 All features in detail: [Features and usage](https://github.com/johannes-kaindl/obsidian-transmute/blob/main/docs/manual/features-and-usage.md).

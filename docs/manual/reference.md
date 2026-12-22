@@ -81,6 +81,7 @@ Settings tab heading in Obsidian: **Transmute**, with two groups: **"Connection"
 | "Default scope" | Which scope ("Whole note" / "Selection") a freshly opened panel starts on. Switchable per session in the panel itself. | `file` (Whole note) |
 | "Text sample sent to the model" | How many characters of the scope text are included with the instruction/refinement, so the model can see what it is matching against. Text longer than this is truncated with a trailing `…`. Minimum enforced value: `200`. | `2000` |
 | "Time budget for running the pattern (ms)" | Wall-clock budget for a line-by-line pattern run. Execution is checked between lines (via a supplied clock, `performance.now()` in the running plugin); exceeding the budget stops the scan and returns the matches found so far, plus the line index it stopped at. Does not apply to multi-line patterns (see [Multi-line execution](#multi-line-execution)). Minimum enforced value: `200`. | `2000` |
+| "Review changes" | **Before writing** (default): the dialog with one card per change opens on "Apply". **In the note**: the changes are written into the note as marks and decided there, with the command "Review the changes in this note" or by clicking a mark. | before writing |
 | "Status bar" | Shows a running request in the status bar; a click on it opens the panel. | on |
 
 ## The JSON contract

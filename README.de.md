@@ -19,7 +19,8 @@
 - **Erst prüfen, dann ein Undo-Schritt.** „Anwenden“ zeigt jede Änderung noch einmal; geschrieben wird über den Editor, **Cmd+Z** macht es in einem Schritt rückgängig, und die Notiz wird vorher als Stand gesichert.
 - **Nachschärfen.** Mit einer Anschluss-Anweisung wie „aber nicht in Codeblöcken“ weiterarbeiten.
 - **Bereichs-Kontrolle:** ganze Notiz oder Auswahl, der Standard ist einstellbar.
-- **Eine Bibliothek gespeicherter Regeln.** Der Tab „Bibliothek“ im Panel listet deine gespeicherten Regeln; ein Klick auf „Ausführen“ lädt eine Regel für die aktuelle Notiz oder Auswahl und zeigt die Vorschau, ohne das Modell zu fragen.
+- **In der Notiz prüfen.** Steht „Änderungen prüfen“ auf „In der Notiz“, schreibt „Anwenden“ die Änderungen als Marken in die Notiz, und du entscheidest dort darüber.
+- **Eine Bibliothek gespeicherter Regeln.** Mit „In Bibliothek speichern“ behältst du eine Regel; der Tab „Bibliothek“ im Panel listet deine gespeicherten Regeln; ein Klick auf „Ausführen“ lädt eine Regel für die aktuelle Notiz oder Auswahl und zeigt die Vorschau, ohne das Modell zu fragen.
 - **Modellagnostisch.** Kein Modellname ist hartkodiert, Endpunkte lokal oder gehostet, Reasoning-Modelle werden behandelt.
 - **Sicher gegen ausufernde Muster.** Erzeugte Muster prüft eine statische Heuristik, bevor sie laufen.
 - **Zweisprachige Oberfläche** (Englisch, Deutsch).
