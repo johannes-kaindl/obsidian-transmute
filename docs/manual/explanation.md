@@ -1,3 +1,9 @@
+---
+plugin: transmute
+bereich: explanation
+summary: "This is the why behind Transmute — the reasoning that shaped its design."
+---
+
 # Understanding Transmute
 
 This is the *why* behind Transmute — the reasoning that shaped its design. It is meant to be read, not followed step by step. If you want to *do* something, the tutorial and how-to pages are the better starting points; this page explains the thinking those pages quietly rely on.

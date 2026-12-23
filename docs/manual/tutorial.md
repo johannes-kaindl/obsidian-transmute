@@ -1,3 +1,9 @@
+---
+plugin: transmute
+bereich: tutorial
+summary: "Hands-on, learning-oriented walkthrough of Transmute."
+---
+
 # Tutorial: Your first applied replacement
 
 This is a hands-on, learning-oriented walkthrough. By the end you will have taken a plain-language instruction, watched a local model turn it into a regular expression, reviewed every match, and applied it — entirely on your own machine, with an undo available the whole time.

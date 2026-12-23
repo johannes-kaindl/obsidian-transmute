@@ -1,3 +1,9 @@
+---
+plugin: transmute
+bereich: how-to
+summary: "Each entry starts with the message you see, exactly as the plugin shows it (English interface)."
+---
+
 # Troubleshooting
 
 Each entry starts with the message you see, exactly as the plugin shows it (English interface). If your interface is German, the same entry applies — the German wording is in `src/core/i18n/strings.ts` under the same key.

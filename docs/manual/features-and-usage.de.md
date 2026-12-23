@@ -1,3 +1,9 @@
+---
+plugin: transmute
+bereich: reference
+summary: "Alle Funktionen von Transmute im Einzelnen und der ganze Weg durch das Panel von der ersten Anweisung bis „Anwenden“, mit allen Einstellungen."
+---
+
 # Funktionen und Verwendung
 
 Alle Funktionen von Transmute im Einzelnen und der ganze Weg durch das Panel von der ersten Anweisung bis **„Anwenden“**, mit allen Einstellungen. Diese Seite ist wörtlich aus der README hierher verlegt worden; die README behält eine Kurzfassung. Die Handbuch-Seiten sind englisch; diese Datei ist die deutsche Fassung der beiden verlegten Abschnitte.

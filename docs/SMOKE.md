@@ -1,3 +1,9 @@
+---
+plugin: transmute
+bereich: internal
+summary: "Die Prüfpunkte laufen gegen ein laufendes Obsidian, nicht gegen einen Mock (CORE-TEST-02 b)."
+---
+
 # GUI-Smoke — obsidian-transmute
 
 Die Prüfpunkte laufen **gegen ein laufendes Obsidian**, nicht gegen einen Mock (CORE-TEST-02 b). Was hier steht, ist der Teil, den die 405 vitest-Tests strukturell nicht sehen können: die Naht zwischen Plugin und Host — echtes DOM, echter Vault, echte Dateien, echter Event-Loop.

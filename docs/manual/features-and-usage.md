@@ -1,3 +1,9 @@
+---
+plugin: transmute
+bereich: reference
+summary: "Every feature of Transmute in full, and the whole way through the panel from the first instruction to \"Apply\", with every setting."
+---
+
 # Features and usage
 
 Every feature of Transmute in full, and the whole way through the panel from the first instruction to **"Apply"**, with every setting. This page was moved here from the README, word for word; the README keeps a short version. For a guided first run, use the [Getting started](tutorial.md) tutorial; for lookups, the [Reference](reference.md).

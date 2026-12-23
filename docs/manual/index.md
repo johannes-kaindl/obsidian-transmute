@@ -1,3 +1,9 @@
+---
+plugin: transmute
+bereich: reference
+summary: "Describe what to replace in plain language — a local LLM writes the regular expression, and you review every match before anything is written."
+---
+
 # Transmute — Manual
 
 Describe what to replace in plain language — a local LLM writes the regular expression, and you review every match before anything is written.

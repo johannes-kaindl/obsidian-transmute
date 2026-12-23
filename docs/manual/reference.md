@@ -1,3 +1,9 @@
+---
+plugin: transmute
+bereich: reference
+summary: "Dry, exhaustive reference for Transmute (plugin id transmute, minimum Obsidian 1.15.1, Desktop and Mobile)."
+---
+
 # Reference
 
 Dry, exhaustive reference for **Transmute** (plugin id `transmute`, minimum Obsidian 1.15.1, Desktop and Mobile). For the source-level architecture and module layout, see [AGENTS.md](../../AGENTS.md).

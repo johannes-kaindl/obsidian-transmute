@@ -1,3 +1,9 @@
+---
+plugin: transmute
+bereich: internal
+summary: "Aufbau des Plugins, zum Nachschlagen."
+---
+
 # Architektur von obsidian-transmute
 
 Aufbau des Plugins, zum Nachschlagen. Was beim Arbeiten beißt, steht im Kern der `AGENTS.md` und in `.claude/rules/`; das Warum in `decisions.md`.
