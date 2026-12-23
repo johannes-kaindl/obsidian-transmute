@@ -4,7 +4,7 @@
 
 **Beschreibe in normaler Sprache, was ersetzt werden soll — ein lokales LLM schreibt die Regex, du prüfst jeden Treffer, bevor irgendetwas geschrieben wird.**
 
-[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](https://github.com/johannes-kaindl/obsidian-transmute/blob/main/LICENSE) [![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](https://github.com/johannes-kaindl/obsidian-transmute/blob/main/LICENSE-DOCS) [![Release](https://img.shields.io/github/v/release/johannes-kaindl/obsidian-transmute?label=release)](https://github.com/johannes-kaindl/obsidian-transmute/releases) ![Platform](https://img.shields.io/badge/platform-Obsidian%201.15.1%2B%20·%20desktop%20%26%20mobile-7c3aed)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](https://github.com/johannes-kaindl/obsidian-transmute/blob/main/LICENSE) [![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](https://github.com/johannes-kaindl/obsidian-transmute/blob/main/LICENSE-DOCS) [![Release](https://img.shields.io/github/v/release/johannes-kaindl/obsidian-transmute?label=release)](https://github.com/johannes-kaindl/obsidian-transmute/releases) ![Platform](https://img.shields.io/badge/platform-Obsidian%201.16.2%2B%20·%20desktop%20%26%20mobile-7c3aed)
 
 <p align="center"><img src="https://raw.githubusercontent.com/johannes-kaindl/obsidian-transmute/main/docs/images/preview.png" width="600" alt="Das Transmute-Panel neben einer Notiz: Muster, Ersetzung und jeder Treffer mit Vorher- und Nachher-Zeile, jeder einzeln abwählbar"></p>
 
@@ -29,7 +29,7 @@ Alle Funktionen im Einzelnen: [Funktionen und Verwendung](https://github.com/joh
 
 ## Voraussetzungen
 
-- **Obsidian 1.15.1+** (Desktop oder Mobile).
+- **Obsidian 1.16.2+** (Desktop oder Mobile).
 - **Ein OpenAI-kompatibler lokaler Server** (z. B. [LM Studio](https://lmstudio.ai) oder [Ollama](https://ollama.com)) mit einem geladenen Chat-fähigen Modell. Neu bei lokalen LLMs? Die **[Anleitung für den lokalen LLM-Aufbau](https://jkaindl.de/uplink/llm-setup/)** führt einmal komplett durch Server, Modell und mobilen Zugriff. Endpunkt und Modell werden in den Plugin-Einstellungen konfiguriert — mit einem lokalen Server verlässt nichts die Maschine.
 - **Optional: Claude (Anthropic).** Mit dem Plugin **LLM Endpoint Manager** und einem Claude-Eintrag darin kann Transmute statt eines lokalen Modells Claude nutzen; dann gehen die Anweisung, eine Textprobe (die offene Notiz, wenn sie im Umfang liegt, sonst bis zu die ersten drei Notizen des Umfangs mit ihren Pfaden, begrenzt durch „Text sample sent to the model“, standardmäßig 2000 Zeichen) und beim Verfeinern deine früheren Anweisungen und Regeln sowie bis zu drei Trefferzeilen an Anthropic. Ein vault-weiter Lauf schickt dieselbe Art Probe, nicht den ganzen Vault, ebenso **Warum trifft das nicht?**. Transmute sieht einen Claude-Eintrag nur über den Manager, und bei der Wahl „Automatisch“ gewinnt der erste erreichbare, aktivierte Chat-Eintrag in der Reihenfolge der Manager-Liste, ein Claude-Eintrag über deinem lokalen wird also zuerst genommen; wähle deinen lokalen Endpunkt ausdrücklich in den Einstellungen oder schiebe ihn in der Liste des Managers nach oben, um lokal zu bleiben. Die feste Temperatur 0 eines Laufs wird an Claude nicht gesendet (die API lehnt sie ab), „gleiche Eingabe, gleiche Regel“ ist dort also nicht gesichert.
 
@@ -70,7 +70,7 @@ Der ganze Weg und alle Einstellungen: [Funktionen und Verwendung](https://github
 
 ## Kommandozeile
 
-Das Plugin ergänzt die Kommandozeile von Obsidian um eigene Befehle (sie wird in den allgemeinen Einstellungen von Obsidian eingeschaltet; Obsidian 1.15.1 braucht das Plugin ohnehin). Sie laufen als `obsidian <befehl>`, arbeiten gegen die laufende Desktop-App und antworten auf Englisch. **Alle lesen nur.** Einen Befehl, der eine Regel anwendet, gibt es nicht: Du prüfst jeden Treffer, bevor irgendetwas geschrieben wird, und das geschieht im Panel.
+Das Plugin ergänzt die Kommandozeile von Obsidian um eigene Befehle (sie wird in den allgemeinen Einstellungen von Obsidian eingeschaltet; Obsidian 1.16.2 braucht das Plugin ohnehin). Sie laufen als `obsidian <befehl>`, arbeiten gegen die laufende Desktop-App und antworten auf Englisch. **Alle lesen nur.** Einen Befehl, der eine Regel anwendet, gibt es nicht: Du prüfst jeden Treffer, bevor irgendetwas geschrieben wird, und das geschieht im Panel.
 
 Ein Plugin-Befehl in einem Vault, der nicht der Standard-Vault ist, wird nur mit `vault=<Name>` **vor** dem Befehl erreicht; ohne das antwortet das CLI `Error: Command … not found`. Für Skripte `format=json` anhängen und in der Antwort `ok` lesen: Der Exit-Code des CLI ist auch bei Fehlern 0 (`obsidian-shell run` macht aus einer solchen Antwort Exit-Code 20).
 

@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- Requires Obsidian 1.16.2 or later.
+
+### Fixed
+
+- Docs: "Why doesn't this match?" also sends a text sample to the model, and configured endpoints are asked for their model list.
+
 ## [0.29.0] — 2026-12-22
 
 ### Added

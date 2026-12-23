@@ -4,7 +4,7 @@
 
 **Describe what to replace in plain language — a local LLM writes the regular expression, and you review every match before anything is written.**
 
-[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](https://github.com/johannes-kaindl/obsidian-transmute/blob/main/LICENSE) [![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](https://github.com/johannes-kaindl/obsidian-transmute/blob/main/LICENSE-DOCS) [![Release](https://img.shields.io/github/v/release/johannes-kaindl/obsidian-transmute?label=release)](https://github.com/johannes-kaindl/obsidian-transmute/releases) ![Platform](https://img.shields.io/badge/platform-Obsidian%201.15.1%2B%20·%20desktop%20%26%20mobile-7c3aed)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](https://github.com/johannes-kaindl/obsidian-transmute/blob/main/LICENSE) [![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](https://github.com/johannes-kaindl/obsidian-transmute/blob/main/LICENSE-DOCS) [![Release](https://img.shields.io/github/v/release/johannes-kaindl/obsidian-transmute?label=release)](https://github.com/johannes-kaindl/obsidian-transmute/releases) ![Platform](https://img.shields.io/badge/platform-Obsidian%201.16.2%2B%20·%20desktop%20%26%20mobile-7c3aed)
 
 <p align="center"><img src="https://raw.githubusercontent.com/johannes-kaindl/obsidian-transmute/main/docs/images/preview.png" width="600" alt="The Transmute panel next to a note: the pattern, the replacement, and every match shown before and after, each with its own checkbox"></p>
 
@@ -29,7 +29,7 @@ All features in detail: [Features and usage](https://github.com/johannes-kaindl/
 
 ## Requirements
 
-- **Obsidian 1.15.1+** (desktop or mobile).
+- **Obsidian 1.16.2+** (desktop or mobile).
 - **An OpenAI-compatible local server** (e.g. [LM Studio](https://lmstudio.ai) or [Ollama](https://ollama.com)) with a chat-capable model loaded. New to local LLMs? The **[local LLM setup guide](https://jkaindl.de/uplink/llm-setup/)** walks you through server, model and mobile access end to end. The endpoint and model are configured in the plugin settings — with a local server nothing leaves your machine.
 - **Optional: Claude (Anthropic).** With the **LLM Endpoint Manager** plugin and a Claude entry in it, Transmute can use Claude instead of a local model; then the instruction, a text sample (the open note if it is in scope, otherwise up to the first three notes of the scope with their paths, capped by "Text sample sent to the model", 2000 characters by default), and when you refine, your earlier instructions and rules and up to three matching lines go to Anthropic. A vault-wide run sends the same kind of sample, not the whole vault, and so does **Why doesn't this match?**. Transmute sees a Claude entry only through the manager, and with the choice on "Automatic" the first reachable, enabled chat entry in the manager's list order wins, so a Claude entry above your local one is used first; pick your local endpoint explicitly in the settings, or move it up in the manager's list, to stay local. The fixed temperature 0 of a run is not sent to Claude (the API rejects it), so "same input, same rule" is not guaranteed there.
 - **On model size, if your interface is not English.** Transmute names the target language in every prompt, but a very small model may still drop that instruction while it is busy hitting the JSON format. Measured against a local LM Studio: a 35B mixture-of-experts model answered in German 5 times out of 5, a 2B model 4 out of 5. Patterns are unaffected — this is about the plain-language explanation and diagnosis. If you want reliable explanations in your own language, give it a mid-size model.
@@ -68,7 +68,7 @@ The full walkthrough, the vault-scope differences and every setting: [Features a
 
 ## Command line
 
-The plugin adds commands to Obsidian's command line interface (it has to be switched on in Obsidian's general settings; the plugin needs Obsidian 1.15.1 anyway). They run as `obsidian <command>`, work against the running desktop app and answer in English. **All of them only read.** There is no command that applies a rule: you review every match before anything is written, and that happens in the panel.
+The plugin adds commands to Obsidian's command line interface (it has to be switched on in Obsidian's general settings; the plugin needs Obsidian 1.16.2 anyway). They run as `obsidian <command>`, work against the running desktop app and answer in English. **All of them only read.** There is no command that applies a rule: you review every match before anything is written, and that happens in the panel.
 
 A command of a plugin in a vault that is not the default one is only reached with `vault=<name>` **in front of** the command; without it the CLI answers `Error: Command … not found`. Add `format=json` for scripts and read `ok` in that answer: the exit code of the CLI is 0 for errors too (`obsidian-shell run` turns such an answer into exit code 20).
 
