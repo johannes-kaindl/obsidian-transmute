@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- Patterns you did not type (model, suggested fix, library, history) first run in a background worker; where none can be started, a growth test and a 4000-character line limit apply and Transmute says so.
+
 ## [0.29.1] — 2026-12-23
 
 ### Changed
