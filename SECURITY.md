@@ -6,7 +6,7 @@ Security updates are provided for the most recently released version of Transmut
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 0.1.x   | :white_check_mark: |
+| latest release | :white_check_mark: |
 
 ## Reporting a Vulnerability
 
@@ -18,7 +18,7 @@ Instead, report them privately by email to **code@jkaindl.de** (PGP-encrypted ma
 
 Transmute is local-first by design, which is also its core security property:
 
-- **Note content is sent only to the endpoint you configure.** When you generate or refine a rule, the plugin sends a text sample of the active scope (the open note if it is in scope, otherwise up to the first three notes of the scope with their paths, capped by the "Text sample sent to the model" setting) plus your instruction, and when refining your earlier instructions and rules and up to three matching lines, to the chat endpoint set in the plugin settings (default `http://127.0.0.1:1234`) or supplied by the LLM Endpoint Manager. Nothing is sent anywhere else, and nothing is sent at all until you click "Generate" or "Refine".
+- **Note content is sent only to the endpoint you configure.** When you generate or refine a rule, or ask **Why doesn't this match?**, the plugin sends a text sample of the active scope (the open note if it is in scope, otherwise up to the first three notes of the scope with their paths, capped by the "Text sample sent to the model" setting) plus your instruction, and when refining your earlier instructions and rules and up to three matching lines, to the chat endpoint set in the plugin settings (default `http://127.0.0.1:1234`) or supplied by the LLM Endpoint Manager. Nothing is sent anywhere else, and no note content is sent until you click "Preview", "Refine" or "Why doesn't this match?". Apart from that, the plugin only asks the configured endpoints for their model list (settings tab and panel).
 - **No telemetry.** The plugin does not collect usage data or phone home.
 - **Nothing goes to the cloud or to third parties** unless you deliberately point the endpoint list at a remote server yourself, or the LLM Endpoint Manager supplies a Claude endpoint (see the next point). No external services, no analytics, no remote logging are built in.
 - **Claude (Anthropic) is possible, only through the LLM Endpoint Manager.** If the manager lists a Claude entry, the plugin can use it, and the sample described above then goes to Anthropic's API over the internet, from your device and with the key from the manager's keychain. With the choice on "Automatic" the first reachable, enabled chat entry in the manager's list order wins, so a Claude entry above your local one is used first; pick your local endpoint explicitly in the settings, or move it up in the manager's list, to stay local. Without the manager the plugin never talks to Claude.
