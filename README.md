@@ -19,13 +19,14 @@
 - **"Why doesn't this match?"** A button that measures relaxed variants of the pattern and explains the miss.
 - **Review in the note.** With "Review changes" set to "In the note", "Apply" writes the changes into the note as marks and you decide on them there.
 - **A library of saved rules.** Keep a rule with "Save to library"; the panel's "Library" tab lists your saved rules; one click on "Run" loads a rule for the current note or selection and shows the preview, without asking the model.
+- **Past requests (off by default).** Set how many to keep, and every request is saved with its rule as a file in your vault; the history button next to "New" reuses a request, its rule, or adds it to the library.
 - **Model-agnostic and bilingual.** No model name is hard-coded, endpoints can be local or hosted, reasoning models are handled, the interface is English and German.
 
 All features in detail: [Features and usage](https://github.com/johannes-kaindl/obsidian-transmute/blob/main/docs/manual/features-and-usage.md).
 
 <img src="https://raw.githubusercontent.com/johannes-kaindl/obsidian-transmute/main/docs/images/vault-scope.png" width="512" alt="Scope set to the whole vault, filtered by folder, with the matches grouped per file and one file expanded">
 
-<img src="https://raw.githubusercontent.com/johannes-kaindl/obsidian-transmute/main/docs/images/library.png" width="450" alt="The Library tab of the panel: three saved rules, each with its pattern and a Run button">
+<img src="https://raw.githubusercontent.com/johannes-kaindl/obsidian-transmute/main/docs/images/library.png" width="450" alt="The Library tab of the panel: three saved rules, each with its pattern, its replacement and a Run button">
 
 ## Requirements
 

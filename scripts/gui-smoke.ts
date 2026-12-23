@@ -2973,27 +2973,28 @@ async function abschnittHub(cdp: Cdp): Promise<void> {
       };
     `);
     record(
-      "T1 Hub-Leiste: zwei Tabs, Icons gerendert, Arbeitsbereich aktiv",
-      leiste.tabs.length === 2 && leiste.icons.every((n) => n > 0) && leiste.aktiv === "work",
+      "T1 Hub-Leiste: drei Tabs, Icons gerendert, Arbeitsbereich aktiv",
+      leiste.tabs.length === 3 && leiste.icons.every((n) => n > 0) && leiste.aktiv === "work",
       `Tabs ${leiste.tabs.join(" | ")}; Icon-HTML-Laengen ${leiste.icons.join("/")}; aktiv ${leiste.aktiv}`,
     );
 
     await click(cdp, ".okit-hub-tab[data-tab='library']");
-    const zeilen = await cdp.evaluate<{ aktiv: string | null; name: string; muster: string; knoepfe: number; sichtbar: boolean }>(`
+    const zeilen = await cdp.evaluate<{ aktiv: string | null; name: string; muster: string; ersatz: string; knoepfe: number; sichtbar: boolean }>(`
       const row = document.querySelector(".transmute-library-row");
       const panel = document.querySelector(".transmute-library")?.closest(".okit-hub-panel");
       return {
         aktiv: document.querySelector(".okit-hub-tab.is-active")?.getAttribute("data-tab") ?? null,
         name: row?.querySelector(".transmute-library-name")?.textContent ?? "",
         muster: row?.querySelector(".transmute-library-pattern")?.textContent ?? "",
+        ersatz: row?.querySelector(".transmute-library-replacement")?.textContent ?? "",
         knoepfe: row ? row.querySelectorAll("button").length : 0,
         sichtbar: !!panel && !panel.classList.contains("is-hidden"),
       };
     `);
     record(
       "T2 Bibliothek listet die gespeicherte Regel mit Ausfuehren-Knopf",
-      zeilen.aktiv === "library" && zeilen.sichtbar && zeilen.name === "Smoke-Regel" && zeilen.muster === `/${ALT}/g` && zeilen.knoepfe === 1,
-      `aktiv ${zeilen.aktiv}, sichtbar ${zeilen.sichtbar}, „${zeilen.name}“ ${zeilen.muster}, ${zeilen.knoepfe} Knopf`,
+      zeilen.aktiv === "library" && zeilen.sichtbar && zeilen.name === "Smoke-Regel" && zeilen.muster === `/${ALT}/g` && zeilen.ersatz.includes(NEU) && zeilen.knoepfe === 1,
+      `aktiv ${zeilen.aktiv}, sichtbar ${zeilen.sichtbar}, „${zeilen.name}“ ${zeilen.muster}, Ersetzung „${zeilen.ersatz}“, ${zeilen.knoepfe} Knopf`,
     );
 
     await click(cdp, ".transmute-library-row .transmute-preset-btn");
@@ -3010,6 +3011,50 @@ async function abschnittHub(cdp: Cdp): Promise<void> {
       danach.aktiv === "work" && danach.regex === ALT && danach.ersetzung === NEU,
       `aktiv ${danach.aktiv}, Muster „${danach.regex}“, Ersetzung „${danach.ersetzung}“`,
     );
+
+    // Höhe der Trefferliste: ans Ende der Liste gerollt, sichtbarer Anteil am Rollbereich (Ziel: mindestens die Hälfte).
+    const hoehe = await cdp.evaluate<{ liste: number; sichtbar: number; bereich: number; fenster: number }>(`
+      const list = document.querySelector(".transmute-hits");
+      list?.scrollIntoView({ block: "start" });
+      await new Promise((r) => setTimeout(r, 300));
+      let box = list?.parentElement;
+      while (box && !/(auto|scroll)/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+      const l = list?.getBoundingClientRect(), b = box?.getBoundingClientRect();
+      const end = document.querySelector(".okit-prompt-panel-end")?.getBoundingClientRect();
+      const unten = l && b ? Math.min(l.bottom, b.bottom, end && getComputedStyle(document.querySelector(".okit-prompt-panel-end")).position === "sticky" ? end.top : b.bottom) : 0;
+      return { liste: Math.round(l?.height ?? 0), sichtbar: l && b ? Math.round(unten - Math.max(l.top, b.top)) : 0, bereich: Math.round(b?.height ?? 0), fenster: window.innerHeight };
+    `);
+    record(
+      "T4 Trefferliste bekommt mindestens die halbe Hoehe der Seitenleiste (oder ist kuerzer als diese)",
+      hoehe.bereich > 0 && hoehe.liste > 0 && (hoehe.sichtbar >= hoehe.bereich / 2 || hoehe.sichtbar >= hoehe.liste - 1),
+      `Liste ${hoehe.liste}px, sichtbar ${hoehe.sichtbar}px, Rollbereich ${hoehe.bereich}px, Fenster ${hoehe.fenster}px`,
+    );
+
+    // „In Bibliothek speichern“: eine geaenderte Ersetzung wird ein neuer Eintrag.
+    await setPluginSetting(cdp, PLUGIN_ID, "presets", []);
+    await click(cdp, ".transmute-save-preset");
+    const gespeichert = await cdp.evaluate<{ regex: string; replacement: string; name: string }[]>(`
+      await new Promise((r) => setTimeout(r, 400));
+      const input = document.querySelector(".modal input");
+      if (input) { input.value = "Smoke-Gespeichert"; input.dispatchEvent(new Event("input")); }
+      document.querySelector(".modal button.mod-cta")?.click();
+      await new Promise((r) => setTimeout(r, 500));
+      return app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}].settings.presets;
+    `);
+    record(
+      "T5 In Bibliothek speichern legt Muster und Ersetzung an",
+      gespeichert.length === 1 && gespeichert[0]?.regex === ALT && gespeichert[0]?.replacement === NEU && gespeichert[0]?.name === "Smoke-Gespeichert",
+      JSON.stringify(gespeichert),
+    );
+
+    await click(cdp, ".okit-hub-tab[data-tab='cheat']");
+    const zettel = await cdp.evaluate<{ zeilen: number; imArbeitsbereich: boolean }>(`
+      return {
+        zeilen: document.querySelectorAll(".transmute-cheatsheet .transmute-cheat-row").length,
+        imArbeitsbereich: !!document.querySelector(".transmute-panel .transmute-cheatsheet"),
+      };
+    `);
+    record("T6 Spickzettel steht im eigenen Tab", zettel.zeilen > 10 && !zettel.imArbeitsbereich, `${zettel.zeilen} Zeilen, im Arbeitsbereich ${zettel.imArbeitsbereich}`);
   } finally {
     await setPluginSetting(cdp, PLUGIN_ID, "presets", vorher);
     await click(cdp, ".okit-hub-tab[data-tab='work']");

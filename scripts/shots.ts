@@ -172,7 +172,7 @@ async function shotVaultScope(cdp: Cdp): Promise<void> {
   await schreibe(cdp, "vault-scope.png", box ?? (await panelBox(cdp)) ?? undefined);
 }
 
-/** Regel-Editor mit aufgeklapptem Spickzettel. */
+/** Regel-Editor. */
 async function shotRuleEditor(cdp: Cdp): Promise<void> {
   await closeExtraLeaves(cdp);
   await openExisting(cdp, HERO_NOTE, "source");
@@ -181,15 +181,8 @@ async function shotRuleEditor(cdp: Cdp): Promise<void> {
   // „Whole vault" gelassen haben, und dieses Bild handelt vom Regel-Formular.
   await click(cdp, ".transmute-scope-btn", 0);
   if (!(await regelSetzen(cdp))) throw new Error("rule-editor: keine Treffer");
-  await cdp.evaluate(`
-    const sheet = document.querySelector(".transmute-cheatsheet");
-    if (sheet) sheet.open = true;
-    await new Promise((r) => setTimeout(r, 400));
-    return true;
-  `);
-  // Nur das Formular und der Spickzettel — das ist die Aussage. Der Rest des Panels
-  // steht im Hero.
-  const box = await boxAround(cdp, [".transmute-regex-row", ".transmute-cheatsheet"], 8);
+  // Nur das Formular — das ist die Aussage. Der Rest des Panels steht im Hero.
+  const box = await boxAround(cdp, [".transmute-rule"], 8);
   if (box && box.height > box.width * 1.55) box.height = Math.round(box.width * 1.55);
   await schreibe(cdp, "rule-editor.png", box ?? (await panelBox(cdp)) ?? undefined);
 }

@@ -10,7 +10,7 @@
 
 <img src="https://raw.githubusercontent.com/johannes-kaindl/obsidian-transmute/main/docs/images/vault-scope.png" width="512" alt="Bereich „Ganzer Vault“, nach Ordner gefiltert, mit den Treffern nach Datei gruppiert und einer aufgeklappten Datei">
 
-<img src="https://raw.githubusercontent.com/johannes-kaindl/obsidian-transmute/main/docs/images/library.png" width="450" alt="Der Tab „Bibliothek“ des Panels: drei gespeicherte Regeln, je mit Muster und Ausführen-Knopf (Bildschirmfoto der englischen Oberfläche)">
+<img src="https://raw.githubusercontent.com/johannes-kaindl/obsidian-transmute/main/docs/images/library.png" width="450" alt="Der Tab „Bibliothek“ des Panels: drei gespeicherte Regeln, je mit Muster, Ersetzung und Ausführen-Knopf (Bildschirmfoto der englischen Oberfläche)">
 
 ## Funktionen
 
@@ -21,6 +21,7 @@
 - **Bereichs-Kontrolle:** ganze Notiz oder Auswahl, der Standard ist einstellbar.
 - **In der Notiz prüfen.** Steht „Änderungen prüfen“ auf „In der Notiz“, schreibt „Anwenden“ die Änderungen als Marken in die Notiz, und du entscheidest dort darüber.
 - **Eine Bibliothek gespeicherter Regeln.** Mit „In Bibliothek speichern“ behältst du eine Regel; der Tab „Bibliothek“ im Panel listet deine gespeicherten Regeln; ein Klick auf „Ausführen“ lädt eine Regel für die aktuelle Notiz oder Auswahl und zeigt die Vorschau, ohne das Modell zu fragen.
+- **Vergangene Aufträge (Vorgabe aus).** Stell ein, wie viele aufbewahrt werden, dann liegt jeder Auftrag samt Regel als Datei in deinem Vault; der Verlaufs-Knopf neben „Neu“ übernimmt Auftrag oder Regel wieder, auch in die Bibliothek.
 - **Modellagnostisch.** Kein Modellname ist hartkodiert, Endpunkte lokal oder gehostet, Reasoning-Modelle werden behandelt.
 - **Sicher gegen ausufernde Muster.** Erzeugte Muster prüft eine statische Heuristik, bevor sie laufen.
 - **Zweisprachige Oberfläche** (Englisch, Deutsch).
