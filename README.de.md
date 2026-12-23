@@ -142,7 +142,7 @@ Neu hier? Fang mit [Getting started](https://github.com/johannes-kaindl/obsidian
 - **Tutorial** — von null bis zur ersten angewendeten Ersetzung.
 - **How-to-Guides** — aufgabenorientierte Rezepte (mehrere Endpunkte, eine Regel nachschärfen, rückgängig machen, eine „unsicheres Muster"-Fehlermeldung behandeln).
 - **Reference** — Einstellungen, Commands, Fehlermeldungen, der JSON-Vertrag.
-- **Explanation** — warum Vorschau-vor-Anwendung der Kern des Designs ist, warum es zwei Wege zurück gibt, und warum der Sicherheits-Guard ohne Web-Worker auskommt.
+- **Explanation** — warum Vorschau-vor-Anwendung der Kern des Designs ist, warum es zwei Wege zurück gibt, und wie der Schutz gegen ausufernde Muster arbeitet.
 
 Release-Notizen im [Changelog](https://github.com/johannes-kaindl/obsidian-transmute/blob/main/CHANGELOG.md).
 

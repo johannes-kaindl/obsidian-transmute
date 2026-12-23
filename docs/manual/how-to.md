@@ -137,7 +137,7 @@ This is not a bug to work around — the guard exists precisely to stop that pat
 2. Click **"Preview"** again (or **"Refine"** if you already had a working rule and this happened during a refinement).
 3. If it keeps happening for the same kind of instruction, try breaking it into two simpler rules applied one after another instead of one broad rule.
 
-See [Reference → Risk messages](reference.md#risk-messages) for the full list of rejected constructs, and [Explanation](explanation.md#why-the-guard-has-no-web-worker) for why this check happens before execution rather than by cancelling a running match.
+See [Reference → Risk messages](reference.md#risk-messages) for the full list of rejected constructs, and [Explanation](explanation.md#how-the-guard-works) for why this check happens before execution rather than by cancelling a running match.
 
 ---
 
@@ -159,7 +159,7 @@ If a note is very large and a line-by-line pattern needs more than the default 2
 2. Raise the value (for example to `5000` for five seconds).
 3. Re-run **"Preview"**.
 
-Note that this setting only affects line-by-line execution. Multi-line patterns (using an `s`/`m` flag, or containing a literal `\n`) run once against the whole text and are not subject to the time budget — see [Explanation](explanation.md#why-the-guard-has-no-web-worker) for why.
+Note that this setting only affects line-by-line execution. Multi-line patterns (using an `s`/`m` flag, or containing a literal `\n`) run once against the whole text and are not subject to the time budget — see [Explanation](explanation.md#how-the-guard-works) for why.
 
 ---
 

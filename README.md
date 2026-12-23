@@ -143,7 +143,7 @@ New here? Start with [Getting started](https://github.com/johannes-kaindl/obsidi
 - **Tutorial** — get from zero to your first applied replacement.
 - **How-to guides** — task-focused recipes (multiple endpoints, refining a rule, undoing, handling an unsafe-pattern error).
 - **Reference** — settings, commands, error messages, the JSON contract.
-- **Explanation** — why preview-before-apply is the core of the design, why there are two ways back from an apply, and why the safety guard has no web worker to lean on.
+- **Explanation** — why preview-before-apply is the core of the design, why there are two ways back from an apply, and how the guard against runaway patterns works.
 
 See the [changelog](https://github.com/johannes-kaindl/obsidian-transmute/blob/main/CHANGELOG.md) for release notes.
 
