@@ -141,6 +141,11 @@ const ABSCHNITTE: Record<string, readonly string[]> = {
     "T3 Ausfuehren wechselt in den Arbeitsbereich und setzt die Regel",
     "W1 Blob-Worker startet im Renderer (ohne ihn lehnt die Absicherung ungeprüfte Muster ab)",
   ],
+  Wachstum: [
+    "WP1 Muster mit zu starkem Wachstum aus der Bibliothek: abgelehnt mit Grund, Hauptfaden steht unter 100 ms, keine Datei geaendert",
+    "WP2 Gegenprobe: aehnliches harmloses Muster laeuft und liefert den erwarteten Text",
+    "WP3 Ohne Worker: Muster aus der Bibliothek abgelehnt mit „liess sich nicht pruefen“, nichts laeuft, keine Datei geaendert",
+  ],
   Abbruch: ["Renderer atmet waehrend des Laufs", "Abbrechen beendet den Lauf"],
   Setter: [
     "Bereich „Vault\" ueberlebt den Einstellungs-Setter",
@@ -3130,6 +3135,128 @@ async function abschnittI18n(cdp: Cdp): Promise<void> {
  * „20/20 gemessene Pruefpunkte gruen", waehrend die drei Punkte, wegen derer der Abschnitt
  * existierte, nie liefen. Dieses Repo war eines der neun ohne solchen Fang.
  */
+// --- Abschnitt: Wachstumsprobe im Worker -------------------------------------
+
+/** Beide kommen durch die festen Risikoregeln (`compileRule`), nur die Wachstumsprobe trennt sie (mit dem Kit-Modul `regex-probe` in Node nachgemessen, 2026-12-24:
+ *  das erste faellt, das zweite besteht). Die Probe laeuft nur fuer Muster, fuer die niemand buergt (Bibliothek, Verlauf, Modell), nie fuer „oder Regex selbst schreiben“:
+ *  deshalb laedt der Abschnitt aus der Bibliothek. */
+const WP_BOESE = "(a+)(a+)(a+)(a+)x";
+const WP_HARMLOS = "(a+)(b+)(c+)(d+)x";
+/** Ein zweites harmloses, noch nie bewiesenes Muster: nach einem Erfolg merkt sich das Fenster (Muster, Text) und probt nicht erneut. */
+const WP_UNGEPROBT = "(d+)(c+)x";
+const WP_TEXT = "Probe abcdx und aabbccddx, dazu aaaax und ddccx.\n";
+const WP_ERWARTET = "Probe dcba und ddccbbaa, dazu aaaax und ddccx.\n";
+const WP_STILLSTAND_MS = 100;
+const WP_ZU_LANGSAM = /not run: the probe on \d+ characters took \d+ ms|nicht ausgeführt: Die Probe auf \d+ Zeichen brauchte \d+ ms/;
+const WP_UNGEPRUEFT = /no background worker could be started to check it|kein Hintergrundprozess starten, der es prüft/;
+
+/** Laengste Luecke zwischen zwei Takten eines 5-ms-Zeitgebers auf dem Hauptfaden. */
+async function stillstandStarten(cdp: Cdp): Promise<void> {
+  await cdp.evaluate(`
+    const m = { max: 0, last: performance.now() };
+    m.id = window.setInterval(() => { const n = performance.now(); m.max = Math.max(m.max, n - m.last); m.last = n; }, 5);
+    window.__tmStall = m;
+    await new Promise((r) => setTimeout(r, 50));
+    m.max = 0;
+    return true;
+  `);
+}
+
+async function stillstandStoppen(cdp: Cdp): Promise<number> {
+  return cdp.evaluate<number>(`
+    await new Promise((r) => setTimeout(r, 50));
+    window.clearInterval(window.__tmStall.id);
+    return Math.round(window.__tmStall.max);
+  `);
+}
+
+/** Alle Markdown-Dateien des Vaults samt Inhalt, als ein Vergleichswert. */
+async function vaultInhalt(cdp: Cdp): Promise<string> {
+  return cdp.evaluate<string>(`
+    const files = app.vault.getMarkdownFiles().sort((a, b) => a.path.localeCompare(b.path));
+    const out = [];
+    for (const f of files) out.push([f.path, await app.vault.read(f)]);
+    return JSON.stringify(out);
+  `);
+}
+
+type WpStand = { treffer: number; problem: string | null; meldung: string };
+
+/** Ein Muster als einzige gespeicherte Regel ablegen und ueber die Bibliothek laden; wartet, bis die Runde nicht mehr auf die Probe wartet. */
+async function regelLaden(cdp: Cdp, regex: string, replacement: string, messen: boolean): Promise<{ stand: WpStand | null; stillstand: number; dauer: number }> {
+  await setPluginSetting(cdp, PLUGIN_ID, "presets", [{ id: "smoke-wp", name: "Smoke-Wachstum", regex, flags: "g", replacement }]);
+  await clearNotices(cdp);
+  await click(cdp, ".okit-hub-tab[data-tab='work']");
+  await neuBeginnen(cdp);
+  await click(cdp, ".transmute-scope-btn", 0);
+  await click(cdp, ".okit-hub-tab[data-tab='library']");
+  if (messen) await stillstandStarten(cdp);
+  const start = Date.now();
+  if (!(await click(cdp, ".transmute-library-row .transmute-preset-btn"))) throw new Vorbedingung("Ausfuehren-Knopf der Bibliothek nicht gefunden");
+  const stand = await pollUntil<WpStand>(cdp, `
+    const s = window.__tm.state(), v = s.versions[s.active];
+    if (!v || v.rule.regex !== ${JSON.stringify(regex)} || v.pending === true) return null;
+    return { treffer: v.hits.length, problem: v.problem?.kind ?? null, meldung: document.querySelector(".transmute-problem")?.textContent ?? "" };
+  `, 10_000, 100);
+  const dauer = Date.now() - start;
+  return { stand: stand ?? null, stillstand: messen ? await stillstandStoppen(cdp) : 0, dauer };
+}
+
+const wpBeschreibung = (s: WpStand | null): string => (s === null ? "keine Runde nach 10 s" : `Problem ${s.problem}, ${s.treffer} Treffer, Meldung „${s.meldung}“`);
+
+async function abschnittWachstum(cdp: Cdp): Promise<void> {
+  const [WP1, WP2, WP3] = ABSCHNITTE.Wachstum as [string, string, string];
+  const pfad = `${SMOKE_DIR}/notiz-wachstum.md`;
+  const schreiben = (): Promise<unknown> => cdp.evaluate(`
+    const p = ${JSON.stringify(pfad)}, body = ${JSON.stringify(WP_TEXT)};
+    const vorhanden = app.vault.getAbstractFileByPath(p);
+    if (vorhanden) await app.vault.modify(vorhanden, body);
+    else await app.vault.create(p, body);
+    await new Promise((r) => setTimeout(r, 600));
+    return true;
+  `);
+  const vorher = await cdp.evaluate<unknown>(`return app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}].settings.presets;`);
+  try {
+    await schreiben();
+    await dateiOeffnen(cdp, pfad);
+
+    // Gegenprobe des Messgeraets: ein absichtlich 300 ms belegter Hauptfaden muss zu sehen sein, sonst sagt „unter 100 ms“ nichts.
+    await stillstandStarten(cdp);
+    await cdp.evaluate(`const t = performance.now(); while (performance.now() - t < 300); return true;`);
+    const geeicht = await stillstandStoppen(cdp);
+
+    const davor = await vaultInhalt(cdp);
+    const boese = await regelLaden(cdp, WP_BOESE, "y", true);
+    const bleibt = (await vaultInhalt(cdp)) === davor && (await dateiPufferInhalt(cdp, pfad)) === WP_TEXT;
+    if (geeicht < 250) unmeasured(WP1, `Stillstandsmessung sieht einen 300-ms-Block nur als ${geeicht} ms`);
+    else record(WP1,
+      boese.stand?.problem === "too-slow" && boese.stand.treffer === 0 && WP_ZU_LANGSAM.test(boese.stand.meldung) && boese.stillstand < WP_STILLSTAND_MS && bleibt,
+      `${wpBeschreibung(boese.stand)}; laengster Stillstand ${boese.stillstand} ms (Eichblock ${geeicht} ms), Ergebnis nach ${boese.dauer} ms; Dateien unveraendert=${bleibt}`);
+
+    const harmlos = await regelLaden(cdp, WP_HARMLOS, "$4$3$2$1", false);
+    await anwendenKlicken(cdp);
+    await pruefDialogBestaetigen(cdp);
+    const danach = await dateiPufferInhalt(cdp, pfad);
+    record(WP2, harmlos.stand?.problem === null && harmlos.stand.treffer === 2 && danach === WP_ERWARTET, `${wpBeschreibung(harmlos.stand)}; Notiz „${danach}“`);
+
+    await schreiben();
+    const davorOhne = await vaultInhalt(cdp);
+    await cdp.evaluate(`window.__tmWorker = window.Worker; window.Worker = function () { throw new Error("smoke: kein Worker"); }; return true;`);
+    try {
+      const ohne = await regelLaden(cdp, WP_UNGEPROBT, "y", false);
+      const still = (await vaultInhalt(cdp)) === davorOhne && (await dateiPufferInhalt(cdp, pfad)) === WP_TEXT;
+      record(WP3, ohne.stand?.problem === "unchecked" && ohne.stand.treffer === 0 && WP_UNGEPRUEFT.test(ohne.stand.meldung) && still,
+        `${wpBeschreibung(ohne.stand)}; Dateien unveraendert=${still}`);
+    } finally {
+      await cdp.evaluate(`window.Worker = window.__tmWorker; delete window.__tmWorker; return true;`);
+    }
+  } finally {
+    await setPluginSetting(cdp, PLUGIN_ID, "presets", vorher);
+    await click(cdp, ".okit-hub-tab[data-tab='work']");
+    await neuBeginnen(cdp);
+  }
+}
+
 async function abschnitt(name: string, lauf: () => Promise<void>): Promise<void> {
   try {
     await lauf();
@@ -3532,6 +3659,7 @@ async function main(): Promise<void> {
     await abschnitt("Laeufe", () => abschnittLaeufe(cdp));
     await abschnitt("Fenster", () => abschnittFenster(cdp));
     await abschnitt("Hub", () => abschnittHub(cdp));
+    await abschnitt("Wachstum", () => abschnittWachstum(cdp));
     await abschnitt("Abbruch", () => abschnittAbbruch(cdp));
     await abschnitt("Setter", () => abschnittSetter(cdp));
     await abschnitt("llm-lab", () => abschnittLlmLab(cdp));
