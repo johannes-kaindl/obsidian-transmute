@@ -106,10 +106,10 @@ A pattern the panel would warn about is refused, as is one with more than 500 ma
 
 ```text
 $ obsidian transmute:preset-preview id=rule-risky path=shelf/Garden.md format=json
-{"ok":false,"error":{"code":"refused","message":"the pattern was not run, it can hang the app (nested-quantifier)","hint":"Simplify it, or give allow-risky to run it after a short probe."}, …}
+{"ok":false,"error":{"code":"refused","message":"the pattern was not run, it can hang the app (nested-quantifier)","hint":"Simplify it, or give allow-risky to run it, checked in a background worker first."}, …}
 ```
 
-- **`allow-risky`** is the "Run it anyway" of the panel: the pattern is first timed on a short sample and not run if that is too slow. A running match cannot be stopped, so a pattern that passes the probe and is still slow on the whole note blocks the app.
+- **`allow-risky`** is the "Run it anyway" of the panel: a flagged pattern is run only if it finishes on the text in a background worker within the time budget.
 - **The saved note is read**, not the editor and not a selection. The panel and its history are not touched, and no model is asked.
 - **A multi-line pattern** (flag `s` or `m`, or `\n` in the pattern) has no line numbers in the answer (`"line": null`), only the `offset`.
 
@@ -132,7 +132,7 @@ Every setting with its default and effect: [settings table](https://github.com/j
 
 Transmute sends your instruction, plus a sample of the scope text, to the configured endpoint's `/v1/chat/completions` and asks for a single JSON object — `regex`, `flags`, `replacement`, `explanation` — never prose. The answer is parsed leniently (code fences and any `<think>` block are stripped, the first balanced JSON object is extracted), and one retry with the concrete error is sent back to the model if the first answer doesn't parse or validate.
 
-Before a pattern runs, a static heuristic screens it for constructs known to cause catastrophic backtracking — nested quantifiers, quantified alternation over identical or overlapping branches, the same item repeated twice in a row, unbounded backreferences — and rejects it with a plain-language reason if it looks dangerous (for a pattern you typed or saved, **"Run it anyway"** releases it to the next step). Then every pattern — from the model, the library, the history or typed by you — is checked in a background worker: first for how its run time grows on long lines, then by a run on your text with the time budget as its deadline. Only a pattern that finishes both runs in the window; if no worker can be started, it is not run. Typing again discards the check in progress. Line-by-line patterns run line by line under the time budget, however long a line is; multi-line patterns (an `s`/`m` flag, or a literal `\n` in the pattern) run once against the full text.
+Before a pattern runs, a static heuristic screens it for constructs known to cause catastrophic backtracking — nested quantifiers, quantified alternation over identical or overlapping branches, the same item repeated twice in a row, unbounded backreferences — and rejects it with a plain-language reason if it looks dangerous (for a pattern you typed or saved, **"Run it anyway"** releases it to the next step; a pattern you typed that only the growth check refuses has the same button, and then the run on your text decides). Then every pattern — from the model, the library, the history or typed by you — is checked in a background worker: first for how its run time grows on long lines, then by a run on your text with the time budget as its deadline. Only a pattern that finishes both runs in the window; if no worker can be started, it is not run. Typing again discards the check in progress. Line-by-line patterns run line by line under the time budget, however long a line is; multi-line patterns (an `s`/`m` flag, or a literal `\n` in the pattern) run once against the full text.
 
 Nothing is written to your note until you click **"Apply"**. At that point, only the checked matches are applied — in reverse order, so earlier replacements never shift the offsets of later ones — and the result is written through Obsidian's editor API (`editor.replaceRange`), which is what puts the change on the normal undo stack.
 

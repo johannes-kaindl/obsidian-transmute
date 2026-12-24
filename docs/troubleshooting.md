@@ -53,13 +53,13 @@ Each entry starts with the message you see, exactly as the plugin shows it (Engl
 
 **Cause:** The safety screen rejected a pattern that can run for a very long time. It is never executed.
 
-**Fix:** Refine the instruction ("without nested repetition"). For a pattern you wrote yourself, **Run it anyway** releases exactly that pattern after a timing test. See [Recover from an "unsafe pattern" error](manual/how-to.md#recover-from-an-unsafe-pattern-error).
+**Fix:** Refine the instruction ("without nested repetition"). For a pattern you wrote yourself, **Run it anyway** releases exactly that pattern, which is then checked in the background worker. See [Recover from an "unsafe pattern" error](manual/how-to.md#recover-from-an-unsafe-pattern-error).
 
 ## Stopped before running. On just … characters this pattern already took … ms …
 
-**Cause:** The timing test on a short sample showed that the pattern would effectively never finish on the longest line. Obsidian cannot cancel a running pattern, so Transmute refuses to start it.
+**Cause:** The timing test in the background worker showed that the pattern grows too slow on long lines. Obsidian cannot cancel a running pattern, so Transmute refuses to start it.
 
-**Fix:** Shorten the line or un-nest the quantifiers.
+**Fix:** Shorten the line or un-nest the quantifiers. For a pattern you typed, **Run it anyway** skips the test on artificial long lines; the pattern then has to finish on your text in the background worker, within the time budget.
 
 ## More than … matches. The pattern is too broad — narrow it down.
 
@@ -85,11 +85,11 @@ Each entry starts with the message you see, exactly as the plugin shows it (Engl
 
 **Fix:** Switch the note to editing view (Live Preview or Source mode).
 
-## The note changed since the preview. Run the preview again so the matches line up.
+## The note changed since the preview.
 
-**Cause:** You edited a matched span after the preview. Applying now would replace the wrong text.
+**Cause:** You edited the note after the preview, so a match moved or changed. Nothing was written.
 
-**Fix:** Press **Preview** again.
+**Fix:** The list now shows the current matches (if you had unticked any, all start unticked). Check them and click **Apply** again. If the message asks you to run the preview again, click **Preview**.
 
 ## The note "…" is no longer open. Reopen it, or start a new preview.
 
