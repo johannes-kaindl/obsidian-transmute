@@ -1,7 +1,8 @@
-// vendored from obsidian-kit@0.165.0, src/apps/transmute/obsidian/view-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.166.0, src/apps/transmute/obsidian/view-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die eigenen Teile des Fensters „Suchen und Ersetzen“ als reine DOM-Funktionen (headless mit einem Fake-Element testbar): Bereichswahl, Regel-Felder, Regel-Auskunft, Problem, Trefferliste als
 // Prüfliste des Kits, Diagnose und die Bibliothek. Ziel, Modellzeile, Auftragsfeld, Lauf, Gedankenblock, Runden und Übernehmen trägt der Rahmen (`buildPromptPanel`).
 import type { PresetDef, ScopeKind } from "../core/settings";
+import { growthOverridable } from "../core/steps";
 import { effectiveFlags } from "../../../kit/regex-compile";
 import { CHEATSHEET } from "../core/cheatsheet";
 import { clipContext } from "../../../kit/clip-context";
@@ -117,8 +118,9 @@ export function renderProblem(parent: El, version: Version, onAccept: () => void
   if (version.problem === null) return;
   const box = parent.createDiv({ cls: "transmute-problem" });
   box.createDiv({ text: problemText(version.problem, "en", t) });
-  // Nur das Risiko ist ein Abwägen. Syntax, Flags und zu viele Treffer sind es nicht: dort gäbe es nichts freizugeben, sondern nur etwas zu reparieren.
-  if (version.problem.kind !== "risky") return;
+  // Nur das Risiko (und bei getippten Mustern die Wachstumsprobe) ist ein Abwägen. Syntax, Flags und zu viele Treffer sind es nicht: dort gäbe es nichts freizugeben, sondern nur etwas zu reparieren.
+  if (version.problem.kind !== "risky" && !growthOverridable(version)) return;
+  if (version.problem.kind === "too-slow") box.createDiv({ text: t("view.growthAnyway") });
   const accept = box.createEl("button", { text: t("view.runAnyway"), cls: "transmute-accept-risk", attr: { type: "button" } });
   accept.addEventListener("click", () => onAccept());
 }

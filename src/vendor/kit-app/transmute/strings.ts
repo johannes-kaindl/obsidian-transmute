@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.165.0, src/apps/transmute/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.166.0, src/apps/transmute/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Transmute — UI-Texte (EN kanonisch, DE Uebersetzung; Kit-Konvention `…_STRINGS_EN/DE`). Aus obsidian-transmute `src/core/i18n/strings.ts` gehoben (Welle 42); registriert werden sie von `mountTransmute`.
 export const TRANSMUTE_STRINGS_EN = {
   "view.title": "Search and replace",
@@ -104,6 +104,7 @@ export const TRANSMUTE_STRINGS_EN = {
   "view.libraryEmpty": "No saved rules yet. Use “Save to library” under a rule, or add them under Settings → Transmute → Saved rules.",
   "view.libraryRun": "Run",
   "view.libraryRunAria": "Run saved rule: $1",
+  "view.growthAnyway": "The test lines are artificial. You can run the pattern anyway: it then has to finish on your text in a background process, within the time budget.",
   "view.runAnyway": "Run it anyway",
   "view.reasoning": "Reasoning",
   "view.timedOut": "Stopped at line {0}: the time budget ran out. Showing what was found so far.",
@@ -115,6 +116,7 @@ export const TRANSMUTE_STRINGS_EN = {
   "error.noEditor": "Open a note first.",
   "error.noSelection": "Nothing selected.",
   "error.noteGone": "The note \"{0}\" is no longer open. Reopen it, or start a new preview.",
+  "error.noteChangedRefreshed": "The note changed since the preview. Nothing was written; the list now shows the current matches. Check them and apply again.",
   "error.noteChanged": "The note changed since the preview. Run the preview again so the matches line up.",
   "error.readingMode": "Switch the note to editing view first — reading view has no editable text.",
   "error.noJson": "The model did not answer with JSON.",
@@ -309,6 +311,7 @@ export const TRANSMUTE_STRINGS_DE = {
   "view.libraryEmpty": "Noch keine gespeicherten Regeln. Speichere eine mit „In Bibliothek speichern“ unter einer Regel oder lege sie unter Einstellungen → Transmute → Gespeicherte Regeln an.",
   "view.libraryRun": "Ausführen",
   "view.libraryRunAria": "Gespeicherte Regel ausführen: $1",
+  "view.growthAnyway": "Die Prüfzeilen sind künstlich. Du kannst das Muster trotzdem ausführen: Dann muss es auf deinem Text in einem Hintergrundprozess innerhalb des Zeitbudgets fertig werden.",
   "view.runAnyway": "Trotzdem ausführen",
   "view.reasoning": "Gedankengang",
   "view.timedOut": "Bei Zeile {0} abgebrochen: Das Zeitbudget war erreicht. Angezeigt wird, was bis dahin gefunden wurde.",
@@ -320,6 +323,7 @@ export const TRANSMUTE_STRINGS_DE = {
   "error.noEditor": "Öffne zuerst eine Notiz.",
   "error.noSelection": "Nichts ausgewählt.",
   "error.noteGone": "Die Notiz „{0}“ ist nicht mehr offen. Öffne sie wieder oder erzeuge eine neue Vorschau.",
+  "error.noteChangedRefreshed": "Die Notiz hat sich seit der Vorschau geändert. Es wurde nichts geschrieben; die Liste zeigt jetzt die aktuellen Treffer. Prüfe sie und wende erneut an.",
   "error.noteChanged": "Die Notiz hat sich seit der Vorschau geändert. Erzeuge die Vorschau neu, damit die Treffer wieder passen.",
   "error.readingMode": "Stell die Notiz zuerst auf Bearbeiten um — im Lesemodus gibt es keinen bearbeitbaren Text.",
   "error.noJson": "Das Modell hat nicht mit JSON geantwortet.",

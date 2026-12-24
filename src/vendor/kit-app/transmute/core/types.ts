@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.165.0, src/apps/transmute/core/types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.166.0, src/apps/transmute/core/types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { RuleProblem as PatternProblem } from "../../../kit/regex-compile";
 import type { RegexHit } from "../../../kit/regex-execute";
 import type { ProbeFinding } from "../../../kit/regex-relax";
@@ -11,7 +11,8 @@ import type { ProbeFinding } from "../../../kit/regex-relax";
  * Tippen nicht aus der Vorschau fliegen darf.
  */
 /** `unchecked`: es liess sich kein Worker starten, das Muster wurde nicht geprueft und gilt als abgelehnt. */
-export type RuleProblem = PatternProblem | { kind: "unchecked" };
+/** `growth`: allein die Wachstumsprobe hat abgelehnt. */
+export type RuleProblem = Exclude<PatternProblem, { kind: "too-slow" }> | (Extract<PatternProblem, { kind: "too-slow" }> & { growth?: boolean }) | { kind: "unchecked" };
 
 /** Die vom Modell gelieferte Regel, nach dem JSON-Vertrag. */
 export type RuleDraft = {
@@ -74,6 +75,12 @@ export type Version = {
    *  Bewusst der Pattern-String und kein Ja/Nein: eine Freigabe fuer (a+)+b sagt nichts
    *  ueber (a+)+bc. */
   riskAccepted: string | null;
+  /** Das Muster wurde von Hand getippt (nicht nur geladen oder vom Modell): nur dann gibt es nach der Wachstumsprobe „Trotzdem ausfuehren“. */
+  typed?: boolean;
+  /** Das getippte Muster, fuer das die Wachstumsprobe abgewaehlt wurde; der Probelauf am Text bleibt. */
+  growthAccepted?: string | null;
+  /** Beim naechsten Rechnen bleibt jeder Treffer abgehakt (die Liste ersetzt eine, in der etwas abgewaehlt war). */
+  holdSelection?: boolean;
   /** Warum dieser Stand keine Treffer hat. Nur im Handpfad besetzt. */
   problem: RuleProblem | null;
   /** Gedankengang des Modells, falls es einen geliefert hat. */

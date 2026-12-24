@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.165.0, src/apps/transmute/obsidian/desk.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.166.0, src/apps/transmute/obsidian/desk.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Stand hinter dem Fenster „Suchen und Ersetzen“ (Welle 42, Auftrags-Fenster Etappe 5): Sitzung, Lauf, Schreibwege und der Vault-Lauf leben im Halter des Kits (`createPromptPanelHost`) und
 // überstehen das Schließen der Ansicht. Die Ansicht (`./view`) zeichnet nur.
 //
@@ -264,11 +264,11 @@ export class TransmuteDesk {
   }
 
   /** Die Proben im Worker: erst Wachstum, dann der gemerkte Text. `null`: das Muster darf laufen; sonst, was aus der Runde wird. */
-  private async refusal(rule: PatternRule, text: string, stale: () => boolean): Promise<((version: Version) => Version) | null> {
-    const growth = await this.growth(rule);
+  private async refusal(rule: PatternRule, text: string, stale: () => boolean, anyGrowth = false): Promise<((version: Version) => Version) | null> {
+    const growth = anyGrowth ? { ok: true as const } : await this.growth(rule);
     if (stale()) return null;
     if (growth === "no-worker") return uncheckedVersion;
-    if (!growth.ok) return (v) => tooSlowVersion(v, growth);
+    if (!growth.ok) return (v) => tooSlowVersion(v, growth, true);
     if (await this.fits(rule, text)) return null;
     return this.noWorker ? uncheckedVersion : (v) => this.tooSlowOn(v, text);
   }
@@ -304,7 +304,7 @@ export class TransmuteDesk {
       const text = s.pin.text;
       let stale = false;
       const superseded = new Promise<"stale">((done) => { this.supersede = () => { stale = true; done("stale"); }; });
-      const refuse = this.proven(waiting.rule, text) ? null : await Promise.race([this.refusal(waiting.rule, text, () => stale), superseded]);
+      const refuse = this.proven(waiting.rule, text) ? null : await Promise.race([this.refusal(waiting.rule, text, () => stale, waiting.growthAccepted === waiting.rule.regex), superseded]);
       this.supersede = null;
       if (refuse === "stale") continue;
       // Waehrend der Probe koennen Text, Regel oder ein Lauf dazugekommen sein: dann von vorn.
@@ -716,8 +716,16 @@ export class TransmuteDesk {
     if (current === null) return { ok: false, problem: t("error.noteGone", s.pin.name) };
     const fresh = revalidateVersion(version, current, this.clock(), this.stepOptions());
     // Die Notiz traegt einen Text, den der Worker nicht sah: nicht rechnen, aber jetzt proben, damit der naechste Klick es kann.
-    if (fresh.kind === "unproven") void this.fits(version.rule, current);
-    if (fresh.kind !== "ok") return { ok: false, problem: t("error.noteChanged") };
+    if (fresh.kind === "unproven") {
+      void this.fits(version.rule, current).then((fits) => {
+        if (fits && revalidateVersion(version, current, this.clock(), this.stepOptions()).kind === "changed") return this.showCurrent(s, version, current);
+      });
+      return { ok: false, problem: t("error.noteChanged") };
+    }
+    if (fresh.kind !== "ok") {
+      void this.showCurrent(s, version, current);
+      return { ok: false, problem: t("error.noteChangedRefreshed") };
+    }
     const count = fresh.hits.filter((_, i) => version.selected[i] === true).length;
     const proposal = applyHitsToText(current, fresh.hits, version.selected);
     // Muster, Flags und Ersetzung bleiben stehen (ein zweites Anwenden mit kleiner Korrektur braucht keine neue Anfrage); „Neu“ räumt bewusst weg.
@@ -729,6 +737,17 @@ export class TransmuteDesk {
       await this.followAfterWrite(s);
     };
     return { ok: true, text: proposal };
+  }
+
+  /** Nach einer Ablehnung die Liste am jetzigen Text neu rechnen. War etwas abgewaehlt, steht danach alles abgewaehlt da: eine neue Stelle wird nie ungesehen ersetzt. */
+  private async showCurrent(s: RuleSession, previewed: Version, text: string): Promise<void> {
+    await this.panelHost.settled();
+    const now = this.session();
+    if (now.pin === null || now.rounds !== s.rounds) return;
+    const holdSelection = previewed.selected.some((on) => !on);
+    const marked = { rounds: now.rounds.rounds.map((v) => (v === previewed ? { ...v, holdSelection } : v)), active: now.rounds.active };
+    this.panelHost.setSession({ ...now, pin: { ...now.pin, text, modelText: machineReadText(text) }, rounds: this.repinned(marked, text) });
+    await this.settle();
   }
 
   /** Bei „Ganze Notiz“ zieht der gemerkte Textstand auf den frischen Inhalt nach, sonst rechnete eine Handänderung noch gegen den Text von vorher. Bei „Auswahl“ bleibt der alte Anker: dort meldet ein

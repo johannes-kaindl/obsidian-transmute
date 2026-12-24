@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.165.0, src/apps/transmute/core/steps.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.166.0, src/apps/transmute/core/steps.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Schritte des Nachschaerf-Workflows als reine Funktionen auf den Runden (`Rounds<Version>`): Regel erzeugen und nachschaerfen (eine Rueckfrage bei ungueltiger Antwort), Handregel, Risiko-Quittung,
 // Haken, Diagnose und deren Reparaturvorschlag. Der Halter des Auftrags-Fensters traegt die Runden selbst; `TransmuteSession` (`./session`, Befehle am CLI) ist die duenne Huelle darueber.
 //
@@ -13,7 +13,6 @@ import { parseDiagnoseResponse, parseRuleResponse } from "./llm/response";
 import type { CompleteResult } from "./llm/client";
 import { compileRule } from "../../../kit/regex-compile";
 import { evaluate, type EvalOptions, type EvalResult } from "../../../kit/regex-evaluate";
-import { probeRisky } from "../../../kit/regex-probe";
 import type { ChatMessage, Diagnosis, Hit, Round, RuleDraft, RuleProblem, Version } from "./types";
 
 /** `unproven`: das Muster lief auf diesem Text noch nicht im Worker, deshalb wurde nicht gerechnet. */
@@ -67,10 +66,6 @@ type Attempt =
 
 /** Wird aus `ask` geworfen, wenn die Rueckfrage nichts bringt; `askUntilValid` wiederholt nur ungueltige Antworten. */
 class NotRetried extends Error {}
-
-/** Zeit, die der Kanarienvogel auf 20 Zeichen hoechstens brauchen darf. Ein harmloses
- *  Muster liegt dort weit darunter; ein entgleisendes ueberschreitet es sofort. */
-const PROBE_BUDGET_MS = 4;
 
 /** Der Stand an `index`. Ein Index neben der Liste ist ein Programmfehler und wirft, statt still nichts zu tun. */
 export function versionAt(versions: readonly Version[], index: number): Version {
@@ -127,9 +122,9 @@ function runPattern(rule: RuleDraft, allowRisky: boolean, text: string, deps: Pi
 }
 
 /** Die Runde als „zu langsam“: nicht gerechnet, nicht anwendbar, bis das Muster geaendert wird. */
-export const tooSlowVersion = (version: Version, probe: { ms: number; sampleChars: number; longestLine: number }): Version => ({
+export const tooSlowVersion = (version: Version, probe: { ms: number; sampleChars: number; longestLine: number }, growth = false): Version => ({
   ...version, riskAccepted: null, hits: [], selected: [], timedOutAtLine: null,
-  problem: { kind: "too-slow", ms: probe.ms, sampleChars: probe.sampleChars, longestLine: probe.longestLine },
+  problem: { kind: "too-slow", ms: probe.ms, sampleChars: probe.sampleChars, longestLine: probe.longestLine, ...(growth ? { growth } : {}) },
 });
 
 /** Die Runde als „nicht pruefbar“ (kein Worker): abgelehnt wie „zu langsam“. */
@@ -154,7 +149,8 @@ export function presetRounds(rounds: Rounds<Version>, patch: Partial<RuleDraft>,
 export function evaluateVersion(version: Version, text: string, deps: Pick<StepDeps, "now">, options: StepOptions): Version {
   const riskAccepted = version.riskAccepted === version.rule.regex ? version.riskAccepted : null;
 
-  const ready: Version = version.pending === true ? { ...version, pending: false } : version;
+  const { holdSelection, ...rest } = version;
+  const ready: Version = version.pending === true ? { ...rest, pending: false } : rest;
   if (version.rule.regex.length === 0) {
     return { ...ready, riskAccepted, hits: [], selected: [], timedOutAtLine: null, problem: null };
   }
@@ -164,7 +160,7 @@ export function evaluateVersion(version: Version, text: string, deps: Pick<StepD
   if (res.kind !== "ok") {
     return { ...ready, riskAccepted, hits: [], selected: [], timedOutAtLine: null, problem: res };
   }
-  return { ...ready, riskAccepted, hits: res.hits, selected: res.hits.map(() => true), timedOutAtLine: res.timedOutAtLine, problem: null };
+  return { ...ready, riskAccepted, hits: res.hits, selected: res.hits.map(() => holdSelection !== true), timedOutAtLine: res.timedOutAtLine, problem: null };
 }
 
 /**
@@ -181,29 +177,28 @@ export function editRounds(rounds: Rounds<Version>, patch: Partial<RuleDraft>, t
   const sameRegex = (patch.regex ?? active.rule.regex) === active.rule.regex;
   if ((active.problem?.kind === "too-slow" || active.pending === true) && sameRegex) return replaceAt(rounds, rounds.active, { ...active, rule: { ...active.rule, ...patch } });
   // Erklaerung und Diagnose beschreiben das Muster davor und fallen weg; der Stand im Verlauf behaelt seine.
-  const next = evaluateVersion({ ...active, source: "manual", pending: false, rule: { ...active.rule, ...patch, explanation: "" }, diagnosis: null }, text, deps, options);
+  const typed = active.typed === true || !sameRegex;
+  const next = evaluateVersion({ ...active, typed, source: "manual", pending: false, rule: { ...active.rule, ...patch, explanation: "" }, diagnosis: null }, text, deps, options);
   if (active.source === "manual") return replaceAt(rounds, rounds.active, next);
   // Ein neu angehaengter Stand ist eine eigene Nutzer-Handlung und bekommt eine eigene turnId; die Anweisung bleibt leer, die Beschriftung kommt aus `source`.
   return pushRound(rounds, { ...next, instruction: "", reasoning: null, truncated: false, diagnosis: null, turnId: deps.newTurnId() });
 }
 
+/** Darf diese Runde die Wachstumsprobe abwaehlen? Nur ein getipptes Muster, das allein an ihr gescheitert ist. */
+export const growthOverridable = (version: Version): boolean =>
+  version.typed === true && version.problem?.kind === "too-slow" && version.problem.growth === true && compileRule(version.rule).ok;
+
 /**
- * Die Risiko-Warnung fuer genau das Muster der aktiven Runde quittieren.
- *
- * Vor der echten Ausfuehrung laeuft ein Kanarienvogel: dasselbe Muster auf einem kurzen
- * Ausschnitt, mit Zeitmessung. Ein laufender Match auf dem Fensterfaden ist nicht abbrechbar;
- * der Aufrufer probt zusaetzlich im Worker (`growthCheck`, `runsInTime`): die Probe auf 20 Zeichen sieht polynomielle nicht.
+ * „Trotzdem ausfuehren“ fuer genau das Muster der aktiven Runde: die Risiko-Warnung quittieren oder (`growthOverridable`) die Wachstumsprobe abwaehlen.
+ * Hier wird nicht gemessen: ein laufender Match auf dem Fensterfaden ist nicht abbrechbar. Die Proben faehrt der Halter im Worker (`options.proven`).
  */
 export function acceptRiskRounds(rounds: Rounds<Version>, text: string, deps: Pick<StepDeps, "now">, options: StepOptions): Rounds<Version> {
   const active = activeRound(rounds);
   if (active === null) return rounds;
-  const probe = probeRisky(active.rule, text, { now: () => deps.now(), budgetMs: PROBE_BUDGET_MS });
-  if (!probe.ok) {
-    // Die Quittung wird NICHT gesetzt: sonst liefe das Muster beim naechsten Tastendruck ungebremst.
-    const problem: RuleProblem = { kind: "too-slow", ms: probe.ms, sampleChars: probe.sampleChars, longestLine: probe.longestLine };
-    return replaceAt(rounds, rounds.active, { ...active, riskAccepted: null, hits: [], selected: [], problem });
-  }
-  return replaceAt(rounds, rounds.active, evaluateVersion({ ...active, riskAccepted: active.rule.regex }, text, deps, options));
+  const accepted: Version = growthOverridable(active)
+    ? { ...active, growthAccepted: active.rule.regex, problem: null }
+    : { ...active, riskAccepted: active.rule.regex };
+  return replaceAt(rounds, rounds.active, evaluateVersion(accepted, text, deps, options));
 }
 
 /** Haekchen gehoeren zur aktiven Runde, nicht zur Sitzung. */

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.165.0, src/apps/transmute/core/model-run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.166.0, src/apps/transmute/core/model-run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Sicherung fuer jedes Muster (getippt, Modell, Vorschlag, Bibliothek, Verlauf, CLI-Argument): Flags, Wachstumsprobe und ein Probelauf im Worker (Kit `regex-worker`), der nach der Frist
 // beendet wird. Nur was dort fertig wird, laeuft danach auf dem Fensterfaden. Rein: kein `obsidian`-Import.
 import { compileRule, effectiveFlags, isMultilinePattern } from "../../../kit/regex-compile";

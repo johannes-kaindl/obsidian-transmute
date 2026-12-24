@@ -1,7 +1,8 @@
-// vendored from obsidian-kit@0.165.0, src/apps/transmute/obsidian/vault-io.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.166.0, src/apps/transmute/obsidian/vault-io.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { TFile, type App } from "obsidian";
 import { evaluate, type EvalOptions } from "../../../kit/regex-evaluate";
 import { applyHitsToText, sameHits } from "../../../kit/hit-apply";
+import { sameMatches } from "../core/anchor";
 import type { FileHits, ReadFile } from "../../../kit/file-run";
 import { selectCandidates, type FileCandidate, type FileFilter } from "../../../kit/file-filter";
 import type { RuleDraft } from "../core/types";
@@ -127,7 +128,7 @@ export async function writeSelected(
           return data;
         }
         const res = evaluate(rule, data, allowRisky, evalOpts);
-        if (res.kind !== "ok" || !sameHits(res.hits, file.hits)) {
+        if (res.kind !== "ok" || !sameHits(res.hits, file.hits) || !sameMatches(file.hits, res.hits)) {
           drifted = true;
           return data;
         }

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.165.0, src/apps/transmute/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.166.0, src/apps/transmute/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The plugin's actions at the Obsidian CLI (`transmute:<name>`), under the contract of the kit (`cli-actions`).
 // Every action only reads. The plugin promises that you review every match before anything is written, so the command line has previews
 // and no action that applies a rule: applying stays in the panel. Each action translates parameters into the call the panel makes and the
@@ -92,7 +92,7 @@ function candidates(app: App, call: CliCall): CliOutcome {
 
 /**
  * The rule against one text, through the same steps as a rule typed or loaded in the panel: a session of its own (the panel's session is not
- * touched, no model is asked), and for `allow-risky` the "Run it anyway" step, which probes the pattern on a short sample first.
+ * touched, no model is asked), and for `allow-risky` the "Run it anyway" step; the caller ran the pattern in the worker before (`refuseSlowRun`).
  */
 function asInThePanel(rule: Omit<RuleDraft, "explanation">, text: string, allowRisky: boolean, options: SessionOptions): Version {
   const session = new TransmuteSession(
@@ -114,7 +114,7 @@ function asInThePanel(rule: Omit<RuleDraft, "explanation">, text: string, allowR
 
 /** The pattern comes from the caller, not from the panel: a growth probe on long lines, on top of the guard of the panel. */
 async function refuseSlowGrowth(rule: Omit<RuleDraft, "explanation">): Promise<void> {
-  // A pattern the guard already calls risky goes its own way: refused, or run after the short probe with allow-risky.
+  // A pattern the guard already calls risky goes its own way: refused, or run with allow-risky after `refuseSlowRun`.
   if (!compileRule(rule).ok) return;
   const growth = await growthCheck(rule);
   if (growth === "no-worker") throw problemError({ kind: "unchecked" });
@@ -129,7 +129,7 @@ function problemError(problem: RuleProblem): CliActionError {
     case "flags":
       return new CliActionError("usage", message, "Correct flags= (d g i m s u v y).");
     case "risky":
-      return new CliActionError("refused", message, "Simplify it, or give allow-risky to run it after a short probe.");
+      return new CliActionError("refused", message, "Simplify it, or give allow-risky to run it, checked in a background worker first.");
     case "too-many":
       return new CliActionError("refused", message, "Narrow the pattern down.");
     case "too-slow":
@@ -297,7 +297,7 @@ function previewSaved(settings: TransmuteSettings, call: CliCall): Promise<CliOu
 
 const VAULT_SECONDS = 60;
 const TOO_SLOW_ON_TEXT = "the pattern was not run, it did not finish in time on this text";
-const ALLOW_RISKY = { name: "allow-risky", description: "Run a pattern that is flagged as risky (it can hang the app), after a short probe." };
+const ALLOW_RISKY = { name: "allow-risky", description: "Run a pattern that is flagged as risky, if it finishes on the text in a background worker within the time budget." };
 const HIT_LIMIT = { name: "limit", value: "<n>", description: `How many matches to list, 1 to ${MAX_HITS} (default 50).` };
 const REVIEW_STAYS = "Writes nothing; applying stays in the panel, where you review every match.";
 const REGEX = { name: "regex", value: "<pattern>", description: "The JavaScript regular expression; the flag g is always on.", required: true };
