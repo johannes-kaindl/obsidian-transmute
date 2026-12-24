@@ -145,6 +145,8 @@ const ABSCHNITTE: Record<string, readonly string[]> = {
     "WP1 Muster mit zu starkem Wachstum aus der Bibliothek: abgelehnt mit Grund, Hauptfaden steht unter 100 ms, keine Datei geaendert",
     "WP2 Gegenprobe: aehnliches harmloses Muster laeuft und liefert den erwarteten Text",
     "WP3 Ohne Worker: Muster aus der Bibliothek abgelehnt mit „liess sich nicht pruefen“, nichts laeuft, keine Datei geaendert",
+    "WP4 Getipptes Muster mit zu starkem Wachstum auf 3000 Zeichen: abgelehnt mit Grund, Hauptfaden steht unter 100 ms, keine Datei geaendert",
+    "WP5 Getipptes harmloses Muster zeigt Treffer, beim Tippen steht der Hauptfaden nie 100 ms",
   ],
   Abbruch: ["Renderer atmet waehrend des Laufs", "Abbrechen beendet den Lauf"],
   Setter: [
@@ -323,7 +325,18 @@ async function fill(cdp: Cdp, selector: string, value: string): Promise<boolean>
     el.dispatchEvent(new Event("change", { bubbles: true }));
     await new Promise((r) => setTimeout(r, 400));
     return true;
-  `);
+  `).then(async (ok) => {
+    if (ok && /^\.transmute-(regex|replacement)/.test(selector)) await warteProbe(cdp);
+    return ok;
+  });
+}
+
+/** Ein getipptes Muster wartet auf die Probe im Worker: erst danach stehen Treffer oder Ablehnung da. */
+async function warteProbe(cdp: Cdp): Promise<void> {
+  await pollUntil<boolean>(cdp, `
+    const s = window.__tm?.state(), v = s?.versions[s.active];
+    return v && v.pending === true ? null : true;
+  `, 10_000, 100);
 }
 
 /** Knopf ueber seinen sichtbaren Text finden und klicken (fuer Modal-Knoepfe ohne Klasse). */
@@ -3138,8 +3151,7 @@ async function abschnittI18n(cdp: Cdp): Promise<void> {
 // --- Abschnitt: Wachstumsprobe im Worker -------------------------------------
 
 /** Beide kommen durch die festen Risikoregeln (`compileRule`), nur die Wachstumsprobe trennt sie (mit dem Kit-Modul `regex-probe` in Node nachgemessen, 2026-12-24:
- *  das erste faellt, das zweite besteht). Die Probe laeuft nur fuer Muster, fuer die niemand buergt (Bibliothek, Verlauf, Modell), nie fuer „oder Regex selbst schreiben“:
- *  deshalb laedt der Abschnitt aus der Bibliothek. */
+ *  das erste faellt, das zweite besteht). Die Probe laeuft fuer jedes Muster: WP1 bis WP3 laden aus der Bibliothek, WP4 und WP5 tippen ueber „oder Regex selbst schreiben“. */
 const WP_BOESE = "(a+)(a+)(a+)(a+)x";
 const WP_HARMLOS = "(a+)(b+)(c+)(d+)x";
 /** Ein zweites harmloses, noch nie bewiesenes Muster: nach einem Erfolg merkt sich das Fenster (Muster, Text) und probt nicht erneut. */
@@ -3148,6 +3160,10 @@ const WP_TEXT = "Probe abcdx und aabbccddx, dazu aaaax und ddccx.\n";
 const WP_ERWARTET = "Probe dcba und ddccbbaa, dazu aaaax und ddccx.\n";
 const WP_STILLSTAND_MS = 100;
 const WP_ZU_LANGSAM = /not run: the probe on \d+ characters took \d+ ms|nicht ausgeführt: Die Probe auf \d+ Zeichen brauchte \d+ ms/;
+const WP_GETIPPT_BOESE = "(.*),(.*),(.*);";
+const WP_GETIPPT_HARMLOS = "(c+)(d+)x";
+/** Ein Absatz mit 3000 Zeichen, voller Kommas und ohne Semikolon: der schlechteste Fall fuer das Muster oben. */
+const WP_ABSATZ = `${"eins, zwei, drei, ".repeat(200).slice(0, 3000)}\n`;
 const WP_UNGEPRUEFT = /no background worker could be started to check it|kein Hintergrundprozess starten, der es prüft/;
 
 /** Laengste Luecke zwischen zwei Takten eines 5-ms-Zeitgebers auf dem Hauptfaden. */
@@ -3204,11 +3220,42 @@ async function regelLaden(cdp: Cdp, regex: string, replacement: string, messen: 
 
 const wpBeschreibung = (s: WpStand | null): string => (s === null ? "keine Runde nach 10 s" : `Problem ${s.problem}, ${s.treffer} Treffer, Meldung „${s.meldung}“`);
 
+/** Ein Muster Zeichen fuer Zeichen in eine neue Handregel tippen und auf das Probeergebnis warten; `dauer` zaehlt ab dem letzten Anschlag, der Stillstand ab dem ersten. */
+async function regelTippen(cdp: Cdp, regex: string): Promise<{ stand: WpStand | null; stillstand: number; dauer: number }> {
+  await clearNotices(cdp);
+  await click(cdp, ".okit-hub-tab[data-tab='work']");
+  await neuBeginnen(cdp);
+  await click(cdp, ".transmute-scope-btn", 0);
+  if (!(await click(cdp, ".transmute-manual-link"))) throw new Vorbedingung("Knopf „oder Regex selbst schreiben“ nicht gefunden");
+  await eingabeOeffnen(cdp);
+  await stillstandStarten(cdp);
+  const getippt = await cdp.evaluate<boolean>(`
+    const text = ${JSON.stringify(regex)};
+    for (let i = 1; i <= text.length; i++) {
+      const el = document.querySelector(".transmute-regex");
+      if (!el) return false;
+      el.value = text.slice(0, i);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 60));
+    }
+    return true;
+  `);
+  if (!getippt) throw new Vorbedingung("Regel-Feld verschwand beim Tippen");
+  const start = Date.now();
+  const stand = await pollUntil<WpStand>(cdp, `
+    const s = window.__tm.state(), v = s.versions[s.active];
+    if (!v || v.rule.regex !== ${JSON.stringify(regex)} || v.pending === true) return null;
+    return { treffer: v.hits.length, problem: v.problem?.kind ?? null, meldung: document.querySelector(".transmute-problem")?.textContent ?? "" };
+  `, 15_000, 50);
+  const dauer = Date.now() - start;
+  return { stand: stand ?? null, stillstand: await stillstandStoppen(cdp), dauer };
+}
+
 async function abschnittWachstum(cdp: Cdp): Promise<void> {
-  const [WP1, WP2, WP3] = ABSCHNITTE.Wachstum as [string, string, string];
+  const [WP1, WP2, WP3, WP4, WP5] = ABSCHNITTE.Wachstum as [string, string, string, string, string];
   const pfad = `${SMOKE_DIR}/notiz-wachstum.md`;
-  const schreiben = (): Promise<unknown> => cdp.evaluate(`
-    const p = ${JSON.stringify(pfad)}, body = ${JSON.stringify(WP_TEXT)};
+  const schreiben = (text: string = WP_TEXT): Promise<unknown> => cdp.evaluate(`
+    const p = ${JSON.stringify(pfad)}, body = ${JSON.stringify(text)};
     const vorhanden = app.vault.getAbstractFileByPath(p);
     if (vorhanden) await app.vault.modify(vorhanden, body);
     else await app.vault.create(p, body);
@@ -3250,6 +3297,23 @@ async function abschnittWachstum(cdp: Cdp): Promise<void> {
     } finally {
       await cdp.evaluate(`window.Worker = window.__tmWorker; delete window.__tmWorker; return true;`);
     }
+
+    await schreiben(WP_ABSATZ);
+    await dateiOeffnen(cdp, pfad);
+    const davorGetippt = await vaultInhalt(cdp);
+    const getippt = await regelTippen(cdp, WP_GETIPPT_BOESE);
+    const unveraendert = (await vaultInhalt(cdp)) === davorGetippt && (await dateiPufferInhalt(cdp, pfad)) === WP_ABSATZ;
+    if (geeicht < 250) unmeasured(WP4, `Stillstandsmessung sieht einen 300-ms-Block nur als ${geeicht} ms`);
+    else record(WP4,
+      getippt.stand?.problem === "too-slow" && getippt.stand.treffer === 0 && WP_ZU_LANGSAM.test(getippt.stand.meldung) && getippt.stillstand < WP_STILLSTAND_MS && unveraendert,
+      `${wpBeschreibung(getippt.stand)}; laengster Stillstand ${getippt.stillstand} ms, Ablehnung ${getippt.dauer} ms nach dem letzten Anschlag; Dateien unveraendert=${unveraendert}`);
+
+    await schreiben();
+    await dateiOeffnen(cdp, pfad);
+    const leicht = await regelTippen(cdp, WP_GETIPPT_HARMLOS);
+    if (geeicht < 250) unmeasured(WP5, `Stillstandsmessung sieht einen 300-ms-Block nur als ${geeicht} ms`);
+    else record(WP5, leicht.stand?.problem === null && leicht.stand.treffer === 2 && leicht.stillstand < WP_STILLSTAND_MS,
+      `${wpBeschreibung(leicht.stand)}; Treffer ${leicht.dauer} ms nach dem letzten Anschlag; laengster Stillstand ${leicht.stillstand} ms`);
   } finally {
     await setPluginSetting(cdp, PLUGIN_ID, "presets", vorher);
     await click(cdp, ".okit-hub-tab[data-tab='work']");
