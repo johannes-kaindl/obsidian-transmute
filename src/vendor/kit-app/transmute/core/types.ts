@@ -35,8 +35,7 @@ export type ChatMessage = { role: "system" | "user" | "assistant"; content: stri
  */
 export type Diagnosis =
   | { kind: "running" }
-  /** `unmeasured`: die gelockerten Fassungen wurden nicht gerechnet (sie liefen ungeprobt auf dem Fensterfaden). */
-  | { kind: "done"; findings: ProbeFinding[]; text: string; fix: RuleDraft | null; unmeasured?: boolean }
+  | { kind: "done"; findings: ProbeFinding[]; text: string; fix: RuleDraft | null }
   | { kind: "failed"; messageKey: string; args: string[] };
 
 /**

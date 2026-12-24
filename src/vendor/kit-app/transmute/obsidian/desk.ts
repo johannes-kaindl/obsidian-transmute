@@ -40,7 +40,7 @@ import {
   acceptRiskRounds, applyFixRounds, canDiagnose, diagnoseVersion, editRounds, evaluateVersion, generateRule, manualRounds, presetRounds, refineRule, revalidateVersion,
   selectAllRound, settleDiagnosis, toggleRound, tooSlowVersion, uncheckedVersion, versionAt, type CompleteFeature, type StepDeps, type StepOptions,
 } from "../core/steps";
-import { growthCheck, lineCap, problemText, runsInTime, slowNotes, type GrowthCheck, type PatternRule, type RunCheck } from "../core/model-run";
+import { growthCheck, problemText, runsInTime, slowNotes, type GrowthCheck, type MatchRun, type PatternRule, type RunCheck } from "../core/model-run";
 import { createPromptHistory, type PromptHistory, type PromptHistoryEntry } from "../../../kit-obsidian/prompt-history";
 import type { ChatMessage, RuleDraft, Version } from "../core/types";
 import { applyHitsToText } from "../../../kit/hit-apply";
@@ -78,6 +78,8 @@ export interface TransmuteDeskOptions {
   inTime?: RunCheck;
   /** Wachstumsprobe; ohne Angabe im Worker (`growthCheck`). */
   growth?: GrowthCheck;
+  /** Lauf der gelockerten Fassungen; ohne Angabe `matchInWorker`. */
+  match?: MatchRun;
   plugin: Plugin;
   llm: LlmConnection;
   settings(): TransmuteSettings;
@@ -367,9 +369,10 @@ export class TransmuteDesk {
     return this.o.growth ?? ((rule) => growthCheck(rule));
   }
 
-  private evalOptions(version: Version | null = this.activeVersion()): EvalOptions {
+  /** Fuer die Laeufe ueber Dateien: beide rechnen nur auf Texten, die im Worker fertig wurden, deshalb ohne Zeilendeckel. */
+  private evalOptions(): EvalOptions {
     const o = this.stepOptions();
-    return { budgetMs: o.budgetMs, maxHits: o.maxHits, now: () => Date.now(), ...(version === null ? {} : lineCap(version.rule)) };
+    return { budgetMs: o.budgetMs, maxHits: o.maxHits, now: () => Date.now() };
   }
 
   /** Was Rahmen und Schreibwege vom Plugin brauchen. */
@@ -603,6 +606,7 @@ export class TransmuteDesk {
       ...this.clock(),
       inTime: this.probe,
       growth: this.growth,
+      match: this.o.match,
       complete: async (messages, feature, turnId) => {
         if (calls++ > 0) call.io.clearAnswer();
         seen.streamed = false;
@@ -861,7 +865,7 @@ export class TransmuteDesk {
         this.setRun(runAborted(this.vault.run));
         return { ok: false, kind: "aborted" };
       }
-      const run = await runOverFiles(this.vaultPaths.filter((p) => !slow.has(p)), version.rule, version.riskAccepted === version.rule.regex, (path) => Promise.resolve(seen.get(path) ?? null), this.evalOptions(version), {
+      const run = await runOverFiles(this.vaultPaths.filter((p) => !slow.has(p)), version.rule, version.riskAccepted === version.rule.regex, (path) => Promise.resolve(seen.get(path) ?? null), this.evalOptions(), {
         signal: call.signal,
         onProgress: (done, _total, path) => { if (alive() && !call.signal.aborted) this.setRun(runProgressed(this.vault.run, done, path)); },
         // Echter Makrotask: ohne ihn wird der Klick auf „Abbrechen“ nie zugestellt.

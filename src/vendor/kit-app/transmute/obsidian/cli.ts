@@ -7,7 +7,7 @@
 import type { App } from "obsidian";
 import { compileRule, effectiveFlags, isMultilinePattern } from "../../../kit/regex-compile";
 import { TransmuteSession, type SessionOptions } from "../core/session";
-import { growthCheck, lineCap, problemText, runsInTime, slowNotes, type RunCheck } from "../core/model-run";
+import { growthCheck, problemText, runsInTime, slowNotes, type RunCheck } from "../core/model-run";
 import { buildSample, chooseSampleSource } from "../core/vault/sample";
 import { MAX_HITS, type TransmuteSettings } from "../core/settings";
 import type { Hit, RuleDraft, RuleProblem, Version } from "../core/types";
@@ -101,7 +101,8 @@ function asInThePanel(rule: Omit<RuleDraft, "explanation">, text: string, allowR
       now: () => performance.now(),
       newTurnId: () => "cli",
     },
-    () => options,
+    // The caller ran the worker check on exactly this text (`refuseSlowRun`), so no line is cut off.
+    () => ({ ...options, proven: () => true }),
   );
   session.startManual();
   session.editRule(rule, text);
@@ -240,7 +241,7 @@ async function previewVault(settings: TransmuteSettings, call: CliCall): Promise
   const pause = createMacrotaskPause();
   const run = await runOverFiles(
     scope.paths.filter((p) => !slow.has(p)), version.rule, version.riskAccepted === version.rule.regex, probed,
-    { budgetMs: settings.budgetMs, maxHits: MAX_HITS, now: () => performance.now(), ...lineCap(version.rule) },
+    { budgetMs: settings.budgetMs, maxHits: MAX_HITS, now: () => performance.now() },
     { yieldToUi: () => pause.pause(), signal: overrun.signal },
   ).finally(() => pause.close());
   if (run.problem !== null) throw problemError(run.problem);

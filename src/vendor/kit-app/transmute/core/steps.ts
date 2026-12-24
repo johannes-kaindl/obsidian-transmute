@@ -5,7 +5,7 @@
 // Notiztext, der zum Modell geht, ist die **Modellfassung** (`modelText`, offene Aenderungsmarken in abgelehnter Form, code-kit `pure/machine-read`); Treffer, Pruefen und Schreiben rechnen am rohen `text`.
 // Fehlt `modelText`, gilt `text`.
 import { sameMatches } from "./anchor";
-import { growthCheck, lineCap, MODEL_FLAGS, type GrowthCheck, type PatternRule, type RunCheck } from "./model-run";
+import { growthCheck, lineCap, MODEL_FLAGS, relaxedFindings, type GrowthCheck, type MatchRun, type PatternRule, type RunCheck } from "./model-run";
 import { askUntilValid } from "../../../kit/answer-retry";
 import { activeRound, pushRound, refineBase, EMPTY_ROUNDS, type Rounds } from "../../../kit/rounds";
 import { buildDiagnosePrompt, buildInitialPrompt, buildRefinePrompt, RETRY_INSTRUCTION, sampleForPrompt } from "./llm/prompt";
@@ -42,6 +42,8 @@ export type StepDeps = {
   inTime?: RunCheck;
   /** Wachstumsprobe; ohne Angabe im Worker (`growthCheck`). */
   growth?: GrowthCheck;
+  /** Lauf der gelockerten Fassungen in der Diagnose; ohne Angabe `matchInWorker`. */
+  match?: MatchRun;
 };
 
 export type StepOptions = {
@@ -53,7 +55,7 @@ export type StepOptions = {
   budgetMs: number;
   maxHits: number;
   /** Liess sich kein Worker starten? Dann gilt der Zeilendeckel auch fuer mehrzeilige Muster. */
-  /** Ist dieses Muster auf genau diesem Text im Worker fertig geworden? Fehlt es (Befehle am CLI, die selbst proben), rechnet `runPattern` direkt. */
+  /** Ist dieses Muster auf genau diesem Text im Worker fertig geworden? Dann rechnet `runPattern` ohne Zeilendeckel; fehlt die Angabe, rechnet es direkt, mit Deckel. */
   proven?: (rule: PatternRule, text: string) => boolean;
 };
 
@@ -97,7 +99,7 @@ function problemToError(problem: RuleProblem): { messageKey: string; args: strin
 }
 
 const evalOptions = (deps: Pick<StepDeps, "now">, options: StepOptions, rule: PatternRule): EvalOptions =>
-  ({ budgetMs: options.budgetMs, maxHits: options.maxHits, now: () => deps.now(), ...lineCap(rule) });
+  ({ budgetMs: options.budgetMs, maxHits: options.maxHits, now: () => deps.now(), ...(options.proven === undefined ? lineCap(rule) : {}) });
 
 /** Die aktive Runde durch `next` ersetzen. */
 const replaceAt = (rounds: Rounds<Version>, index: number, next: Version): Rounds<Version> => ({ rounds: rounds.rounds.map((v, i) => (i === index ? next : v)), active: rounds.active });
@@ -391,12 +393,13 @@ export function canDiagnose(version: Version): boolean {
 /**
  * Warum trifft das nicht?
  *
- * Die Lockerungs-Sonden (code-kit `regex-relax`) rechnen nicht: ihre Fassungen liefen ungeprobt auf dem Fensterfaden, und code-kit gibt sie nicht heraus, um sie im Worker zu proben.
- * Das Modell bekommt deshalb keine Messung (`null`), und das Fenster sagt es (`unmeasured`).
+ * Erst messen, dann fragen: Die Lockerungs-Sonden laufen im Worker gegen den ganzen Text (`relaxedFindings`), das Modell sieht nur eine Probe. Ohne die Messung koennte es
+ * behaupten, im Text stehe nichts dergleichen, waehrend in Zeile 400 etwas steht.
  */
 export async function diagnoseVersion(version: Version, input: StepInput, deps: StepDeps, options: StepOptions): Promise<Diagnosis> {
+  const { findings, complete } = await relaxedFindings(version.rule, input.text, options.budgetMs, deps.match);
   const sample = sampleForPrompt(input.modelText ?? input.text, options.sampleChars);
-  const res = await deps.complete(buildDiagnosePrompt(version.rule, null, sample, version.instruction, undefined, options.diagnosePrompt), "rule:diagnose", version.turnId);
+  const res = await deps.complete(buildDiagnosePrompt(version.rule, findings.length === 0 && !complete ? null : findings, sample, version.instruction, undefined, options.diagnosePrompt), "rule:diagnose", version.turnId);
 
   if (!res.ok) {
     if (res.thoughtOnly === true) return { kind: "failed", messageKey: "error.thoughtOnly", args: [] };
@@ -411,7 +414,7 @@ export async function diagnoseVersion(version: Version, input: StepInput, deps: 
   const same = parsed.fix !== null && parsed.fix.regex === version.rule.regex && parsed.fix.flags === version.rule.flags;
   // Ein Vorschlag, der nicht fertig wird, bekommt keinen Knopf. Ein ungueltiger bleibt: `applyFixRounds` zeigt ihn als Problem.
   const fix = parsed.fix === null || same || !(await fixRuns(parsed.fix, input.text, deps, options)) ? null : parsed.fix;
-  return { kind: "done", findings: [], text: parsed.text, fix, unmeasured: true };
+  return { kind: "done", findings, text: parsed.text, fix };
 }
 
 async function fixRuns(fix: RuleDraft, text: string, deps: StepDeps, options: StepOptions): Promise<boolean> {

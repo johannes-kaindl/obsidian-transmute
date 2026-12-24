@@ -1,16 +1,17 @@
 // vendored from obsidian-kit@0.165.0, src/apps/transmute/core/model-run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// Sicherung fuer jedes Muster (getippt, Modell, Vorschlag, Bibliothek, Verlauf, CLI-Argument): Flags, Zeilendeckel, Wachstumsprobe und ein Probelauf im Worker (Kit `regex-worker`), der nach der Frist
+// Sicherung fuer jedes Muster (getippt, Modell, Vorschlag, Bibliothek, Verlauf, CLI-Argument): Flags, Wachstumsprobe und ein Probelauf im Worker (Kit `regex-worker`), der nach der Frist
 // beendet wird. Nur was dort fertig wird, laeuft danach auf dem Fensterfaden. Rein: kein `obsidian`-Import.
-import { effectiveFlags, isMultilinePattern } from "../../../kit/regex-compile";
+import { compileRule, effectiveFlags, isMultilinePattern } from "../../../kit/regex-compile";
 import type { ProbeResult } from "../../../kit/regex-probe";
+import { relaxedVariants, type ProbeFinding } from "../../../kit/regex-relax";
 import { probeGrowthInWorker, type ProbeWorkerOptions } from "../../../kit/regex-probe-worker";
-import { matchInWorker, type RegexWorkerOptions } from "../../../kit/regex-worker";
+import { matchInWorker, type RegexWorkerOptions, type RegexWorkerResult, type WorkerPattern } from "../../../kit/regex-worker";
 import { MAX_HITS } from "./settings";
 import { ruleProblemText, type RuleProblemKey } from "../../../kit/regex-problem-text";
 import { TRANSMUTE_STRINGS } from "../strings";
 import type { RuleDraft, RuleProblem } from "./types";
 
-/** Laengste Zeile, auf der ein Modellmuster laeuft; eine laengere beendet den Lauf wie ein gerissenes Zeitbudget. */
+/** Laengste Zeile der Wachstumsprobe und der Deckel fuer das Rechnen ohne Beweis; eine laengere beendet dort den Lauf wie ein gerissenes Zeitbudget. */
 export const MODEL_LINE_CHARS = 4000;
 
 /** Flags, die das Modell nennen darf (`g` ist ohnehin gesetzt). */
@@ -24,7 +25,7 @@ export type WorkerHost = Pick<RegexWorkerOptions, "makeWorker" | "timers">;
 /** Wird `rule` auf `text` innerhalb von `timeoutMs` fertig? `"too-many"`: fertig, aber an der Trefferzahl abgebrochen, der Rest des Textes ist nicht geprueft. */
 export type RunCheck = (rule: PatternRule, text: string, timeoutMs: number) => Promise<boolean | "too-many">;
 
-/** Zeilendeckel: fuer jedes Muster, denn niemand buergt fuer eines (auch nicht fuer ein getipptes). Ein Muster ueber Zeilen traefe mit ihm die ganze Notiz: dort hat der Probelauf den Text geprueft. */
+/** Zeilendeckel, nur noch dort, wo ohne Beweis gerechnet wird (`StepOptions.proven` fehlt): auf einem Text, auf dem das Muster im Worker fertig wurde, gibt es keinen. Ein Muster ueber Zeilen traefe mit ihm die ganze Notiz. */
 export const lineCap = (rule: PatternRule): { maxLineChars?: number } =>
   !isMultilinePattern(rule) ? { maxLineChars: MODEL_LINE_CHARS } : {};
 
@@ -42,6 +43,25 @@ export const growthCheck = (rule: PatternRule, host: Pick<ProbeWorkerOptions, "m
 export function problemText(problem: RuleProblem, lang: "en" | "de", t?: (key: RuleProblemKey | "error.unchecked", ...args: string[]) => string): string {
   if (problem.kind !== "unchecked") return ruleProblemText(problem, lang, t);
   return t?.("error.unchecked") ?? TRANSMUTE_STRINGS[lang]["error.unchecked"];
+}
+
+export type MatchRun = (text: string, patterns: readonly WorkerPattern[], opts: RegexWorkerOptions) => Promise<RegexWorkerResult>;
+
+/** Warum trifft das nicht? Jede gelockerte Fassung (code-kit `relaxedVariants`) laeuft im Worker, mit demselben Zeitbudget, nie auf dem Fensterfaden: sie kann entgleisen, wo das Muster selbst es nicht tut.
+ *  Eine, die nicht fertig wird, faellt weg; `complete: false` sagt dann, dass „kein Befund“ nichts beweist. Eine, die der Guard ablehnt, meldet nichts. */
+export async function relaxedFindings(rule: RuleDraft, text: string, timeoutMs: number, match: MatchRun = matchInWorker): Promise<{ findings: ProbeFinding[]; complete: boolean }> {
+  const findings: ProbeFinding[] = [];
+  let complete = true;
+  for (const { kind, rule: variant } of relaxedVariants(rule)) {
+    if (!compileRule(variant).ok) continue;
+    const res = await match(text, [{ source: variant.regex, flags: effectiveFlags(variant.flags) }], { timeoutMs, maxHits: MAX_HITS, perLine: !isMultilinePattern(variant) });
+    if (res.complete) {
+      const at = res.matches[0]?.start;
+      if (at !== undefined) findings.push({ kind, line: text.slice(0, at).split("\n").length - 1 });
+    } else if (res.reason === "too-many") findings.push({ kind, line: null });
+    else complete = false;
+  }
+  return { findings, complete };
 }
 
 /**

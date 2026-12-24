@@ -235,7 +235,6 @@ export function renderDiagnosis(parent: El, version: Version, handlers: Diagnosi
     again.addEventListener("click", () => handlers.onDiagnose());
     return;
   }
-  if (diagnosis.unmeasured === true) box.createDiv({ text: t("view.unmeasured"), cls: "transmute-empty" });
   for (const finding of diagnosis.findings) {
     const row = box.createDiv({ cls: "transmute-finding" });
     row.createSpan({ text: t(`probe.${finding.kind}`) });
