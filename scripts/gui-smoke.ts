@@ -286,7 +286,20 @@ async function klickAusdruck(cdp: Cdp, ausdruck: string): Promise<boolean> {
   return r.ok;
 }
 
+/** Seit dem einklappbaren Eingabeteil (Kit 0.164.9): nach einem Modell-Ergebnis mit Treffern sind Auftrag und Regel ausgeblendet. Wer ein Feld dort anfasst, klappt wie der Nutzer zuerst auf. */
+async function eingabeOeffnen(cdp: Cdp): Promise<void> {
+  await cdp.evaluate(`
+    document.querySelector('.transmute-input-toggle[aria-expanded="false"]')?.click();
+    await new Promise((r) => setTimeout(r, 100));
+    return true;
+  `);
+}
+
+/** Die Bedienteile, die im eingeklappten Zustand ausgeblendet sind. */
+const EINGABE_TEIL = /^\.transmute-(regex|replacement|flag|scope-btn|folder|manual-link|compute|save-preset|copy)/;
+
 async function click(cdp: Cdp, selector: string, index = 0): Promise<boolean> {
+  if (EINGABE_TEIL.test(selector)) await eingabeOeffnen(cdp);
   return klickAusdruck(cdp, `document.querySelectorAll(${JSON.stringify(selector)})[${index}]`);
 }
 
@@ -296,6 +309,7 @@ async function click(cdp: Cdp, selector: string, index = 0): Promise<boolean> {
  * feuert, setzt den Wert sichtbar und loest nichts aus. Genau so sieht ein
  * Pruefpunkt aus, der den Prueflings-Zustand misst, ohne ihn erreicht zu haben. */
 async function fill(cdp: Cdp, selector: string, value: string): Promise<boolean> {
+  if (EINGABE_TEIL.test(selector)) await eingabeOeffnen(cdp);
   return cdp.evaluate<boolean>(`
     const el = document.querySelector(${JSON.stringify(selector)});
     if (!el) return false;
@@ -2003,6 +2017,7 @@ async function abschnittPflicht(cdp: Cdp): Promise<void> {
       fuelle: { in: ".okit-stream-reasoning pre", zeilen: 120 },
       ueberlauf: ROLL,
     };
+    await eingabeOeffnen(cdp);
     zeichnePflicht(bilanz, P1, await messeFokusErhalt(cdp, { selector: ".transmute-regex" }));
     zeichnePflicht(bilanz, P1B, await gegenprobeFokus(cdp, { selector: ".transmute-regex" }));
     zeichnePflicht(bilanz, P2, await messeErreichbarkeit(cdp, erreichbar));
