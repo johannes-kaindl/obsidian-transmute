@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.161.0, src/apps/transmute/obsidian/view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// Das Fenster „Suchen und Ersetzen“: ein Hub aus Arbeitsbereich und Bibliothek. Der Arbeitsbereich ist das Auftrags-Fenster des Kits (`buildPromptPanel`); dieses Modul zeichnet nur das Eigene:
+// vendored from obsidian-kit@0.164.4, src/apps/transmute/obsidian/view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// Das Fenster „Suchen und Ersetzen“: ein Hub aus Arbeitsbereich, Bibliothek und Spickzettel. Der Arbeitsbereich ist das Auftrags-Fenster des Kits (`buildPromptPanel`); dieses Modul zeichnet nur das Eigene:
 // Station 3 Bereich, Vault-Filter, Zielfeld und „Regel selbst schreiben“, den Editor-Platz mit den Regel-Feldern, die Regel-Auskunft als Vorschau und darunter Problem, Treffer (Prüfliste),
 // Vault-Rumpf und Diagnose. Sitzung, Lauf und Schreibwege liegen in `./desk`.
 import { ItemView, Scope, type EventRef, type WorkspaceLeaf } from "obsidian";
@@ -14,12 +14,12 @@ import { countSelected } from "../../../kit/hit-selection";
 import { ruleKey, type RuleSession, type TransmuteDesk } from "./desk";
 import { runOptions } from "./snapshot-io";
 import { renderScopeBlock, renderVaultBody, updateScopeStatus } from "./vault-render";
-import { renderDiagnosis, renderHits, renderLibrary, renderProblem, renderRule, renderRuleInfo, renderScopeSwitch, type HitFocus } from "./view-render";
+import { renderCheatsheet, renderDiagnosis, renderHits, renderLibrary, renderProblem, renderRule, renderRuleInfo, renderScopeSwitch, type HitFocus } from "./view-render";
 
 export const VIEW_TYPE_TRANSMUTE = "transmute-panel";
 
-/** Die zwei Tabs des Hubs: der Arbeitsbereich und die Bibliothek der gespeicherten Regeln. */
-type TabId = "work" | "library";
+/** Die Tabs des Hubs: Arbeitsbereich, Bibliothek der gespeicherten Regeln, Regex-Spickzettel. */
+type TabId = "work" | "library" | "cheat";
 
 /** Tipppause, nach der die Regel neu gerechnet wird: ohne sie liefe jeder halbfertige Zwischenstand, von denen manche teuer sind. */
 const EDIT_DELAY_MS = 300;
@@ -49,7 +49,6 @@ export class TransmuteView extends ItemView {
   private releaseOff: (() => void) | null = null;
   /** Getipptes, das noch nicht in der Regel steht, samt der Regel, an der es begann: übersteht ein Neuzeichnen des Editors innerhalb der Tipppause. */
   private unflushed: { base: string; patch: Partial<RuleDraft> } | null = null;
-  private readonly cheatsheet = { open: false };
   private hitFocus: HitFocus = null;
 
   constructor(leaf: WorkspaceLeaf, private readonly deps: TransmuteViewDeps) {
@@ -151,6 +150,7 @@ export class TransmuteView extends ItemView {
       }),
       // Presets werden in den Einstellungen verwaltet: beim Öffnen des Tabs frisch lesen.
       panel("library", () => t("view.tabLibrary"), "library", (el) => { this.libraryEl = el; }, () => { this.drawLibrary(); }),
+      panel("cheat", () => t("view.tabCheat"), "book-open", (el) => { renderCheatsheet(el); }),
     ], "work");
   }
 
@@ -217,7 +217,7 @@ export class TransmuteView extends ItemView {
       this.unflushed = null;
       if (Object.keys(patch).length === 0) return;
       const s = ctx.session();
-      const next = this.desk.edited(s, patch);
+      const next = this.desk.edited(s, patch, (done) => { ctx.setSession(done); });
       if (next !== s) ctx.setSession(next);
     };
     // window, nicht activeWindow: die prefer-window-timers-Regel des Stores zielt auf DOM-Timer, dieser hat keinen DOM-Bezug.
@@ -231,7 +231,7 @@ export class TransmuteView extends ItemView {
       wait();
     }
     const shown = this.unflushed === null ? round : { ...round, rule: { ...round.rule, ...this.unflushed.patch } };
-    renderRule(host, shown, this.cheatsheet, {
+    renderRule(host, shown, {
       onPatch: (patch, now) => {
         this.unflushed = { base: this.unflushed?.base ?? base, patch: { ...this.unflushed?.patch, ...patch } };
         if (now) flush();
@@ -282,7 +282,7 @@ export class TransmuteView extends ItemView {
     this.vaultBody = null;
     if (round === null) return;
     const desk = this.desk;
-    renderProblem(host, round, () => desk.acceptRisk());
+    renderProblem(host, round, () => { void desk.acceptRisk(); });
     const vault = desk.session().scope === "vault";
     if (vault) {
       desk.syncPreview();
@@ -305,7 +305,7 @@ export class TransmuteView extends ItemView {
     }
     // Über den ganzen Vault ist „findet nichts“ erst nach der Vorschau eine Aussage.
     if (vault && round.diagnosis === null && (desk.vault.pending === true || desk.vault.totalHits > 0)) return;
-    renderDiagnosis(host, round, { onDiagnose: () => desk.diagnose(), onApplyFix: () => desk.applyFix() });
+    renderDiagnosis(host, round, { onDiagnose: () => desk.diagnose(), onApplyFix: () => { void desk.applyFix(); } });
   }
 
   /** Der Rumpf des Vault-Laufs: Fortschritt, Trefferliste, Knopf zum Schreiben und Ergebnis. Neu gezeichnet wird er allein (Fortschritt, Häkchen), nie die Regel. */
@@ -344,7 +344,7 @@ export class TransmuteView extends ItemView {
     renderLibrary(this.libraryEl, this.deps.getPresets(), {
       onLoadPreset: (preset) => {
         // Das Ergebnis erscheint im Arbeitsbereich: ohne Wechsel sähe man nichts.
-        if (this.desk.loadPreset(preset)) this.hub?.setTab("work");
+        void this.desk.loadPreset(preset).then((ok) => { if (ok) this.hub?.setTab("work"); });
       },
     });
   }

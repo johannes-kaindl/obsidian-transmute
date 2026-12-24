@@ -1,9 +1,10 @@
-// vendored from obsidian-kit@0.161.0, src/apps/transmute/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.4, src/apps/transmute/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Transmute — der Ablauf (Welle 42, gehoben aus obsidian-transmute `src/main.ts`): Einstellungen, Verbindung, Halter des Auftrags-Fensters (`./desk`), Panel, Befehle, Ribbon, Einstellungs-Tab, lab-Meldung und die lesenden Befehle am Obsidian-CLI.
 // Kein Leaf-Detach beim Entladen (PROF-OBS-13): Obsidian räumt registrierte Views selbst ab.
 import { Notice, type Plugin, type WorkspaceLeaf } from "obsidian";
 import { toCompleteResult, type CompleteResult } from "../core/llm/client";
 import type { CompleteFeature } from "../core/steps";
+import { RULE_RESPONSE_SCHEMA } from "../core/llm/prompt";
 import { DEFAULT_SETTINGS, findSamePreset, loadSettings, type PresetDef, type TransmuteSettings } from "../core/settings";
 import type { ChatMessage } from "../core/types";
 import { getLang, t } from "../../../kit/i18n";
@@ -19,7 +20,7 @@ import { TransmuteSettingTab, type TransmuteSettingsHost } from "./settings-tab"
 import { TransmuteView, VIEW_TYPE_TRANSMUTE } from "./view";
 import { TransmuteDesk, type DeskCompletion, type DeskIo } from "./desk";
 import { registerThinkingCommand } from "../../../kit-obsidian/model-bar";
-import { openSidebarView } from "../../../kit-obsidian/sidebar-view";
+import { addOpenSidebarCommand, openSidebarView } from "../../../kit-obsidian/sidebar-view";
 import { registerCliActions } from "../../../kit-obsidian/cli-actions";
 import { registerCriticReview } from "../../../kit-obsidian/critic-review-view";
 import { addRunListCommand, addSnapshotBrowserCommand } from "../../../kit-obsidian/snapshot-browser";
@@ -106,6 +107,7 @@ export class TransmuteApp {
       now: () => performance.now(),
       newTurnId: () => window.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`,
       open: () => { void this.activatePanel(); },
+      addPreset: (rule) => this.addPreset(rule),
     });
     this.plugin.register(() => { this.desk.destroy(); });
 
@@ -125,19 +127,23 @@ export class TransmuteApp {
     });
 
     // Ohne Default-Hotkey, ID ohne Plugin-Praefix, sentence-case (PROF-OBS-14).
-    this.plugin.addCommand({
-      id: "open-panel",
-      name: t("main.openPanel"),
-      callback: () => {
-        void this.activatePanel();
-      },
-    });
+    addOpenSidebarCommand(this.plugin, { id: "open-panel", lang: getLang(), open: () => { void this.activatePanel(); } });
     this.plugin.addCommand({
       id: "reset-panel",
       name: t("main.resetPanel"),
       checkCallback: (checking) => {
         if (this.openView() === null) return false;
         if (!checking) void this.desk.resetWithConfirm();
+        return true;
+      },
+    });
+    this.plugin.addCommand({
+      id: "open-history",
+      name: t("main.openHistory"),
+      checkCallback: (checking) => {
+        const panel = this.openView()?.panel ?? null;
+        if (panel === null || this.settings.historyKeep === 0) return false;
+        if (!checking) panel.openHistory();
         return true;
       },
     });
@@ -179,7 +185,8 @@ export class TransmuteApp {
     // A pattern that targets such a character has to write it as a regex escape. A replacement has no such escape (`unescapeTemplate` knows only
     // `\n`, `\t`, `\\`), so a model cannot make a rule that inserts one; a rule edited by hand still can.
     const r = await this.llm.complete({ messages }, {
-      overrides: { temperature: 0 }, normalizeChars: true, signal: io.signal, onToken: io.onToken, onReasoning: io.onReasoning, onContentReset: io.onContentReset,
+      overrides: { temperature: 0 }, normalizeChars: true,
+      ...(feature === "rule:apply" ? { responseSchema: RULE_RESPONSE_SCHEMA } : {}), signal: io.signal, onToken: io.onToken, onReasoning: io.onReasoning, onContentReset: io.onContentReset,
     });
     const result = this.toResult(r);
     // Ein abgebrochener Aufruf ist keine Antwort: nichts ans Lab.

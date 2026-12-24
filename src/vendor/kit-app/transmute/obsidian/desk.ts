@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.0, src/apps/transmute/obsidian/desk.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.4, src/apps/transmute/obsidian/desk.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Stand hinter dem Fenster „Suchen und Ersetzen“ (Welle 42, Auftrags-Fenster Etappe 5): Sitzung, Lauf, Schreibwege und der Vault-Lauf leben im Halter des Kits (`createPromptPanelHost`) und
 // überstehen das Schließen der Ansicht. Die Ansicht (`./view`) zeichnet nur.
 //
@@ -13,6 +13,7 @@ import type { PromptPanelStrings } from "../../../kit-obsidian/prompt-panel-stri
 import { resolveAcceptStrings } from "../../../kit-obsidian/panel-accept-strings";
 import { captureSelection } from "../../../kit-obsidian/capture-selection";
 import { createInNoteReview } from "../../../kit-obsidian/in-note-review";
+import { changeReviewStep } from "../../../kit-obsidian/change-review";
 import { confirmAction } from "../../../kit-obsidian/confirm";
 import { openPluginSettings } from "../../../kit-obsidian/plugin-settings";
 import { createSignal } from "../../../kit/typed-emitter";
@@ -32,13 +33,15 @@ import { errorMessage } from "../../../kit/error-message";
 import { getLang, t, tn } from "../../../kit/i18n";
 import { onLevelFor, thinkingFor, withThinkingLevel } from "../../../kit/sampling-profiles";
 import type { CompleteResult } from "../core/llm/client";
-import { effectiveFlags } from "../../../kit/regex-compile";
+import { compileRule, effectiveFlags } from "../../../kit/regex-compile";
 import type { EvalOptions } from "../../../kit/regex-evaluate";
-import { MAX_HITS, type PresetDef, type ScopeKind, type TransmuteSettings } from "../core/settings";
+import { HISTORY_FOLDER, MAX_HITS, type PresetDef, type ScopeKind, type TransmuteSettings } from "../core/settings";
 import {
   acceptRiskRounds, applyFixRounds, canDiagnose, diagnoseVersion, editRounds, evaluateVersion, generateRule, manualRounds, presetRounds, refineRule, revalidateVersion,
-  selectAllRound, settleDiagnosis, toggleRound, versionAt, type CompleteFeature, type StepDeps, type StepOptions,
+  selectAllRound, settleDiagnosis, toggleRound, tooSlowVersion, versionAt, type CompleteFeature, type StepDeps, type StepOptions,
 } from "../core/steps";
+import { growthProbe, isGuarded, lineCap, runsInTime, slowNotes, type PatternRule, type RunCheck } from "../core/model-run";
+import { createPromptHistory, type PromptHistory, type PromptHistoryEntry } from "../../../kit-obsidian/prompt-history";
 import type { ChatMessage, RuleDraft, Version } from "../core/types";
 import { applyHitsToText } from "../../../kit/hit-apply";
 import { runOverFiles } from "../../../kit/file-run";
@@ -50,7 +53,7 @@ import { readScope } from "./editor-io";
 import { PLUGIN_ID, restoreVaultRun, runOptions, splitByEncoding, startVaultRun, type VaultRun } from "./snapshot-io";
 import { allTags, listCandidates, makeReader, writeSelected } from "./vault-io";
 import { notTextMessage } from "./vault-render";
-import { problemText } from "./view-render";
+import { ruleProblemText } from "../../../kit/regex-problem-text";
 import type { VaultPanel } from "./view-render";
 import { vaultDirname } from "../../../kit/vault-path";
 import { baseName } from "../../../kit/rel-path";
@@ -70,6 +73,10 @@ export type DeskCompletion = { result: CompleteResult; noEndpoint?: string };
 export type DeskIo = Pick<HostRunCall<RuleSession>["io"], "onToken" | "onReasoning" | "onContentReset"> & { signal: AbortSignal };
 
 export interface TransmuteDeskOptions {
+  /** „In Bibliothek übernehmen“ aus dem Verlauf; ohne Angabe fehlt die Aktion. */
+  addPreset?: (rule: Pick<RuleDraft, "regex" | "flags" | "replacement">) => Promise<void>;
+  /** Probelauf im Worker fuer Muster vom Modell; ohne Angabe `runsInTime`. */
+  inTime?: RunCheck;
   plugin: Plugin;
   llm: LlmConnection;
   settings(): TransmuteSettings;
@@ -112,6 +119,14 @@ export function transmutePanelStrings(): Partial<PromptPanelStrings> {
   };
 }
 
+/** Die Regel eines Verlaufseintrags; `null`, wenn er keine trägt. */
+function ruleOf(entry: PromptHistoryEntry): RuleDraft | null {
+  const d = entry.data;
+  if (typeof d !== "object" || d === null || Array.isArray(d) || typeof d.regex !== "string" || d.regex === "") return null;
+  const str = (v: unknown): string => (typeof v === "string" ? v : "");
+  return { regex: d.regex, flags: str(d.flags), replacement: str(d.replacement), explanation: str(d.explanation) };
+}
+
 export class TransmuteDesk {
   readonly panelHost: PromptPanelHost<RuleSession>;
   /** Der Inhalt des Felds „Ersetzen durch“ (überlebt Neuzeichnen und Schließen). */
@@ -132,6 +147,14 @@ export class TransmuteDesk {
   private lastSnapshot: string | null = null;
   /** Zurückholen läuft: ein zweiter Klick tut nichts. */
   private restoring = false;
+  /** Es liess sich kein Worker starten. */
+  private noWorker = false;
+  /** Muster und Texte, auf denen der Worker fertig wurde (die letzten). */
+  private proofs: { regex: string; flags: string; text: string }[] = [];
+  private settling: Promise<void> | null = null;
+  /** Setzt die Sitzung ueber das `ctx` der Regel-Felder: das Ergebnis einer Probe, die das Tippen angestossen hat, zeichnet sie sonst neu, und das Feld verliert Fokus und Tasten. */
+  private fieldSet: ((s: RuleSession) => void) | null = null;
+  private destroyed = false;
   /** Die Rückfrage vor dem vault-weiten Lauf ist unterwegs. */
   private asking = false;
   /** Die Sitzung, die das nächste `fresh` des Halters liefert (gelungenes Übernehmen: die Regel bleibt stehen). */
@@ -142,9 +165,24 @@ export class TransmuteDesk {
   private marked: string | null = null;
   /** Die Diagnose ist ohne Antwort geblieben: die Statuszeile bekommt den Fehler, sobald der Lauf zu ist (der Rahmen meldet ihn sonst als Erfolg, die Runde muss ihn aber behalten). */
   private failure: string | null = null;
+  /** Vergangene Aufträge: Muster können Namen oder Adressen tragen, deshalb Dateien im Vault wie beim Chat-Verlauf, Vorgabe aus. */
+  readonly history: PromptHistory<Version>;
   private readonly changes = createSignal<DeskChange>({ onListenerError: (e) => { console.warn("transmute: listener failed", e); } });
 
   constructor(private readonly o: TransmuteDeskOptions) {
+    const addPreset = o.addPreset;
+    this.history = createPromptHistory<Version>({
+      app: o.plugin.app,
+      pluginId: o.plugin.manifest.id,
+      lang: this.uiLang(),
+      folder: () => o.settings().historyFolder,
+      defaultFolder: HISTORY_FOLDER,
+      keep: () => o.settings().historyKeep,
+      roundText: (v) => (v.rule.regex === "" ? "" : `/${v.rule.regex}/${v.rule.flags}`),
+      roundData: (v) => ({ regex: v.rule.regex, flags: v.rule.flags, replacement: v.rule.replacement, explanation: v.rule.explanation }),
+      toRound: (entry) => this.historyRound(entry),
+      ...(addPreset === undefined ? {} : { library: { add: async (entry: PromptHistoryEntry) => { const rule = ruleOf(entry); if (rule === null) throw new Error("no rule"); await addPreset(rule); } } }),
+    });
     const inner = createPromptPanelHost<RuleSession>(
       {
         plugin: o.plugin,
@@ -154,7 +192,7 @@ export class TransmuteDesk {
         lang: this.uiLang(),
         strings: transmutePanelStrings(),
         fresh: (target) => this.fresh(target),
-        run: (call) => this.run(call),
+        run: this.history.wrapRun<RuleSession>((call) => this.run(call)),
         model: () => o.llm.source().model,
       },
       { target: NEW_TARGET, rounds: EMPTY_ROUNDS, scope: o.settings().defaultScope, pin: null },
@@ -187,6 +225,84 @@ export class TransmuteDesk {
     return getLang() === "de" ? "de" : "en";
   }
 
+  /**
+   * Eine Regel aus dem Verlauf als neue Runde am gepinnten (sonst am jetzigen) Text. Die Datei kann von anderswo kommen: sie gilt wie eine Antwort des Modells. Gerechnet wird sie erst,
+   * wenn der Worker fertig ist (`settlePending`); der Haken des Kits ist synchron.
+   */
+  historyRound(entry: PromptHistoryEntry): Version | null {
+    const rule = ruleOf(entry);
+    const s = rule === null ? null : this.bound();
+    if (rule === null || s === null || s.pin === null) return null;
+    const version: Version = { instruction: entry.instruction, rule, hits: [], selected: [], timedOutAtLine: null, source: "model", guarded: true, pending: true, riskAccepted: null, problem: null, reasoning: null, truncated: false, diagnosis: null, turnId: this.o.newTurnId() };
+    const growth = compileRule(rule).ok ? growthProbe(rule) : null;
+    if (growth !== null && !growth.ok) return tooSlowVersion({ ...version, pending: false }, growth);
+    void this.settle();
+    return version;
+  }
+
+  // ── Probe im Worker ────────────────────────────────────────────────────────
+
+  private proven(rule: PatternRule, text: string): boolean {
+    return this.proofs.some((p) => p.text === text && p.regex === rule.regex && p.flags === rule.flags);
+  }
+
+  /** Probt und merkt sich den Erfolg: nur damit rechnet `steps` ein fremdes Muster. */
+  private readonly probe: RunCheck = async (rule, text, timeoutMs) => {
+    const out = await this.inTime(rule, text, timeoutMs);
+    if (out !== false && !this.proven(rule, text)) this.proofs = [...this.proofs.slice(-15), { regex: rule.regex, flags: rule.flags, text }];
+    return out;
+  };
+
+  /** Darf das Muster auf diesem Text auf den Fensterfaden? */
+  private async fits(rule: PatternRule, text: string): Promise<boolean> {
+    return (await this.probe(rule, text, this.o.settings().budgetMs)) !== false;
+  }
+
+  private tooSlowOn(version: Version, text: string): Version {
+    return tooSlowVersion(version, { ms: this.o.settings().budgetMs, sampleChars: text.length, longestLine: Math.max(0, ...text.split("\n").map((l) => l.length)) });
+  }
+
+  /** Jede wartende Runde auf dem gemerkten Text proben und dann rechnen. Ein Durchgang zur Zeit; wer dazukommt, wartet auf denselben. */
+  private settle(): Promise<void> {
+    this.settling ??= this.settleRounds();
+    return this.settling;
+  }
+
+  private async settleRounds(): Promise<void> {
+    // Erst nach dem `setSession` des Aufrufers (auch des Kits).
+    await Promise.resolve();
+    while (!this.destroyed) {
+      if (this.panelHost.busy()) {
+        await this.panelHost.settled();
+        await this.macrotask.pause();
+        continue;
+      }
+      const waiting = this.session().rounds.rounds.find((v) => v.pending === true);
+      if (waiting === undefined) break;
+      const s = this.bound();
+      if (s === null || s.pin === null) break;
+      // Ohne gemerkten Text (Verlauf im frischen Fenster): Ziel und Text jetzt festhalten, ein Notizwechsel waehrend der Probe aendert sie dann nicht.
+      if (this.session().pin === null) {
+        if (!this.put(s)) break;
+        continue;
+      }
+      const text = s.pin.text;
+      const fits = this.proven(waiting.rule, text) || (await this.fits(waiting.rule, text));
+      // Waehrend der Probe koennen Text, Regel oder ein Lauf dazugekommen sein: dann von vorn.
+      const now = this.session();
+      const index = now.rounds.rounds.findIndex((v) => v.turnId === waiting.turnId && v.pending === true);
+      const version = now.rounds.rounds[index];
+      if (this.destroyed || this.panelHost.busy() || version === undefined || now.pin?.text !== text || version.rule.regex !== waiting.rule.regex || version.rule.flags !== waiting.rule.flags) continue;
+      const ready: Version = { ...version, pending: false };
+      const next = fits ? evaluateVersion(ready, text, this.clock(), this.stepOptions()) : this.tooSlowOn(ready, text);
+      const done: RuleSession = { ...now, rounds: { rounds: now.rounds.rounds.map((v, i) => (i === index ? next : v)), active: now.rounds.active } };
+      this.fieldSet?.(done);
+      // Ein `ctx` von frueher schreibt nichts mehr: dann wie bisher, mit Neuzeichnen.
+      if (this.session() !== done && !this.panelHost.setSession(done)) break;
+    }
+    this.settling = null;
+  }
+
   session(): RuleSession {
     return this.panelHost.session();
   }
@@ -205,6 +321,7 @@ export class TransmuteDesk {
 
   /** Meldet das Plugin beim Entladen: Lauf abbrechen, Statusleiste abhängen, Pause schließen. */
   destroy(): void {
+    this.destroyed = true;
     this.panelHost.destroy();
     this.macrotask.close();
     this.changes.clear();
@@ -212,16 +329,33 @@ export class TransmuteDesk {
 
   private stepOptions(): StepOptions {
     const s = this.o.settings();
-    return { sampleChars: s.sampleChars, budgetMs: s.budgetMs, maxHits: MAX_HITS };
+    return { sampleChars: s.sampleChars, budgetMs: s.budgetMs, maxHits: MAX_HITS, systemPrompt: s.systemPrompt, diagnosePrompt: s.diagnosePrompt, noWorker: () => this.noWorker,
+      // Jede Ablehnung stoesst die Probe an; ohne wartende Runde endet der Durchgang sofort.
+      proven: (rule, text) => {
+        if (this.proven(rule, text)) return true;
+        void this.settle();
+        return false;
+      } };
   }
 
   private clock(): Pick<StepDeps, "now" | "newTurnId"> {
     return { now: () => this.o.now(), newTurnId: () => this.o.newTurnId() };
   }
 
-  private evalOptions(): EvalOptions {
+  private get inTime(): RunCheck {
+    return this.o.inTime ?? ((rule, text, timeoutMs) => runsInTime(rule, text, timeoutMs, {}, () => { this.sawNoWorker(); }));
+  }
+
+  /** Ohne Worker bleiben Probe und Zeilendeckel: das wird einmal gesagt. */
+  private sawNoWorker(): void {
+    if (this.noWorker) return;
+    this.noWorker = true;
+    new Notice(t("view.noWorker"));
+  }
+
+  private evalOptions(version: Version | null = this.activeVersion()): EvalOptions {
     const o = this.stepOptions();
-    return { budgetMs: o.budgetMs, maxHits: o.maxHits, now: () => Date.now() };
+    return { budgetMs: o.budgetMs, maxHits: o.maxHits, now: () => Date.now(), ...(version === null ? {} : lineCap(isGuarded(version), version.rule, this.noWorker)) };
   }
 
   /** Was Rahmen und Schreibwege vom Plugin brauchen. */
@@ -230,6 +364,7 @@ export class TransmuteDesk {
     const { legacy, runLabel, strings } = runOptions();
     return {
       app: this.app,
+      history: this.history.step,
       lang: this.uiLang(),
       llm,
       thinking: {
@@ -256,14 +391,14 @@ export class TransmuteDesk {
         strings: resolveAcceptStrings({ lang: this.uiLang() }),
         readingMode: "refuse",
       },
-      changeReview: {
+      changeReview: changeReviewStep({
         mode: () => this.o.settings().changeReview,
         inNote: async (request) => {
           const verdict = await createInNoteReview({ strings: () => ({ lang: this.uiLang() }) })(request);
           this.marked = verdict.action === "apply" ? (verdict.message ?? null) : null;
           return verdict;
         },
-      },
+      }),
       strings: transmutePanelStrings(),
     };
   }
@@ -327,8 +462,9 @@ export class TransmuteDesk {
     };
   }
 
+  /** Die Runden am neuen Text. Ein fremdes Muster steht danach wartend da, bis der Worker es auf diesem Text geschafft hat. */
   private repinned(rounds: Rounds<Version>, text: string): Rounds<Version> {
-    return { rounds: rounds.rounds.map((v) => evaluateVersion(v, text, this.clock(), this.stepOptions())), active: rounds.active };
+    return { rounds: rounds.rounds.map((v) => (v.problem?.kind === "too-slow" || v.pending === true ? v : evaluateVersion(v, text, this.clock(), this.stepOptions()))), active: rounds.active };
   }
 
   private put(next: RuleSession): boolean {
@@ -348,7 +484,7 @@ export class TransmuteDesk {
       const s = this.session();
       const read = this.readPin("vault");
       if (s.scope === "vault" && s.rounds.rounds.length > 0 && read.ok && s.pin?.text !== read.pin.text) this.put({ ...s, pin: read.pin, rounds: this.repinned(s.rounds, read.pin.text) });
-      return;
+      return this.settle();
     }
     if (old.rounds.rounds.length === 0) {
       this.put({ ...old, scope, pin: null, target: this.currentTarget(scope) });
@@ -356,7 +492,9 @@ export class TransmuteDesk {
     }
     const read = this.readPin(scope);
     if (!read.ok) { new Notice(read.message); return; }
-    this.put({ ...old, scope, target: read.target, pin: read.pin, rounds: old.pin?.text === read.pin.text ? old.rounds : this.repinned(old.rounds, read.pin.text) });
+    const rounds = old.pin?.text === read.pin.text ? old.rounds : this.repinned(old.rounds, read.pin.text);
+    this.put({ ...old, scope, target: read.target, pin: read.pin, rounds });
+    return this.settle();
   }
 
   /** `fresh` des Halters: nach einem Übernehmen die gemerkte Sitzung (Regel bleibt), sonst leer auf dem angebotenen Ziel. */
@@ -397,19 +535,24 @@ export class TransmuteDesk {
   }
 
   /** Ein gespeichertes Muster: eine neue Handrunde mit seinen Feldern, der Verlauf davor bleibt. */
-  loadPreset(preset: PresetDef): boolean {
+  async loadPreset(preset: PresetDef): Promise<boolean> {
     if (this.panelHost.busy()) return false;
     const s = this.bound();
     if (s === null || s.pin === null) return false;
     const patch: Partial<RuleDraft> = { regex: preset.regex, flags: preset.flags, replacement: preset.replacement };
-    return this.put({ ...s, rounds: presetRounds(s.rounds, patch, s.pin.text, this.clock(), this.stepOptions()) });
+    const ok = this.put({ ...s, rounds: presetRounds(s.rounds, patch, s.pin.text, this.clock(), this.stepOptions()) });
+    await this.settle();
+    return ok;
   }
 
   /** Die Handbearbeitung der Regel-Felder als nächste Sitzung (die Felder setzen sie über ihr eigenes `ctx`, damit sie stehen bleiben). */
-  edited(s: RuleSession, patch: Partial<RuleDraft>): RuleSession {
+  edited(s: RuleSession, patch: Partial<RuleDraft>, fieldSet: ((s: RuleSession) => void) | null = null): RuleSession {
+    this.fieldSet = fieldSet;
     if (s.pin === null) return s;
     const rounds = editRounds(s.rounds, patch, s.pin.text, this.clock(), this.stepOptions());
-    return rounds === s.rounds ? s : { ...s, rounds };
+    if (rounds === s.rounds) return s;
+    if (rounds.rounds.some((v) => v.pending === true)) void this.settle();
+    return { ...s, rounds };
   }
 
   private step(next: (rounds: Rounds<Version>, text: string) => Rounds<Version>): void {
@@ -419,9 +562,16 @@ export class TransmuteDesk {
     if (rounds !== s.rounds) this.panelHost.setSession({ ...s, rounds });
   }
 
-  acceptRisk(): void { this.step((r, text) => acceptRiskRounds(r, text, this.clock(), this.stepOptions())); }
+  /** „Trotzdem ausführen“: ein fremdes Muster wartet danach auf die Probe im Worker. */
+  async acceptRisk(): Promise<void> {
+    this.step((r, text) => acceptRiskRounds(r, text, this.clock(), this.stepOptions()));
+    await this.settle();
+  }
 
-  applyFix(): void { this.step((r, text) => applyFixRounds(r, text, this.clock(), this.stepOptions())); }
+  async applyFix(): Promise<void> {
+    this.step((r, text) => applyFixRounds(r, text, this.clock(), this.stepOptions()));
+    await this.settle();
+  }
 
   toggle(index: number): void { this.step((r) => toggleRound(r, index)); }
 
@@ -434,6 +584,7 @@ export class TransmuteDesk {
     let calls = 0;
     return {
       ...this.clock(),
+      inTime: this.probe,
       complete: async (messages, feature, turnId) => {
         if (calls++ > 0) call.io.clearAnswer();
         seen.streamed = false;
@@ -531,7 +682,8 @@ export class TransmuteDesk {
     if (s.target.kind !== "file" && s.target.kind !== "selection") return t("error.noEditor");
     const version = activeRound(s.rounds);
     if (version === null) return null;
-    if (version.problem !== null) return problemText(version.problem);
+    if (version.pending === true) return t("view.checking");
+    if (version.problem !== null) return ruleProblemText(version.problem, this.uiLang(), t);
     return version.hits.some((_, i) => version.selected[i] === true) ? null : t("view.nothingSelected");
   }
 
@@ -541,13 +693,17 @@ export class TransmuteDesk {
     if (version === null || s.pin === null) return { ok: false, problem: t("error.noteChanged") };
     if (current === null) return { ok: false, problem: t("error.noteGone", s.pin.name) };
     const fresh = revalidateVersion(version, current, this.clock(), this.stepOptions());
-    if (fresh.kind === "changed") return { ok: false, problem: t("error.noteChanged") };
+    // Die Notiz traegt einen Text, den der Worker nicht sah: nicht rechnen, aber jetzt proben, damit der naechste Klick es kann.
+    if (fresh.kind === "unproven") void this.fits(version.rule, current);
+    if (fresh.kind !== "ok") return { ok: false, problem: t("error.noteChanged") };
     const count = fresh.hits.filter((_, i) => version.selected[i] === true).length;
     const proposal = applyHitsToText(current, fresh.hits, version.selected);
     // Muster, Flags und Ersetzung bleiben stehen (ein zweites Anwenden mit kleiner Korrektur braucht keine neue Anfrage); „Neu“ räumt bewusst weg.
     this.next = { ...s, rounds: { rounds: [version], active: 0 } };
     this.after = async () => {
       new Notice(this.marked ?? t("view.applied", count));
+      // Die Liste endete vor dem Ende der Notiz: was dahinter steht, ist nicht ersetzt.
+      if (version.timedOutAtLine !== null) new Notice(t("view.partialWarning", version.timedOutAtLine + 1));
       await this.followAfterWrite(s);
     };
     return { ok: true, text: proposal };
@@ -560,7 +716,8 @@ export class TransmuteDesk {
     const text = await readNoteText(obsidianWritePorts(this.app), s.target.path).catch(() => null);
     const now = this.session();
     if (text === null || now.pin === null || now.target.kind !== "file" || now.target.path !== s.target.path) return;
-    this.panelHost.setSession({ ...now, pin: { ...now.pin, text, modelText: machineReadText(text) }, rounds: this.repinned(now.rounds, text) });
+    const rounds = this.repinned(now.rounds, text);
+    if (this.session() === now) this.panelHost.setSession({ ...now, pin: { ...now.pin, text, modelText: machineReadText(text) }, rounds });
   }
 
   async copyRule(s: RuleSession): Promise<void> {
@@ -669,13 +826,24 @@ export class TransmuteDesk {
     this.panelHost.start("", async (call) => {
       const version = activeRound(call.session.rounds);
       if (version === null) return { ok: false, kind: "error", message: t("view.noCandidates") };
+      if (version.pending === true) return { ok: false, kind: "error", message: t("view.checking") };
+      if (version.problem?.kind === "too-slow") return { ok: false, kind: "error", message: ruleProblemText(version.problem, this.uiLang(), t) };
       const ticket = ++this.previewTicket;
       const alive = (): boolean => ticket === this.previewTicket;
       this.vault.expanded.clear();
       this.vault.outcome = EMPTY_OUTCOME();
       this.previewRule = ruleKey(version.rule);
       this.setRun(runStarted(this.vaultPaths.length));
-      const run = await runOverFiles(this.vaultPaths, version.rule, version.riskAccepted === version.rule.regex, makeReader(this.app), this.evalOptions(), {
+      const read = makeReader(this.app);
+      const seen = new Map<string, string>();
+      // Modellmuster laufen erst auf dem Fensterfaden, wenn sie im Worker fertig geworden sind; die uebrigen Notizen stehen als unvollstaendig da.
+      const slow = !isGuarded(version) ? new Set<string>() : await slowNotes(version.rule, this.vaultPaths, read, this.inTime, this.o.settings().budgetMs, call.signal, seen);
+      if (!alive()) return { ok: false, kind: "aborted" };
+      if (call.signal.aborted) {
+        this.setRun(runAborted(this.vault.run));
+        return { ok: false, kind: "aborted" };
+      }
+      const run = await runOverFiles(this.vaultPaths.filter((p) => !slow.has(p)), version.rule, version.riskAccepted === version.rule.regex, isGuarded(version) ? (path) => Promise.resolve(seen.get(path) ?? null) : read, this.evalOptions(version), {
         signal: call.signal,
         onProgress: (done, _total, path) => { if (alive() && !call.signal.aborted) this.setRun(runProgressed(this.vault.run, done, path)); },
         // Echter Makrotask: ohne ihn wird der Klick auf „Abbrechen“ nie zugestellt.
@@ -683,6 +851,7 @@ export class TransmuteDesk {
       });
       if (!alive()) return { ok: false, kind: "aborted" };
       this.vault.pending = false;
+      for (const path of slow) run.files.push({ path, hits: [], selected: [], timedOutAtLine: 0, complete: false });
       this.vault.files = run.files;
       this.vault.totalHits = run.totalHits;
       this.vault.outcome = { applied: null, skippedChanged: [], unreadable: run.unreadable, incomplete: run.files.filter((f) => !f.complete).map((f) => f.path) };
@@ -793,6 +962,8 @@ export class TransmuteDesk {
         this.app, this.vault.files.filter((f) => keep.has(f.path)), active.rule, active.riskAccepted === active.rule.regex, this.evalOptions(),
         (done, _total, path) => { this.setRun(runProgressed(this.vault.run, done, path)); },
         (path, text) => { run.wrote(path, text); },
+        isGuarded(active) ? async (text) => (await this.inTime(active.rule, text, this.o.settings().budgetMs)) !== false : undefined,
+        (path, text) => run.unchanged(path, text),
       );
       if (out.written === 0 && out.failedAt === null) {
         // Nichts geschrieben: kein leerer Lauf, Ergebnis und „Rückgängig“ des vorigen bleiben.

@@ -1,5 +1,6 @@
-// vendored from obsidian-kit@0.161.0, src/apps/transmute/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.4, src/apps/transmute/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { mergeSettings } from "../../../kit/settings";
+import { oneOf, validateSettings } from "../../../kit/settings_schema";
 import { fillMissingRowModels, migrateEndpointList, type EndpointConfig } from "../../../kit/endpoint_config";
 import type { EndpointChoice } from "../../../kit/endpoint-source";
 import { onLevelFor, sanitizeRequestSettings, type RequestSettings } from "../../../kit/sampling-profiles";
@@ -38,8 +39,15 @@ export type TransmuteSettings = {
   changeReview: "before-write" | "in-note";
   /** In den Einstellungen angelegt, in der Sidebar per Klick abfeuerbar. */
   presets: PresetDef[];
+  /** Eigener Systemprompt der Regel-Erzeugung; leer = der mitgelieferte (`SYSTEM_PROMPT_TEMPLATE`). `{{language}}` wird beim Senden eingesetzt. */
+  systemPrompt: string;
+  /** Eigener Systemprompt der Diagnose; leer = der mitgelieferte (`DIAGNOSE_PROMPT_TEMPLATE`, `{{language}}` und `{{mode}}`). */
+  diagnosePrompt: string;
   /** Eintrag in der Statusleiste, solange ein Lauf ohne Fenster läuft oder sein Ergebnis wartet (UI-STANDARD §8, Vorgabe an). */
   showStatusBar: boolean;
+  /** Auftrags-Verlauf: Ordner im Vault (leer = `HISTORY_FOLDER`) und Zahl der Einträge; 0 = aus (Vorgabe). */
+  historyFolder: string;
+  historyKeep: number;
 };
 
 /** Schon in der Bibliothek? Gleich sind Muster, Flags und Ersetzung; der Name zählt nicht. Die Reihenfolge der Flags und das ohnehin erzwungene `g` sind kein Unterschied. */
@@ -60,6 +68,8 @@ export function findSamePreset(presets: PresetDef[], rule: Pick<PresetDef, "rege
  */
 export const MAX_HITS = 500;
 
+export const HISTORY_FOLDER = "Transmute/History";
+
 export const DEFAULT_SETTINGS: TransmuteSettings = {
   endpoints: [{ url: "http://127.0.0.1:1234" }],
   choice: {},
@@ -71,7 +81,11 @@ export const DEFAULT_SETTINGS: TransmuteSettings = {
   confirmThreshold: 50,
   changeReview: "before-write",
   presets: [],
+  systemPrompt: "",
+  diagnosePrompt: "",
   showStatusBar: true,
+  historyFolder: "",
+  historyKeep: 0,
 };
 
 export function loadSettings(raw: unknown): TransmuteSettings {
@@ -99,9 +113,17 @@ export function loadSettings(raw: unknown): TransmuteSettings {
         ...(rawChoice.model ? { model: String(rawChoice.model) } : {}),
       }
     : {};
-  const changeReview = merged.changeReview === "in-note" ? "in-note" : "before-write";
-  const showStatusBar = typeof merged.showStatusBar === "boolean" ? merged.showStatusBar : DEFAULT_SETTINGS.showStatusBar;
-  return { ...merged, endpoints: fillMissingRowModels(migrateEndpointList(undefined, rawList), legacyModel), presets, choice, request: migrateRequest(raw), showStatusBar, changeReview };
+  // Letzter Schritt: jedes bekannte Feld wird gegen die Form der Vorgabe geprüft (code-kit `validateSettings`). Die Listen und Objekte sind oben migriert
+  // und gehen durch. Unbekannte Schlüssel bleiben (`...merged`): eine data.json aus einer neueren Version wird nicht beschnitten.
+  const result: TransmuteSettings = { ...merged, endpoints: fillMissingRowModels(migrateEndpointList(undefined, rawList), legacyModel), presets, choice, request: migrateRequest(raw) };
+  return { ...merged, ...validateSettings(DEFAULT_SETTINGS, result, {
+    endpoints: (v) => v as EndpointConfig[],
+    choice: (v) => v as EndpointChoice,
+    request: (v) => v as RequestSettings,
+    presets: (v) => v as PresetDef[],
+    defaultScope: oneOf<ScopeKind>(["file", "selection", "vault"]),
+    changeReview: oneOf<TransmuteSettings["changeReview"]>(["before-write", "in-note"]),
+  }) };
 }
 
 /** `request` aus der data.json — und die beiden Einstellungen, die der Verbindungs-Tausch (Welle 15) abloest:

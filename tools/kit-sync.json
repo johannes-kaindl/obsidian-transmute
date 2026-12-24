@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.161.0"
+      "ref": "0.164.4"
     },
     "code-kit": {
-      "ref": "0.131.0"
+      "ref": "0.138.1"
     }
   },
   "targets": [
@@ -96,7 +96,17 @@
         "string-list",
         "typed-emitter",
         "validate-input",
-        "race-abort"
+        "race-abort",
+        "num",
+        "prompt-override",
+        "settings_schema",
+        "chat-archive",
+        "chat-archive-store",
+        "chat-archive-strings",
+        "chat-history",
+        "json-value",
+        "local-stamp",
+        "run-exclusive"
       ]
     },
     {
@@ -108,7 +118,9 @@
         "remote-resources",
         "link-guard",
         "leave-tree",
-        "macrotask-pause"
+        "macrotask-pause",
+        "blob-worker",
+        "regex-worker"
       ],
       "rewrite": [
         [
@@ -138,7 +150,9 @@
         "link-target",
         "output-target",
         "shared-settings",
-        "endpoint-origin"
+        "endpoint-origin",
+        "regex-problem-text",
+        "visible-path"
       ],
       "rewrite": [
         [
@@ -233,7 +247,18 @@
         "replace-file-safely",
         "activatable",
         "connection-gap",
-        "external-settings"
+        "external-settings",
+        "chat-archive-css",
+        "chat-archive-dialog",
+        "chat-archive-settings",
+        "desktop-require",
+        "number-setting",
+        "prompt-history",
+        "prompt-history-types",
+        "prompt-images-types",
+        "safe-redirect-request",
+        "setting-status",
+        "system-prompt-setting"
       ],
       "rewrite": [
         [

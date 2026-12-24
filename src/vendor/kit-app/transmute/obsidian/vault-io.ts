@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.0, src/apps/transmute/obsidian/vault-io.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.4, src/apps/transmute/obsidian/vault-io.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { TFile, type App } from "obsidian";
 import { evaluate, type EvalOptions } from "../../../kit/regex-evaluate";
 import { applyHitsToText, sameHits } from "../../../kit/hit-apply";
@@ -98,6 +98,10 @@ export async function writeSelected(
   onProgress?: (done: number, total: number, path: string) => void,
   /** Der geschriebene Text je Datei, fuer den Schnappschuss des Laufs (`VaultRun.wrote`). */
   onWritten?: (path: string, text: string) => void,
+  /** Fuer fremde Muster: wird es auf diesem Text im Worker fertig? Geschrieben wird dann nur, wenn die Datei noch genau diesen Text traegt. */
+  probe?: (text: string) => Promise<boolean>,
+  /** Entspricht der Inhalt noch dem Schnappschuss (`VaultRun.unchanged`)? */
+  unchanged?: (path: string, text: string) => boolean,
 ): Promise<WriteOutcome> {
   const todo = files.filter((f) => f.selected.some((s) => s));
   const out: WriteOutcome = {
@@ -111,8 +115,17 @@ export async function writeSelected(
 
     let drifted = false;
     let after: string | null = null;
+    let probed: string | null = null;
     try {
+      if (probe !== undefined) {
+        probed = await app.vault.read(target);
+        if (!(await probe(probed))) { out.skippedChanged.push(file.path); continue; }
+      }
       await app.vault.process(target, (data) => {
+        if ((probed !== null && data !== probed) || unchanged?.(file.path, data) === false) {
+          drifted = true;
+          return data;
+        }
         const res = evaluate(rule, data, allowRisky, evalOpts);
         if (res.kind !== "ok" || !sameHits(res.hits, file.hits)) {
           drifted = true;

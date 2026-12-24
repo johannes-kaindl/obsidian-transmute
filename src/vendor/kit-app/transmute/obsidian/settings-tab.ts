@@ -1,10 +1,11 @@
-// vendored from obsidian-kit@0.161.0, src/apps/transmute/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.4, src/apps/transmute/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { changeReviewSettingDefinition } from "../../../kit-obsidian/change-review";
 import { App, PluginSettingTab, Setting, type Plugin, type SettingDefinitionItem } from "obsidian";
 import type { LlmConnection } from "../../../kit-obsidian/llm-connection";
 import { connectionGap } from "../../../kit-obsidian/connection-gap";
 import type { EndpointSourceResult } from "../../../kit/endpoint-source";
-import { DEFAULT_SETTINGS, type PresetDef, type ScopeKind, type TransmuteSettings } from "../core/settings";
+import { DEFAULT_SETTINGS, type PresetDef, type ScopeKind, type TransmuteSettings, HISTORY_FOLDER } from "../core/settings";
+import { promptHistorySettingDefinitions } from "../../../kit-obsidian/prompt-history";
 import { getLang, t } from "../../../kit/i18n";
 import { settingBodyHost } from "../../../kit-obsidian/setting-body-host";
 import { descRow, rawSettingItem } from "../../../kit-obsidian/setting-rows";
@@ -12,6 +13,8 @@ import { githubHelpUrls } from "../../../kit-obsidian/help-setting";
 import { namedListSettingDefinition } from "../../../kit-obsidian/named-list-settings";
 import { installSettingsOverviewRefresh, settingsOverviewDefinitions, type SettingsArea } from "../../../kit-obsidian/settings-overview";
 import { refreshSettingsTab } from "../../../kit-obsidian/settings_walker";
+import { systemPromptSettingDefinition } from "../../../kit-obsidian/system-prompt-setting";
+import { DIAGNOSE_PROMPT_TEMPLATE, SYSTEM_PROMPT_TEMPLATE } from "../core/llm/prompt";
 import { statusBarSettingDefinition } from "../../../kit-obsidian/status-bar-item";
 import { replacementLabel } from "./view-render";
 
@@ -83,6 +86,26 @@ export class TransmuteSettingTab extends PluginSettingTab {
               await this.owner.saveSettings();
             },
           }),
+          systemPromptSettingDefinition({
+            value: this.owner.settings.systemPrompt,
+            shipped: SYSTEM_PROMPT_TEMPLATE,
+            placeholders: ["language"],
+            strings: { lang: getLang() === "de" ? "de" : "en" },
+            onChange: async (value) => {
+              this.owner.settings.systemPrompt = value;
+              await this.owner.saveSettings();
+            },
+          }),
+          systemPromptSettingDefinition({
+            value: this.owner.settings.diagnosePrompt,
+            shipped: DIAGNOSE_PROMPT_TEMPLATE,
+            placeholders: ["language", "mode"],
+            strings: { lang: getLang() === "de" ? "de" : "en", name: t("set.diagnosePrompt") },
+            onChange: async (value) => {
+              this.owner.settings.diagnosePrompt = value;
+              await this.owner.saveSettings();
+            },
+          }),
         ],
       },
       {
@@ -113,6 +136,24 @@ export class TransmuteSettingTab extends PluginSettingTab {
             lang: getLang() === "de" ? "de" : "en",
           }),
         ],
+      },
+      {
+        kind: "fach",
+        name: t("set.history"),
+        desc: t("set.areaHistoryDesc"),
+        items: promptHistorySettingDefinitions({
+          app: this.app,
+          lang: getLang() === "de" ? "de" : "en",
+          folder: () => this.owner.settings.historyFolder,
+          keep: () => this.owner.settings.historyKeep,
+          defaultFolder: HISTORY_FOLDER,
+          configDir: this.app.vault?.configDir,
+          onChange: async (key, value) => {
+            if (key === "folder") this.owner.settings.historyFolder = String(value);
+            else this.owner.settings.historyKeep = Number(value);
+            await this.owner.saveSettings();
+          },
+        }),
       },
       {
         kind: "appearance",

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.0, src/apps/transmute/obsidian/snapshot-io.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.4, src/apps/transmute/obsidian/snapshot-io.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { App } from "obsidian";
 import type { RuleDraft } from "../core/types";
 import { getLang, t } from "../../../kit/i18n";
@@ -24,6 +24,8 @@ export interface VaultRun {
   id: string;
   /** Meldet den Text, den der Lauf in `path` geschrieben hat (aus dem `vault.process`-Callback). */
   wrote(path: string, text: string): void;
+  /** Traegt `text` noch den gesicherten Stand von `path`? Nur darueber darf geschrieben werden, sonst holte „Rückgängig“ einen aelteren zurueck. */
+  unchanged(path: string, text: string): boolean;
   /** Phase 2: Hashes nachtragen, danach ausdünnen. */
   finish(): Promise<void>;
   /** Verwirft den Lauf: er hat nichts geschrieben und stünde sonst leer in der Läufe-Liste. */
@@ -50,6 +52,7 @@ export async function startVaultRun(app: App, rule: RuleDraft, paths: readonly s
     id: run.id,
     // Ohne BOM: gegen diesen Stand vergleicht das Zurückholen, was `vault.read` liefert, und das zieht ihn ab.
     wrote: (path, text) => { left.set(path, text.replace(/^\uFEFF/, "")); },
+    unchanged: (path, text) => run.secured().get(path)?.replace(/^\uFEFF/, "") === text.replace(/^\uFEFF/, ""),
     finish: async () => { await run.finish(left); },
     discard: () => run.discard(),
   };

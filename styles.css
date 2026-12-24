@@ -1,4 +1,7 @@
-/* Transmute — styles. Kopie der Kit-Konstante TRANSMUTE_CSS (obsidian-kit 0.161.0, src/apps/transmute/styles.ts); nicht hier aendern, sondern im Kit, dann `npm run styles`. */
+/* Transmute — styles. Kopie der Kit-Konstante TRANSMUTE_CSS (obsidian-kit 0.164.4, src/apps/transmute/styles.ts); nicht hier aendern, sondern im Kit, dann `npm run styles`. */
+
+body:not(.is-phone) .okit-titled-modal .modal-title { padding-inline-end: var(--size-4-8); }
+body.is-phone .okit-titled-modal .modal-title { padding-inline: var(--size-4-16); white-space: normal; text-overflow: clip; overflow-wrap: anywhere; }
 /* Nur Theme-CSS-Variablen (UI-STANDARD). Kein Styling auf .setting-item*, kein !important. */
 
 .transmute-panel {
@@ -18,8 +21,9 @@
 
 /* min-width: 0 + Umbruch: in einer schmalen Sidebar (280 px) bricht die Leiste um, statt rechts abgeschnitten zu werden (UI-STANDARD §4). */
 .transmute-scope-btn {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-width: 0;
+  padding-inline: var(--size-2-2);
 }
 
 .transmute-scope-btn.is-active {
@@ -70,12 +74,11 @@ button.transmute-link {
   font-size: var(--font-smaller);
 }
 
+/* Die Trefferliste rollt mit der Seitenleiste, nicht in sich: ein eigener Rollbereich liess sie als schmalen Streifen stehen. */
 .transmute-hits {
   display: flex;
   flex-direction: column;
   gap: var(--size-4-2);
-  max-height: 50vh;
-  overflow-y: auto;
 }
 
 /* Kit-Redline (obsidian-kit src/obsidian/redline.ts, REDLINE_CSS, 0.89.0): Treffer und Ersetzung als Textton plus Form, ohne Hintergrundflaeche. */
@@ -174,8 +177,14 @@ button.transmute-link {
 
 .transmute-flags {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--size-4-1);
   margin-top: var(--size-2-2);
+}
+
+.transmute-flags .transmute-save-preset {
+  margin-left: auto;
 }
 
 .transmute-flag {
@@ -268,8 +277,14 @@ button.transmute-manual-link {
 
 .transmute-flags {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--size-4-1);
   margin-top: var(--size-2-2);
+}
+
+.transmute-flags .transmute-save-preset {
+  margin-left: auto;
 }
 
 .transmute-flag {
@@ -312,50 +327,23 @@ button.transmute-manual-link {
 }
 
 .transmute-cheatsheet {
-  margin-top: var(--size-4-2);
-  font-size: var(--font-ui-smaller);
-}
-
-/* Der Spickzettel ist ein Angebot — es muss auch wie eines aussehen. */
-.transmute-cheatsheet > summary {
-  display: flex;
-  align-items: center;
-  gap: var(--size-4-1);
-  padding: var(--size-2-2) var(--size-4-1);
-  border-radius: var(--radius-s);
-  color: var(--text-accent);
-  cursor: pointer;
-}
-
-.transmute-cheatsheet > summary:hover {
-  background-color: var(--background-modifier-hover);
-}
-
-.transmute-cheat-icon {
-  display: inline-flex;
-  align-items: center;
-}
-
-.transmute-cheat-icon .svg-icon {
-  width: var(--icon-s);
-  height: var(--icon-s);
+  padding: var(--size-4-2) var(--size-4-4) var(--size-4-6);
+  font-size: var(--font-ui-small);
 }
 
 .transmute-cheat-group {
-  margin-top: var(--size-4-2);
+  margin: var(--size-4-3) 0 var(--size-4-1);
   color: var(--text-muted);
+  font-size: var(--font-ui-small);
   font-weight: var(--font-semibold);
 }
 
 .transmute-cheat-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 6em 1fr;
   gap: var(--size-4-2);
-  align-items: baseline;
-}
-
-.transmute-cheat-row code {
-  min-width: 5em;
-  flex-shrink: 0;
+  padding: var(--size-2-2) 0;
+  border-bottom: 1px solid var(--background-modifier-border);
 }
 
 .transmute-diagnosis {
@@ -677,10 +665,9 @@ button.transmute-manual-link {
   flex: 0 0 auto;
   border-bottom: 1px solid var(--background-modifier-border);
 }
-/* box-shadow: none nimmt dem nativen <button> nur seinen Ruhe-Schatten. Obsidians
-   Fokusring bleibt: button:focus-visible { box-shadow: 0 0 0 3px … } hat mit (0,1,1) die
-   höhere Spezifität als .okit-hub-tab (0,1,0) — geprüft in Obsidians app.css. */
-.okit-hub-tab {
+/* Selektor button.okit-hub-tab (0,1,1) statt .okit-hub-tab (0,1,0): Obsidians 'button'-Regel (0,1,1) malte sonst den Knopfgrund in die Leiste. So stark wie Obsidians 'button:focus-visible'
+   und später im Stylesheet, hebt box-shadow: none auch dessen Fokusring auf; darum setzt die Regel 'button.okit-hub-tab:focus-visible' ihn unten selbst. */
+button.okit-hub-tab {
   display: flex;
   flex: 1 1 auto;                  /* (2) Basis = Inhaltsbreite, sonst bricht nichts um */
   min-width: 0;                    /* (3) hebt min-width:auto auf, sonst sprengt ein langes Label die Zeile */
@@ -705,8 +692,9 @@ button.transmute-manual-link {
 /* Option iconOnlyBelow (seit Welle 40): unter der Breite zeigt jeder Tab nur das Icon; das Label-Element ist weg, der Name steht im aria-label am Tab. */
 .okit-hub-tabs.is-icon-only .okit-hub-tab-label { display: none; }
 .okit-hub-tabs.is-icon-only .okit-hub-tab { min-width: calc(var(--size-4-10) + var(--size-4-1)); padding-inline: var(--size-4-2); }   /* 44 px Tippfläche */
-.okit-hub-tab:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
-.okit-hub-tab.is-active { color: var(--text-normal); border-bottom-color: var(--interactive-accent); }
+button.okit-hub-tab:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
+button.okit-hub-tab:focus-visible { box-shadow: 0 0 0 3px var(--background-modifier-border-focus); }
+button.okit-hub-tab.is-active { color: var(--text-normal); border-bottom-color: var(--interactive-accent); }
 /* Menü-Modus (Option overflow "menu", seit 0.107.0): die Leiste bleibt einzeilig, was nicht passt, liegt hinter dem Knopf.
    Die Tabs behalten Flex-Basis auto und dürfen nur schrumpfen, wenn ein einzelner Tab breiter ist als die Zeile (dann kürzt das Label-Span). is-measuring
    zwingt die natürliche Breite, mit der das Skript misst; is-overflow nimmt einen Tab aus der Zeile, er bleibt über das Menü erreichbar. */
@@ -1270,7 +1258,9 @@ button.okit-hub-more.is-hidden { display: none; }
 
 .okit-critic-review .okit-review-card.is-focused {
   box-shadow: 0 0 0 2px var(--interactive-accent);
-}.okit-critic-ins {
+}.okit-critic-decisions { display: inline-flex; gap: var(--size-2-1); margin: 0 var(--size-2-1); vertical-align: baseline; white-space: nowrap; }
+.okit-critic-decisions button { padding: 0 var(--size-4-2); height: auto; min-height: var(--size-4-5); line-height: var(--line-height-tight); font-size: var(--font-ui-smaller); }
+.okit-critic-ins {
   text-decoration: underline;
   color: var(--color-blue);
 }
@@ -1545,7 +1535,41 @@ textarea.okit-prompt-field { resize: vertical; min-height: calc(var(--size-4-12)
 .okit-prompt-panel-end.is-only-stands .okit-prompt-panel-ways > :not(.okit-prompt-panel-stands),
 .okit-prompt-panel-end.is-only-stands .okit-prompt-panel-accept-hints {
   display: none;
-}/* Host-Abstand im Hauptbereich auf dem Handy (0.76.0, Befund der Realprobe am iPhone: 215 px leere Fläche zwischen Senden und Tastatur). Die schwebende Navigationsleiste liegt über dem unteren Rand und braucht Platz
+}
+.okit-prompt-panel-top .okit-prompt-history { margin-inline-start: auto; flex: none; }
+.okit-prompt-history.is-hidden { display: none; }
+.okit-prompt-history svg { width: var(--icon-s); height: var(--icon-s); }
+.is-mobile .okit-prompt-history:not(.is-hidden) { min-width: var(--size-4-12); min-height: var(--size-4-12); display: flex; align-items: center; justify-content: center; }
+
+.okit-chat-archive-invalid {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  margin-top: var(--size-4-1);
+  color: var(--text-error);
+  font-size: var(--font-ui-smaller);
+}
+.okit-chat-archive-invalid.is-hidden { display: none; }
+.okit-chat-archive-invalid svg { width: var(--icon-s); height: var(--icon-s); flex: none; }
+/* Dialog „Vergangene Chats“: die Zeile ist Obsidians Vorschlagszeile, die zwei Symbole stehen rechts und halten die Wahl der Zeile an (Klick und Tastatur laufen über den Dialog). */
+.okit-chat-archive-row { display: flex; align-items: center; justify-content: space-between; gap: var(--size-4-2); }
+.okit-chat-archive-text { display: flex; flex-direction: column; gap: var(--size-2-1); min-width: 0; flex: 1 1 auto; }
+.okit-chat-archive-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.okit-chat-archive-date { color: var(--text-muted); font-size: var(--font-ui-smaller); }
+.okit-chat-archive-actions { display: flex; align-items: center; gap: var(--size-2-2); flex: none; }
+.okit-chat-archive-actions svg { width: var(--icon-s); height: var(--icon-s); }
+.okit-chat-archive-delete { color: var(--text-muted); }
+.okit-chat-archive-unreadable { padding: var(--size-4-2) var(--size-4-3); color: var(--text-muted); font-size: var(--font-ui-smaller); border-top: var(--border-width) solid var(--background-modifier-border); }
+/* Auf Mobil sind die Symbole mindestens 44 px hoch und breit (Zielgröße): 4 × 12 = 48 px. Die Stufe --size-4-11 gibt es in Obsidian nicht (Pilot 2026-10-27: Zielgröße blieb bei 30 × 26 px); die Zeile wächst mit. */
+.is-mobile .okit-chat-archive-actions .clickable-icon { min-width: var(--size-4-12); min-height: var(--size-4-12); display: flex; align-items: center; justify-content: center; }
+
+.okit-setting-status-host { flex-wrap: wrap; }
+.okit-setting-status-host > .setting-item-info { flex: 1 1 12em; }
+.okit-setting-status-host > .setting-item-control { flex: 0 1 auto; margin-inline-start: auto; }
+.okit-setting-status { flex: 1 1 100%; display: flex; flex-direction: column; gap: var(--size-4-1); margin-top: var(--size-4-1); }
+.okit-setting-status:empty { display: none; }
+.okit-setting-status .okit-status-label { overflow-wrap: anywhere; }
+/* Host-Abstand im Hauptbereich auf dem Handy (0.76.0, Befund der Realprobe am iPhone: 215 px leere Fläche zwischen Senden und Tastatur). Die schwebende Navigationsleiste liegt über dem unteren Rand und braucht Platz
    (--navbar-height plus die echte Safe-Area); bei offener Tastatur verkleinert Obsidian den App-Container selbst und die Leiste ist weg, dann braucht der Host nichts. Zwei Fallen: Obsidian setzt bei offener Tastatur
    die Variable --safe-area-inset-bottom auf die Tastaturhöhe (328 px, darum env() statt der Variable: es bleibt der echte Wert), und es gibt keine Tastaturklasse, nur --keyboard-height (0px, offen die Tastaturhöhe):
    die Zehn macht daraus einen Schalter (Leiste plus Safe-Area sind unter 100 px, 10 x Tastaturhöhe weit darüber, max() fängt es bei 0 ab). Mit der Host-Klasse und vier Klassen: die Regel schlägt Obsidians
@@ -1582,7 +1606,8 @@ textarea.okit-prompt-field { resize: vertical; min-height: calc(var(--size-4-12)
   flex: 0 0 auto;
   font-size: var(--font-ui-smaller); color: var(--text-muted);
 }
-.okit-stream-reasoning > summary { cursor: var(--cursor); color: var(--text-faint); }
+.okit-stream-reasoning > summary { cursor: var(--cursor); color: var(--text-muted); }
+.is-mobile .okit-stream-reasoning > summary { min-height: calc(var(--size-4-10) + var(--size-4-1)); box-sizing: border-box; padding-block: var(--size-4-3); }
 /* Der Kopier-Knopf sitzt IN der Zusammenfassung, bleibt inline und nimmt der Zeile keine Höhe. Sein Aussehen steht in COPY_BUTTON_CSS (Baustein createCopyButton), die der Konsument einmal selbst kopiert. */
 .okit-stream-reasoning-copy { display: inline-flex; vertical-align: middle; margin-inline-start: var(--size-4-2); }
 .okit-stream-reasoning > pre {
@@ -1591,7 +1616,7 @@ textarea.okit-prompt-field { resize: vertical; min-height: calc(var(--size-4-12)
 }
 /* Ein leerer Slot bleibt Flex-Item und kostet einen gap — spürbar bei einem Wirt, der die
    Statuszeile nicht nutzt (Befund aus der ersten Adoption, 2026-09-11). */
-.okit-stream-status:empty, .okit-stream-reasoning-slot:empty { display: none; }.okit-copy-button { color: var(--text-faint); height: auto; padding: var(--size-2-1) var(--size-2-2); }
+.okit-stream-status:empty, .okit-stream-reasoning-slot:empty { display: none; }.okit-copy-button { color: var(--text-faint); height: auto; min-width: var(--size-4-6); min-height: var(--size-4-6); padding: var(--size-2-1) var(--size-2-2); }
 .okit-copy-button.is-copied { color: var(--text-success); }
 .okit-copy-button .svg-icon { width: var(--icon-xs); height: var(--icon-xs); }
 .is-mobile .okit-copy-button { position: relative; }
@@ -1619,6 +1644,12 @@ textarea.okit-prompt-field { resize: vertical; min-height: calc(var(--size-4-12)
 .setting-group .okit-setting-body:not(.setting-item) > :last-child:not(.setting-item) > .setting-item:last-child { padding-bottom: 0; }
 /* Eine geschlossene Klapp-Sektion (collapsibleSection) am Ende des Wirts: unter ihrer Überschrift steht nichts, die Linie trennte nur Leerraum ab. */
 .setting-group .okit-setting-body:not(.setting-item) > .okit-collapsible.is-collapsed:last-child > .okit-collapsible-header { border-bottom: 0; }
+
+.okit-sysprompt-setting { flex-wrap: wrap; }
+.okit-sysprompt-setting > .setting-item-control { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-start; }
+.okit-sysprompt-textarea { width: 100%; min-height: 8em; font-family: var(--font-monospace); }
+.okit-sysprompt-warnings { flex: 1 1 100%; display: flex; flex-direction: column; gap: var(--size-4-1); margin-top: var(--size-4-1); }
+.okit-sysprompt-warnings:empty { display: none; }
 .okit-overview-warning .okit-status { font-size: var(--font-ui-medium); color: var(--text-normal); }
 .okit-overview-jump { cursor: var(--cursor-link); }
 .okit-overview-jump:focus-visible { box-shadow: 0 0 0 2px var(--background-modifier-border-focus); border-radius: var(--radius-s); }

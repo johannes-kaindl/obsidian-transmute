@@ -1,13 +1,13 @@
-// vendored from obsidian-kit@0.161.0, src/apps/transmute/obsidian/view-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.4, src/apps/transmute/obsidian/view-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die eigenen Teile des Fensters „Suchen und Ersetzen“ als reine DOM-Funktionen (headless mit einem Fake-Element testbar): Bereichswahl, Regel-Felder, Regel-Auskunft, Problem, Trefferliste als
 // Prüfliste des Kits, Diagnose und die Bibliothek. Ziel, Modellzeile, Auftragsfeld, Lauf, Gedankenblock, Runden und Übernehmen trägt der Rahmen (`buildPromptPanel`).
-import { setIcon } from "obsidian";
 import type { PresetDef, ScopeKind } from "../core/settings";
 import { effectiveFlags } from "../../../kit/regex-compile";
 import { CHEATSHEET } from "../core/cheatsheet";
 import { clipContext } from "../../../kit/clip-context";
-import type { Hit, RuleDraft, RuleProblem, Version } from "../core/types";
+import type { Hit, RuleDraft, Version } from "../core/types";
 import { t } from "../../../kit/i18n";
+import { ruleProblemText } from "../../../kit/regex-problem-text";
 import { canDiagnose } from "../core/steps";
 import { buildReviewList, type ReviewChange, type ReviewListStrings } from "../../../kit-obsidian/review-list";
 import type { VaultBodyModel, VaultScopeModel } from "./vault-render";
@@ -65,18 +65,15 @@ function flagButton(row: El, flag: string, current: { flags: string }, handlers:
   });
 }
 
-function renderCheatsheet(parent: El, state: { open: boolean }): void {
-  const sheet = parent.createEl("details", { cls: "transmute-cheatsheet" });
-  sheet.open = state.open;
-  sheet.addEventListener("toggle", () => { state.open = sheet.open; });
-  // Nur ein Dreieck davor war zu leise, um als Angebot gelesen zu werden: Icon + Akzentfarbe machen daraus eine sichtbare Tür.
-  const summary = sheet.createEl("summary");
-  setIcon(summary.createSpan({ cls: "transmute-cheat-icon" }), "book-open");
-  summary.createSpan({ text: t("cheat.title") });
+/** Tab „Spickzettel“: die statische Referenz, je Gruppe eine Überschrift und eine Zeile je Zeichen. */
+export function renderCheatsheet(root: El): void {
+  root.empty();
+  root.addClass("transmute-cheatsheet");
   for (const group of CHEATSHEET) {
-    sheet.createDiv({ text: t(group.titleKey), cls: "transmute-cheat-group" });
+    const section = root.createDiv({ cls: "transmute-cheat-section" });
+    section.createEl("h4", { text: t(group.titleKey), cls: "transmute-cheat-group" });
     for (const row of group.rows) {
-      const line = sheet.createDiv({ cls: "transmute-cheat-row" });
+      const line = section.createDiv({ cls: "transmute-cheat-row" });
       line.createEl("code", { text: row.syntax });
       line.createSpan({ text: t(row.descKey) });
     }
@@ -84,7 +81,7 @@ function renderCheatsheet(parent: El, state: { open: boolean }): void {
 }
 
 /** Muster, Ersetzung und Flags als Formular. Der Editor-Platz des Rahmens lässt es beim Tippen stehen; jede fremde Änderung zeichnet neu. */
-export function renderRule(parent: El, version: Version, cheatsheet: { open: boolean }, handlers: RuleFieldHandlers): void {
+export function renderRule(parent: El, version: Version, handlers: RuleFieldHandlers): void {
   const form = parent.createDiv({ cls: "transmute-rule" });
   const regex = form.createEl("input", {
     attr: { type: "text", spellcheck: "false", placeholder: t("view.regexPlaceholder"), "aria-label": t("view.pattern") },
@@ -112,32 +109,14 @@ export function renderRule(parent: El, version: Version, cheatsheet: { open: boo
   const current = { flags: version.rule.flags };
   for (const flag of TOGGLE_FLAGS) flagButton(flagRow, flag, current, handlers);
 
-  const save = form.createEl("button", { text: t("view.savePreset"), cls: "transmute-save-preset transmute-link", attr: { type: "button" } });
+  const save = flagRow.createEl("button", { text: t("view.savePreset"), cls: "transmute-save-preset transmute-link", attr: { type: "button" } });
   save.addEventListener("click", () => handlers.onSavePreset({ regex: regex.value, replacement: replacement.value, flags: current.flags }));
-
-  renderCheatsheet(form, cheatsheet);
-}
-
-/** Die Meldung zu einem Problem, wie im Fehlerzustand eines Laufs. */
-export function problemText(problem: RuleProblem): string {
-  switch (problem.kind) {
-    case "syntax":
-      return t("error.syntax", problem.message);
-    case "flags":
-      return t("error.flags", problem.message);
-    case "risky":
-      return t(`risk.${problem.rule}`);
-    case "too-many":
-      return t("error.tooMany", String(problem.limit));
-    case "too-slow":
-      return t("error.tooSlow", String(problem.sampleChars), String(problem.ms), String(problem.longestLine));
-  }
 }
 
 export function renderProblem(parent: El, version: Version, onAccept: () => void): void {
   if (version.problem === null) return;
   const box = parent.createDiv({ cls: "transmute-problem" });
-  box.createDiv({ text: problemText(version.problem) });
+  box.createDiv({ text: ruleProblemText(version.problem, "en", t) });
   // Nur das Risiko ist ein Abwägen. Syntax, Flags und zu viele Treffer sind es nicht: dort gäbe es nichts freizugeben, sondern nur etwas zu reparieren.
   if (version.problem.kind !== "risky") return;
   const accept = box.createEl("button", { text: t("view.runAnyway"), cls: "transmute-accept-risk", attr: { type: "button" } });
@@ -256,6 +235,7 @@ export function renderDiagnosis(parent: El, version: Version, handlers: Diagnosi
     again.addEventListener("click", () => handlers.onDiagnose());
     return;
   }
+  if (diagnosis.unmeasured === true) box.createDiv({ text: t("view.unmeasured"), cls: "transmute-empty" });
   for (const finding of diagnosis.findings) {
     const row = box.createDiv({ cls: "transmute-finding" });
     row.createSpan({ text: t(`probe.${finding.kind}`) });

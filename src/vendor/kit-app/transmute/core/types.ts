@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.0, src/apps/transmute/core/types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.4, src/apps/transmute/core/types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { RuleProblem } from "../../../kit/regex-compile";
 import type { RegexHit } from "../../../kit/regex-execute";
 import type { ProbeFinding } from "../../../kit/regex-relax";
@@ -34,7 +34,8 @@ export type ChatMessage = { role: "system" | "user" | "assistant"; content: stri
  */
 export type Diagnosis =
   | { kind: "running" }
-  | { kind: "done"; findings: ProbeFinding[]; text: string; fix: RuleDraft | null }
+  /** `unmeasured`: die gelockerten Fassungen wurden nicht gerechnet (fremdes Muster). */
+  | { kind: "done"; findings: ProbeFinding[]; text: string; fix: RuleDraft | null; unmeasured?: boolean }
   | { kind: "failed"; messageKey: string; args: string[] };
 
 /**
@@ -67,6 +68,10 @@ export type Version = {
   /** Woher die Regel stammt — steuert die Beschriftung im Verlauf und ob eine
    *  Handbearbeitung diesen Stand aendert oder einen neuen anhaengt. */
   source: RuleSource;
+  /** Herkunft des Musters, getrennt von `source`: niemand buergt dafuer, auch nach Aenderungen von Hand; eigen ist nur, was ueber „selbst schreiben“ beginnt (`isGuarded`). */
+  guarded?: boolean;
+  /** Der Probelauf im Worker laeuft noch: nichts gerechnet, nichts anwendbar. */
+  pending?: boolean;
   /** Das Muster, fuer das die Risiko-Warnung quittiert wurde. Null = keine Quittung.
    *  Bewusst der Pattern-String und kein Ja/Nein: eine Freigabe fuer (a+)+b sagt nichts
    *  ueber (a+)+bc. */

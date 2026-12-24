@@ -1,8 +1,9 @@
-// vendored from obsidian-kit@0.161.0, src/apps/transmute/core/llm/prompt.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.4, src/apps/transmute/core/llm/prompt.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { getLang, type Lang } from "../../../../kit/i18n";
 import { isMultilinePattern } from "../../../../kit/regex-compile";
 import type { ProbeFinding, ProbeKind } from "../../../../kit/regex-relax";
 import type { ChatMessage, Hit, Round, RuleDraft } from "../types";
+import { effectivePrompt, fillPromptPlaceholders } from "../../../../kit/prompt-override";
 import { capText } from "../../../../kit/text-clip";
 
 /** Sprachname, wie ein Modell ihn versteht — ein ISO-Code ist dafuer zu leise. */
@@ -18,23 +19,37 @@ export function languageName(lang: Lang): string {
  * in einer deutschen Oberflaeche an (beobachtet 2026-07-27). Die Sprache der Oberflaeche
  * ist bekannt; sie zu verschweigen ist eine Informationsluecke, kein Feature.
  */
-function systemPrompt(lang: Lang): string {
-  return [
-    "You turn a plain-language editing instruction into a JavaScript regular expression.",
-    "",
-    "Answer with a single JSON object and nothing else. No prose, no code fence.",
-    "Fields:",
-    '  "regex"       — the pattern, WITHOUT delimiters, escaped for JSON.',
-    '  "flags"       — any of gimsuy. Use "i" for case-insensitive. "g" is added automatically.',
-    '  "replacement" — the replacement string. Use $1, $2 for capture groups, $& for the whole match.',
-    '  "explanation" — ONE short sentence describing what the pattern matches.',
-    "",
-    "Rules:",
-    `- Write the explanation in ${languageName(lang)}. Answer in ${languageName(lang)}.`,
-    "- Prefer a pattern that works line by line. Only use multi-line constructs when asked for.",
-    "- Never use nested quantifiers such as (a+)+ — they can hang the editor.",
-    "- Match exactly what was asked for and nothing more. When in doubt, match less.",
-  ].join("\n");
+/** Der mitgelieferte Systemprompt der Regel-Erzeugung. `{{language}}` ist die Sprache der Oberfläche. */
+export const SYSTEM_PROMPT_TEMPLATE = [
+  "You turn a plain-language editing instruction into a JavaScript regular expression.",
+  "",
+  "Answer with a single JSON object and nothing else. No prose, no code fence.",
+  "Fields:",
+  '  "regex"       — the pattern, WITHOUT delimiters, escaped for JSON.',
+  '  "flags"       — any of gimsu. Use "i" for case-insensitive. "g" is added automatically.',
+  '  "replacement" — the replacement string. Use $1, $2 for capture groups, $& for the whole match.',
+  '  "explanation" — ONE short sentence describing what the pattern matches.',
+  "",
+  "Rules:",
+  "- Write the explanation in {{language}}. Answer in {{language}}.",
+  "- Prefer a pattern that works line by line. Only use multi-line constructs when asked for.",
+  "- Never use nested quantifiers such as (a+)+ — they can hang the editor.",
+  "- Match exactly what was asked for and nothing more. When in doubt, match less.",
+].join("\n");
+
+/** Die Form, die `SYSTEM_PROMPT_TEMPLATE` verlangt, als JSON-Schema für die Regel-Aufrufe. Die Diagnose geht ohne Schema raus: dort ist auch Prosa eine Antwort. */
+export const RULE_RESPONSE_SCHEMA = {
+  name: "regex_rule",
+  schema: {
+    type: "object",
+    properties: { regex: { type: "string" }, flags: { type: "string" }, replacement: { type: "string" }, explanation: { type: "string" } },
+    required: ["regex", "flags", "replacement", "explanation"],
+    additionalProperties: false,
+  },
+} as const;
+
+function systemPrompt(lang: Lang, own: string): string {
+  return fillPromptPlaceholders(effectivePrompt(own, SYSTEM_PROMPT_TEMPLATE), { language: languageName(lang) });
 }
 
 export function sampleForPrompt(text: string, maxChars: number): string {
@@ -58,9 +73,10 @@ export function buildInitialPrompt(
   sample: string,
   target = "",
   lang: Lang = getLang(),
+  own = "",
 ): ChatMessage[] {
   return [
-    { role: "system", content: systemPrompt(lang) },
+    { role: "system", content: systemPrompt(lang, own) },
     {
       role: "user",
       content: [
@@ -83,8 +99,9 @@ export function buildRefinePrompt(
   sample: string,
   target = "",
   lang: Lang = getLang(),
+  own = "",
 ): ChatMessage[] {
-  const messages: ChatMessage[] = [{ role: "system", content: systemPrompt(lang) }];
+  const messages: ChatMessage[] = [{ role: "system", content: systemPrompt(lang, own) }];
   for (const round of rounds) {
     if (round.source === "fix") {
       // Die Wahrheit: der Vorschlag kam vom Modell und wurde uebernommen. „Von Hand
@@ -138,7 +155,9 @@ const FINDING_TEXT: Record<ProbeKind, string> = {
   "loose-space": "the same pattern matches when a literal space may be several whitespace characters",
 };
 
-function findingLines(findings: ProbeFinding[]): string[] {
+function findingLines(findings: ProbeFinding[] | null): string[] {
+  // `null`: nicht gemessen, also auch nichts darueber behaupten.
+  if (findings === null) return [];
   if (findings.length === 0) {
     return [
       "I ran the pattern again with each of these conditions relaxed, one at a time,",
@@ -187,6 +206,18 @@ const DIAGNOSE_RULES = [
   "- Never use nested quantifiers such as (a+)+ — they can hang the editor.",
 ];
 
+/** Der mitgelieferte Systemprompt der Diagnose. `{{language}}` ist die Sprache der Oberfläche, `{{mode}}` der Satz, wie das Muster läuft. */
+export const DIAGNOSE_PROMPT_TEMPLATE = [
+  "You explain why a JavaScript regular expression found no matches in a text,",
+  "and suggest a correction when one is warranted.",
+  "",
+  "Answer in {{language}}.",
+  "",
+  "{{mode}}",
+  "",
+  ...DIAGNOSE_RULES,
+].join("\n");
+
 /**
  * Warum ein Muster nichts trifft — mit dem Gemessenen als Grundlage.
  *
@@ -197,21 +228,13 @@ const DIAGNOSE_RULES = [
  */
 export function buildDiagnosePrompt(
   rule: RuleDraft,
-  findings: ProbeFinding[],
+  findings: ProbeFinding[] | null,
   sample: string,
   instruction: string,
   lang: Lang = getLang(),
+  own = "",
 ): ChatMessage[] {
-  const system = [
-    "You explain why a JavaScript regular expression found no matches in a text,",
-    "and suggest a correction when one is warranted.",
-    "",
-    `Answer in ${languageName(lang)}.`,
-    "",
-    executionMode(rule),
-    "",
-    ...DIAGNOSE_RULES,
-  ].join("\n");
+  const system = fillPromptPlaceholders(effectivePrompt(own, DIAGNOSE_PROMPT_TEMPLATE), { language: languageName(lang), mode: executionMode(rule) });
 
   const intent = instruction.trim().length === 0 ? [] : [`The user asked for: ${instruction.trim()}`, ""];
 

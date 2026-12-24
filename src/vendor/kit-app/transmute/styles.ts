@@ -1,7 +1,9 @@
-// vendored from obsidian-kit@0.161.0, src/apps/transmute/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.4, src/apps/transmute/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** TRANSMUTE_CSS — das Stylesheet der App (Welle 42, gehoben aus obsidian-transmute `styles.css`): eigene Regeln (Praefix transmute-) und dazwischen, an ihrer bisherigen Stelle, die Kit-Konstanten der Bausteine.
  *  Das Kit injiziert kein CSS: das Plugin erzeugt seine `styles.css` aus dieser Konstante (Skript `npm run styles`). Nur Theme-Variablen (UI-STANDARD Abschnitt 3). Bewusst nicht ueber den Index exportiert. */
+import { MODAL_TITLE_CSS } from "../../kit-obsidian/confirm";
 import { CHANGE_REVIEW_CSS } from "../../kit-obsidian/change-review";
+import { CHAT_ARCHIVE_CSS } from "../../kit-obsidian/chat-archive-css";
 import { CHAT_HOST_CSS } from "../../kit-obsidian/chat-host";
 import { COLLAPSIBLE_CSS } from "../../kit-obsidian/collapsible";
 import { COPY_BUTTON_CSS } from "../../kit-obsidian/copy-button";
@@ -11,6 +13,7 @@ import { ENDPOINT_LIST_CSS } from "../../kit-obsidian/endpoint-list";
 import { HUB_CSS } from "../../kit-obsidian/hub";
 import { NAMED_LIST_SETTINGS_CSS } from "../../kit-obsidian/named-list-settings";
 import { MODEL_BAR_CSS } from "../../kit-obsidian/model-bar";
+import { PROMPT_HISTORY_CSS } from "../../kit-obsidian/prompt-history";
 import { PROMPT_PANEL_CSS } from "../../kit-obsidian/prompt-panel";
 import { PROMPT_TEXT_CSS } from "../../kit-obsidian/prompt-text";
 import { REDLINE_CSS } from "../../kit-obsidian/redline";
@@ -18,14 +21,17 @@ import { REQUEST_SECTION_CSS } from "../../kit-obsidian/request-section";
 import { REVIEW_LIST_CSS } from "../../kit-obsidian/review-list";
 import { SEGMENTED_CONTROL_CSS } from "../../kit-obsidian/segmented-control";
 import { SETTINGS_OVERVIEW_CSS } from "../../kit-obsidian/settings-overview";
+import { SETTING_STATUS_CSS } from "../../kit-obsidian/setting-status";
 import { SETTING_BODY_HOST_CSS } from "../../kit-obsidian/setting-body-host";
 import { SNAPSHOT_BROWSER_CSS } from "../../kit-obsidian/snapshot-browser";
 import { STATUS_INDICATOR_CSS } from "../../kit-obsidian/status-indicator";
+import { SYSTEM_PROMPT_SETTING_CSS } from "../../kit-obsidian/system-prompt-setting";
 import { STREAM_AREA_CSS } from "../../kit-obsidian/stream-area";
 import { THINKING_CONTROL_CSS } from "../../kit-obsidian/thinking-control";
 import { VERSION_LIST_CSS } from "../../kit-obsidian/version-list";
 
 export const TRANSMUTE_CSS = [
+  MODAL_TITLE_CSS,
   `/* Nur Theme-CSS-Variablen (UI-STANDARD). Kein Styling auf .setting-item*, kein !important. */
 
 .transmute-panel {
@@ -45,8 +51,9 @@ export const TRANSMUTE_CSS = [
 
 /* min-width: 0 + Umbruch: in einer schmalen Sidebar (280 px) bricht die Leiste um, statt rechts abgeschnitten zu werden (UI-STANDARD §4). */
 .transmute-scope-btn {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-width: 0;
+  padding-inline: var(--size-2-2);
 }
 
 .transmute-scope-btn.is-active {
@@ -97,12 +104,11 @@ button.transmute-link {
   font-size: var(--font-smaller);
 }
 
+/* Die Trefferliste rollt mit der Seitenleiste, nicht in sich: ein eigener Rollbereich liess sie als schmalen Streifen stehen. */
 .transmute-hits {
   display: flex;
   flex-direction: column;
   gap: var(--size-4-2);
-  max-height: 50vh;
-  overflow-y: auto;
 }
 
 /* Kit-Redline (obsidian-kit src/obsidian/redline.ts, REDLINE_CSS, 0.89.0): Treffer und Ersetzung als Textton plus Form, ohne Hintergrundflaeche. */
@@ -131,8 +137,14 @@ button.transmute-link {
 
 .transmute-flags {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--size-4-1);
   margin-top: var(--size-2-2);
+}
+
+.transmute-flags .transmute-save-preset {
+  margin-left: auto;
 }
 
 .transmute-flag {
@@ -225,8 +237,14 @@ button.transmute-manual-link {
 
 .transmute-flags {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--size-4-1);
   margin-top: var(--size-2-2);
+}
+
+.transmute-flags .transmute-save-preset {
+  margin-left: auto;
 }
 
 .transmute-flag {
@@ -269,50 +287,23 @@ button.transmute-manual-link {
 }
 
 .transmute-cheatsheet {
-  margin-top: var(--size-4-2);
-  font-size: var(--font-ui-smaller);
-}
-
-/* Der Spickzettel ist ein Angebot — es muss auch wie eines aussehen. */
-.transmute-cheatsheet > summary {
-  display: flex;
-  align-items: center;
-  gap: var(--size-4-1);
-  padding: var(--size-2-2) var(--size-4-1);
-  border-radius: var(--radius-s);
-  color: var(--text-accent);
-  cursor: pointer;
-}
-
-.transmute-cheatsheet > summary:hover {
-  background-color: var(--background-modifier-hover);
-}
-
-.transmute-cheat-icon {
-  display: inline-flex;
-  align-items: center;
-}
-
-.transmute-cheat-icon .svg-icon {
-  width: var(--icon-s);
-  height: var(--icon-s);
+  padding: var(--size-4-2) var(--size-4-4) var(--size-4-6);
+  font-size: var(--font-ui-small);
 }
 
 .transmute-cheat-group {
-  margin-top: var(--size-4-2);
+  margin: var(--size-4-3) 0 var(--size-4-1);
   color: var(--text-muted);
+  font-size: var(--font-ui-small);
   font-weight: var(--font-semibold);
 }
 
 .transmute-cheat-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 6em 1fr;
   gap: var(--size-4-2);
-  align-items: baseline;
-}
-
-.transmute-cheat-row code {
-  min-width: 5em;
-  flex-shrink: 0;
+  padding: var(--size-2-2) 0;
+  border-bottom: 1px solid var(--background-modifier-border);
 }
 
 .transmute-diagnosis {
@@ -516,6 +507,9 @@ button.transmute-manual-link {
   `/* Auftrags-Fenster (buildPromptPanel) samt seinen Bausteinen; die eigenen Regeln dazu stehen darunter. */
 `,
   PROMPT_PANEL_CSS.trim(),
+  PROMPT_HISTORY_CSS,
+  CHAT_ARCHIVE_CSS,
+  SETTING_STATUS_CSS,
   CHAT_HOST_CSS.trim(),
   STREAM_AREA_CSS.trim(),
   COPY_BUTTON_CSS.trim(),
@@ -529,6 +523,7 @@ button.transmute-manual-link {
 `,
   // Innenabstand und Trennlinie der Block-Wirte im Einstellungs-Tab (Kit 0.117.0; der Traeger hatte die Konstante noch nicht vendort).
   SETTING_BODY_HOST_CSS,
+  SYSTEM_PROMPT_SETTING_CSS,
   // Einstellungs-Angleichung Runde 2 (Kit 0.133.0): Warnzeile der Uebersicht, Listen-Editor der gespeicherten Regeln.
   SETTINGS_OVERVIEW_CSS.trim(),
   NAMED_LIST_SETTINGS_CSS.trim(),

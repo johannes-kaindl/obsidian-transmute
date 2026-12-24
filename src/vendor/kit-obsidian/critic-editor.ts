@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.0, src/obsidian/critic-editor.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.4, src/obsidian/critic-editor.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /**
  * CriticMarkup im Editor dekorieren: die Marken `{++neu++}`, `{--alt--}`, `{~~alt~>neu~~}`, `{==Abschnitt==}` und `{>>Kommentar<<}` bekommen in
  * Live Preview Klassen (Einfügung unterstrichen, Löschung durchgestrichen, Kommentar gedämpft, Begrenzer blass). Das **erste CodeMirror-6-Modul
@@ -89,7 +89,21 @@ export interface FoldZone {
   label?: string;
 }
 
+/** Eine entscheidbare Stelle im ganzen Text: hinter `end` stehen die Knöpfe, `start` und `raw` sind der Beleg der Entscheidung. */
+export interface CriticDecisionChange { start: number; end: number; raw: string }
+
+export interface CriticDecisions {
+  /** Wird bei jeder Neuberechnung gelesen. */
+  active: () => boolean;
+  /** Welche Stellen im ganzen Text Knöpfe bekommen (etwa code-kit `openChangeMarks`; welche Notiz zählt, weiß das Plugin). */
+  changes: (text: string) => readonly CriticDecisionChange[];
+  labels: () => { accept: string; reject: string };
+  decide: (state: EditorState, seen: { start: number; raw: string }, decision: "accept" | "reject") => void;
+}
+
 export interface CriticEditorOptions {
+  /** ✓ und ✕ direkt im Text hinter jeder offenen Änderung. Die Erweiterung zeichnet nur; das Schreiben bleibt beim Aufrufer (`decide`). */
+  decisions?: CriticDecisions;
   /** Wird bei einem Klick in eine Marke gerufen; das Plugin öffnet die zugehörige Karte. */
   onMarkClick?: (mark: CriticMark) => void;
   /** Autoren-Platz 0–5 einer Marke oder `undefined`; nur wirksam, wenn `colorByAuthor()` wahr ist. */
@@ -284,10 +298,46 @@ export function criticTypingWarned(state: EditorState): boolean {
   return state.field(typedField, false) ?? false;
 }
 
+class DecisionWidget extends WidgetType {
+  constructor(private readonly start: number, private readonly raw: string, private readonly opts: CriticDecisions) { super(); }
+  override eq(other: DecisionWidget): boolean { return other.start === this.start && other.raw === this.raw; }
+  override toDOM(view: EditorView): HTMLElement {
+    const el = createSpan({ cls: "okit-critic-decisions" });
+    const labels = this.opts.labels();
+    for (const [decision, symbol, label] of [["accept", "✓", labels.accept], ["reject", "✕", labels.reject]] as const) {
+      const button = el.createEl("button", { cls: `okit-critic-decide-${decision}`, text: symbol, attr: { type: "button", "aria-label": label, title: label } });
+      // mousedown nimmt dem Editor sonst den Cursor weg, bevor der Klick ankommt.
+      button.addEventListener("mousedown", (e) => { e.preventDefault(); });
+      button.addEventListener("click", (e) => { e.preventDefault(); this.opts.decide(view.state, { start: this.start, raw: this.raw }, decision); });
+    }
+    return el;
+  }
+  override ignoreEvent(): boolean { return true; }
+}
+
+/** Wo die Knöpfe stehen, mit dem Beleg der Entscheidung (auch für Tests). */
+export function criticDecisionChanges(state: EditorState): readonly CriticDecisionChange[] {
+  const decisions = state.facet(optionsFacet).decisions;
+  return decisions?.active() ? decisions.changes(state.doc.toString()) : [];
+}
+
+function buildDecisions(state: EditorState): DecorationSet {
+  const decisions = state.facet(optionsFacet).decisions;
+  if (!decisions) return Decoration.none;
+  return Decoration.set(criticDecisionChanges(state).map((c) => Decoration.widget({ widget: new DecisionWidget(c.start, c.raw, decisions), side: 1 }).range(c.end)), true);
+}
+
+const decisionField = StateField.define<DecorationSet>({
+  create: buildDecisions,
+  update: (value, tr) => (tr.docChanged || tr.effects.some((e) => e.is(criticRefresh)) ? buildDecisions(tr.state) : value),
+  provide: (f) => EditorView.decorations.from(f),
+});
+
 /** Die Erweiterung für den Editor eines Plugins (`registerEditorExtension`). Ohne `onMarkClick` registriert sie keinen Klick-Handler. */
 export function criticEditorExtension(opts: CriticEditorOptions = {}): Extension {
   const parts: Extension[] = [optionsFacet.of(opts), criticField];
   if (opts.foldZones !== undefined && opts.foldZones.length > 0) parts.push(foldField);
+  if (opts.decisions) parts.push(decisionField);
   const onTyping = opts.onTypingWithOpenChanges;
   if (onTyping) parts.push(typedField, EditorView.updateListener.of((u) => { if (criticTypingWarned(u.state) && !criticTypingWarned(u.startState)) onTyping(); }));
   if (opts.onMarkClick) parts.push(EditorView.domEventHandlers({ click: criticClickHandler(opts.onMarkClick) }));
@@ -307,6 +357,8 @@ export function criticDecorationRanges(state: EditorState): Array<{ from: number
 
 /** Gehört in die `styles.css` des Consumers — das Kit injiziert kein CSS. Nur Theme-Variablen; die Art trägt die Form, nicht die Farbe. */
 export const CRITIC_EDITOR_CSS = `
+.okit-critic-decisions { display: inline-flex; gap: var(--size-2-1); margin: 0 var(--size-2-1); vertical-align: baseline; white-space: nowrap; }
+.okit-critic-decisions button { padding: 0 var(--size-4-2); height: auto; min-height: var(--size-4-5); line-height: var(--line-height-tight); font-size: var(--font-ui-smaller); }
 .okit-critic-ins {
   text-decoration: underline;
   color: var(--color-blue);
