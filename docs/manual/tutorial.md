@@ -43,7 +43,7 @@ You can leave the endpoint row's model empty — the server will use whichever m
 
 ## Step 4 — Open the panel
 
-Click the ribbon icon **"Transmute"** on the left (or run the command **"Open search and replace"** from the command palette). A panel opens in the right sidebar.
+Click the ribbon icon **"Transmute"** on the left (or run the command **"Open sidebar"** from the command palette). A panel opens in the right sidebar.
 
 Open your note with the dates in it and make sure it is the **active** note — the one you are looking at — since the panel always works on the note you have open.
 
@@ -65,9 +65,9 @@ The panel shows "The model is writing the pattern. Nothing in the note changes u
 
 - The generated pattern, shown as `/…/…` with its flags.
 - A one-sentence explanation of what the pattern matches.
-- A list of every match found in your note, each with a checkbox, the line number, and a before/after view with the change highlighted.
+- A list of every match found in your note, each with the line number, a before/after view with the change highlighted, and the buttons **"Replace"** and **"Keep"**.
 
-Every checkbox starts **ticked**. Nothing in your note has changed yet — this is a preview, not an edit. Read through the matches: do they look right? If a date got matched that shouldn't have (or one was missed), leave it for the next step.
+Nothing in your note has changed yet — this is a preview, not an edit. Read through the matches: do they look right? If a date got matched that shouldn't have (or one was missed), leave it for the next step.
 
 ## Step 7 — Refine if needed
 

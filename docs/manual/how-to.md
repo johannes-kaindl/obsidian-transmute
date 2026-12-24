@@ -48,9 +48,9 @@ To make **"Selection"** the default every time you open the panel, set **"Defaul
 Use this when the pattern is basically right but caught one or two matches you don't want to change.
 
 1. Generate a rule as usual and look at the match list in the preview.
-2. Click the checkbox next to any match you want to leave alone. Its row stays visible (so you can still see what it would have matched) but is excluded from "Apply".
-3. Use **"Select none"** to start from nothing and tick only the matches you want, or **"Select all"** to go back to everything.
-4. Click **"Apply"**. Only the ticked matches are written.
+2. Choose **"Keep"** for any match you want to leave alone, or **"Replace"** for the ones you want.
+3. Across the vault each match has a checkbox instead; **"Select none"** and **"Select all"** change them all at once.
+4. Click **"Apply"**. Only the matches you chose are written.
 
 This is often faster than refining the instruction when only one or two matches are wrong and the rest are fine.
 

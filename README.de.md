@@ -15,7 +15,7 @@
 ## Funktionen
 
 - **Suchen & Ersetzen in natürlicher Sprache.** Beschreibe die Änderung in eigenen Worten; ein lokales OpenAI-kompatibles LLM (oder Claude über den LLM Endpoint Manager) macht daraus einen regulären Ausdruck, eine Ersetzung und eine Klartext-Erklärung.
-- **Vorschau, bevor irgendetwas geschrieben wird.** Jeder Treffer wird vorher/nachher mit eigener Checkbox gezeigt — nur die angehakten werden geschrieben.
+- **Vorschau, bevor irgendetwas geschrieben wird.** Jeder Treffer wird vorher/nachher mit „Ersetzen“ und „Behalten“ gezeigt — nur ersetzte Treffer werden geschrieben (im ganzen Vault hat jeder Treffer eine Checkbox).
 - **Erst prüfen, dann ein Undo-Schritt.** „Anwenden“ zeigt jede Änderung noch einmal; geschrieben wird über den Editor, **Cmd+Z** macht es in einem Schritt rückgängig, und die Notiz wird vorher als Stand gesichert.
 - **Nachschärfen.** Mit einer Anschluss-Anweisung wie „aber nicht in Codeblöcken“ weiterarbeiten.
 - **Bereichs-Kontrolle:** ganze Notiz oder Auswahl, der Standard ist einstellbar.
@@ -61,7 +61,7 @@ Danach `main.js`, `manifest.json` und `styles.css` nach `<vault>/.obsidian/plugi
 ## Verwendung
 
 1. Das Plugin auf den lokalen Server ausrichten und ein Modell laden — Endpunkt und Modell stehen unter **Einstellungen → Community-Plugins → Transmute** (siehe die [Einstellungs-Tabelle](https://github.com/johannes-kaindl/obsidian-transmute/blob/main/docs/manual/features-and-usage.de.md#konfiguration)).
-2. Das Panel über das Ribbon-Icon **„Transmute“** oder den Command **„Suchen und Ersetzen öffnen“** öffnen.
+2. Das Panel über das Ribbon-Icon **„Transmute“** oder den Command **„Seitenleiste öffnen“** öffnen.
 3. Einen Bereich wählen: **„Ganze Notiz“** oder **„Auswahl“**.
 4. Die Änderung beschreiben, z. B. *„Daten wie 26.09.2026 in 2026-09-26 umwandeln“*, und **„Vorschau“** klicken.
 5. Die Treffer prüfen, Unerwünschtes abwählen, bei Bedarf nachschärfen.

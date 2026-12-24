@@ -6,12 +6,12 @@
 
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](https://github.com/johannes-kaindl/obsidian-transmute/blob/main/LICENSE) [![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](https://github.com/johannes-kaindl/obsidian-transmute/blob/main/LICENSE-DOCS) [![Release](https://img.shields.io/github/v/release/johannes-kaindl/obsidian-transmute?label=release)](https://github.com/johannes-kaindl/obsidian-transmute/releases) ![Platform](https://img.shields.io/badge/platform-Obsidian%201.16.2%2B%20·%20desktop%20%26%20mobile-7c3aed)
 
-<p align="center"><img src="https://raw.githubusercontent.com/johannes-kaindl/obsidian-transmute/main/docs/images/preview.png" width="600" alt="The Transmute panel next to a note: the pattern, the replacement, and every match shown before and after, each with its own checkbox"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/johannes-kaindl/obsidian-transmute/main/docs/images/preview.png" width="600" alt="The Transmute panel next to a note: the pattern, the replacement, and every match shown before and after, each with buttons to replace or keep it"></p>
 
 ## Features
 
 - **Natural-language search & replace.** Describe the change in your own words; a local OpenAI-compatible LLM (or Claude, through the LLM Endpoint Manager) turns it into a regular expression, a replacement and a plain-language explanation.
-- **Preview before anything is written.** Every match is shown before/after with its own checkbox — only the checked ones are written.
+- **Preview before anything is written.** Every match is shown before/after with "Replace" and "Keep" — only the matches you replace are written (across the vault, each match has a checkbox).
 - **Review, then one undo step.** "Apply" shows each change once more; writing goes through the editor, so **Cmd+Z** reverts it in one step, and the note is saved as a version first.
 - **Refine and go back.** Follow up with "but not inside code blocks"; every round is kept in a history you can return to.
 - **Scope up to the whole vault**, with a snapshot before every vault-wide replacement and a restore dialog with a checkbox per file.
@@ -59,7 +59,7 @@ Then copy `main.js`, `manifest.json`, and `styles.css` into `<vault>/.obsidian/p
 ## Usage
 
 1. Point the plugin at your local server and make sure a model is loaded — the endpoint and model are set under **Settings → Community plugins → Transmute** (see the [settings table](https://github.com/johannes-kaindl/obsidian-transmute/blob/main/docs/manual/features-and-usage.md#configuration)).
-2. Open the panel with the ribbon icon **"Transmute"** or the command **"Open search and replace"**.
+2. Open the panel with the ribbon icon **"Transmute"** or the command **"Open sidebar"**.
 3. Pick a scope: **"Whole note"**, **"Selection"** or **"Whole vault"**.
 4. Describe the change, e.g. *"turn dates like 26.09.2026 into 2026-09-26"*, and click **"Preview"**.
 5. Review the matches, deselect what you don't want, refine if needed.

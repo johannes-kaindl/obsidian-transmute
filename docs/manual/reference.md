@@ -12,11 +12,11 @@ The plugin's user-facing strings follow Obsidian's display language: **English i
 
 ## Commands
 
-Registered under Obsidian's command palette (`Cmd/Ctrl-P`). The command id carries no plugin prefix and the display name is sentence-case, per Obsidian's command conventions; the palette itself prefixes it with the plugin name ("Transmute: Open search and replace"). Both names follow the UI language.
+Registered under Obsidian's command palette (`Cmd/Ctrl-P`). The command id carries no plugin prefix and the display name is sentence-case, per Obsidian's command conventions; the palette itself prefixes it with the plugin name ("Transmute: Open sidebar"). Both names follow the UI language.
 
 | Command id | Name (English / German) | Behaviour |
 | --- | --- | --- |
-| `open-panel` | "Open search and replace" / "Suchen und Ersetzen öffnen" | Opens the search and replace view in the right sidebar, or reveals it if already open. No default hotkey is assigned. |
+| `open-panel` | "Open sidebar" / "Seitenleiste öffnen" | Opens the search and replace view in the right sidebar, or reveals it if already open. No default hotkey is assigned. |
 | `reset-panel` | "Reset search and replace" / "Suchen und Ersetzen zurücksetzen" | Asks for confirmation, then clears the open view. Only available while the view is open. |
 | `file-versions` | "Versions of this file" / "Stände dieser Datei anzeigen" | Opens the saved versions of the active file (see [Saved versions and runs](#saved-versions-and-runs)). Only available while a file is active. |
 | `restore-run` | "Restore a run" / "Lauf zurückholen" | Opens the list "Saved runs" with the snapshots of vault-wide replacements. |
@@ -34,7 +34,7 @@ The ids stay `open-panel` and `reset-panel` so that hotkeys you bound earlier ke
 
 ## Panel
 
-The panel is opened via the ribbon icon or the **"Open search and replace"** command and appears as a view in the right sidebar. A tab bar at the top switches between **"Workspace"** (`view.tabWork`, everything below) and **"Library"** (`view.tabLibrary`, see [Library](#library)). Layout of the workspace, top to bottom:
+The panel is opened via the ribbon icon or the **"Open sidebar"** command and appears as a view in the right sidebar. A tab bar at the top switches between **"Workspace"** (`view.tabWork`, everything below) and **"Library"** (`view.tabLibrary`, see [Library](#library)). Layout of the workspace, top to bottom:
 
 1. **Target line** — what the next request works on ("Whole note", "Selection" or "Whole vault") and a **"New"** button that clears the rounds after asking.
 2. **Model line** — endpoint, model and thinking level.

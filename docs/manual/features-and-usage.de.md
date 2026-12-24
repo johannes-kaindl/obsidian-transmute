@@ -11,7 +11,7 @@ Alle Funktionen von Transmute im Einzelnen und der ganze Weg durch das Panel von
 ## Funktionen
 
 - **Suchen & Ersetzen in natürlicher Sprache.** Tippe, was sich ändern soll (z. B. „Daten wie 26.09.2026 in 2026-09-26 umwandeln"), und ein lokales OpenAI-kompatibles LLM macht daraus eine JavaScript-Regex, ein Ersetzungsmuster und eine Ein-Satz-Erklärung in Klartext, was das Muster trifft.
-- **Vorschau, bevor irgendetwas geschrieben wird.** Jeder Treffer wird zeilenweise vorher/nachher gezeigt, mit eigener Checkbox. Nichts ändert sich in der Notiz, bis du **„Anwenden"** klickst — und nur die angehakten Treffer werden geschrieben.
+- **Vorschau, bevor irgendetwas geschrieben wird.** Jeder Treffer wird zeilenweise vorher/nachher gezeigt, mit „Ersetzen" und „Behalten". Nichts ändert sich in der Notiz, bis du **„Anwenden"** klickst — und nur ersetzte Treffer werden geschrieben.
 - **Erst prüfen, dann ein Undo-Schritt.** „Anwenden“ zeigt jede Änderung noch einmal im Dialog „Änderungen prüfen“. Geschrieben wird über den Editor, **Cmd+Z macht es in einem Schritt rückgängig**, und vorher wird die ganze Notiz als Stand gesichert („Stände dieser Datei“).
 - **Iteratives Nachschärfen.** Nicht ganz richtig? Tippe eine Anschluss-Anweisung wie „aber nicht in Codeblöcken" und klicke **„Nachschärfen"** — das Plugin schickt den Gesprächsverlauf *und* die bisher gefundenen echten Treffer zurück ans Modell, damit es sieht, was falsch lief.
 - **Bereichs-Kontrolle.** Läuft auf der ganzen Notiz oder auf der aktuellen Auswahl; der Standard ist in den Einstellungen konfigurierbar.
@@ -31,15 +31,15 @@ Alle Funktionen von Transmute im Einzelnen und der ganze Weg durch das Panel von
 
 ### Im Detail
 
-Transmute schließt eine Lücke, die Obsidian offen lässt: Die eingebaute Suche ist read-only, und die bestehenden Regex-Plugins (Regex Find/Replace, Search and Replace Regex, Apply Patterns) setzen alle voraus, dass man bereits weiß, wie man eine Regex schreibt. Transmute lässt die Änderung stattdessen in eigenen Worten beschreiben. Ein Ribbon-Icon (`replace`, Label „Transmute") und der Command **„Suchen und Ersetzen öffnen"** öffnen ein Panel in der Sidebar: Bereich wählen, Änderung beschreiben, **„Vorschau"** klicken — das Muster des Modells wird kompiliert, auf katastrophales Backtracking geprüft und gegen den Text ausgeführt — nie blind. Die gefundenen Treffer werden hervorgehoben angezeigt; einzelne Treffer an- oder abwählen (oder **„Alle auswählen"** / **„Keinen auswählen"** nutzen), die Anweisung beliebig oft nachschärfen, und erst schreiben, wenn alles passt.
+Transmute schließt eine Lücke, die Obsidian offen lässt: Die eingebaute Suche ist read-only, und die bestehenden Regex-Plugins (Regex Find/Replace, Search and Replace Regex, Apply Patterns) setzen alle voraus, dass man bereits weiß, wie man eine Regex schreibt. Transmute lässt die Änderung stattdessen in eigenen Worten beschreiben. Ein Ribbon-Icon (`replace`, Label „Transmute") und der Command **„Seitenleiste öffnen"** öffnen ein Panel in der Sidebar: Bereich wählen, Änderung beschreiben, **„Vorschau"** klicken — das Muster des Modells wird kompiliert, auf katastrophales Backtracking geprüft und gegen den Text ausgeführt — nie blind. Die gefundenen Treffer werden hervorgehoben angezeigt; einzelne Treffer an- oder abwählen (oder **„Alle auswählen"** / **„Keinen auswählen"** nutzen), die Anweisung beliebig oft nachschärfen, und erst schreiben, wenn alles passt.
 
 ## Verwendung
 
 1. Das Plugin auf den lokalen Server ausrichten (siehe [Konfiguration](#konfiguration) weiter unten) und sicherstellen, dass ein Modell geladen ist.
-2. Auf das Ribbon-Icon **„Transmute"** klicken (oder den Command **„Suchen und Ersetzen öffnen"** ausführen), um das Panel in der Sidebar zu öffnen.
+2. Auf das Ribbon-Icon **„Transmute"** klicken (oder den Command **„Seitenleiste öffnen"** ausführen), um das Panel in der Sidebar zu öffnen.
 3. Einen Bereich wählen: **„Ganze Notiz"** oder **„Auswahl"**.
 4. Die Änderung im Anweisungsfeld beschreiben, z. B. *„Daten wie 26.09.2026 in 2026-09-26 umwandeln"*, und **„Vorschau"** klicken.
-5. Die Vorschau prüfen: das erzeugte Muster, seine Klartext-Erklärung, und jeder Treffer mit Vorher/Nachher-Zeile und Checkbox. Alles abwählen, was nicht gewünscht ist, oder **„Alle auswählen"** / **„Keinen auswählen"** nutzen.
+5. Die Vorschau prüfen: das erzeugte Muster, seine Klartext-Erklärung, und jeder Treffer mit Vorher/Nachher-Zeile und den Knöpfen **„Ersetzen“** und **„Behalten“**.
 6. Nicht ganz richtig? Eine Anschluss-Anweisung im Nachschärf-Feld eintippen (z. B. *„aber nicht in Codeblöcken"*) und **„Nachschärfen"** klicken — das Modell sieht die vorherigen Runden und die tatsächlich erzeugten Treffer.
 7. **„Anwenden“** klicken und den Dialog **„Änderungen prüfen“** bestätigen; einzelne Änderungen lassen sich dort noch ablehnen. Die angenommenen werden geschrieben und landen in Obsidians normalem Undo-Stack — **Cmd+Z** macht sie in einem Schritt rückgängig.
 
