@@ -1,4 +1,4 @@
-// vendored from code-kit@0.138.1, src/ts/pure/file-run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.143.0, src/ts/pure/file-run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Origin: obsidian-plugins `obsidian-kit/src/apps/transmute/core/vault/run.ts`, moved for the second user (the pseudonymizer). The code is the
 // original's; `VaultRun` is `FileRun`, the rule parameter is the structural minimum `ReplacementRule`.
 //

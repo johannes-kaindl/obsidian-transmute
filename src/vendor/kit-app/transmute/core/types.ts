@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.164.4, src/apps/transmute/core/types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-import type { RuleProblem } from "../../../kit/regex-compile";
+// vendored from obsidian-kit@0.165.0, src/apps/transmute/core/types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import type { RuleProblem as PatternProblem } from "../../../kit/regex-compile";
 import type { RegexHit } from "../../../kit/regex-execute";
 import type { ProbeFinding } from "../../../kit/regex-relax";
 
@@ -10,7 +10,8 @@ import type { ProbeFinding } from "../../../kit/regex-relax";
  * man es reparieren koennte. Im Handpfad lebt es dagegen IM Stand, weil das Panel beim
  * Tippen nicht aus der Vorschau fliegen darf.
  */
-export type { RuleProblem };
+/** `unchecked`: es liess sich kein Worker starten, das Muster wurde nicht geprueft und gilt als abgelehnt. */
+export type RuleProblem = PatternProblem | { kind: "unchecked" };
 
 /** Die vom Modell gelieferte Regel, nach dem JSON-Vertrag. */
 export type RuleDraft = {

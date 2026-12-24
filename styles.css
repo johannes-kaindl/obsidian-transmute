@@ -1,4 +1,4 @@
-/* Transmute — styles. Kopie der Kit-Konstante TRANSMUTE_CSS (obsidian-kit 0.164.4, src/apps/transmute/styles.ts); nicht hier aendern, sondern im Kit, dann `npm run styles`. */
+/* Transmute — styles. Kopie der Kit-Konstante TRANSMUTE_CSS (obsidian-kit 0.165.0, src/apps/transmute/styles.ts); nicht hier aendern, sondern im Kit, dann `npm run styles`. */
 
 body:not(.is-phone) .okit-titled-modal .modal-title { padding-inline-end: var(--size-4-8); }
 body.is-phone .okit-titled-modal .modal-title { padding-inline: var(--size-4-16); white-space: normal; text-overflow: clip; overflow-wrap: anywhere; }
@@ -9,6 +9,11 @@ body.is-phone .okit-titled-modal .modal-title { padding-inline: var(--size-4-16)
   flex-direction: column;
   gap: var(--size-4-2);
   padding: var(--size-4-3) var(--size-4-4) var(--size-4-6);
+}
+
+/* Eingabeteil eingeklappt: es bleiben Ziel, Meldungen, Treffer, Runden und Übernehmen. */
+.transmute-panel.is-input-collapsed > .okit-prompt-panel > :not(.okit-prompt-panel-top, .okit-prompt-panel-notices, .okit-prompt-panel-changes, .okit-prompt-panel-rounds, .okit-prompt-panel-end) {
+  display: none;
 }
 
 /* Bereichs-Umschalter: zwei gleich breite Segmente, das aktive in Akzentfarbe UND

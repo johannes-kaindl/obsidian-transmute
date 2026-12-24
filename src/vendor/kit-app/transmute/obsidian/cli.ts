@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.4, src/apps/transmute/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.165.0, src/apps/transmute/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The plugin's actions at the Obsidian CLI (`transmute:<name>`), under the contract of the kit (`cli-actions`).
 // Every action only reads. The plugin promises that you review every match before anything is written, so the command line has previews
 // and no action that applies a rule: applying stays in the panel. Each action translates parameters into the call the panel makes and the
@@ -7,8 +7,7 @@
 import type { App } from "obsidian";
 import { compileRule, effectiveFlags, isMultilinePattern } from "../../../kit/regex-compile";
 import { TransmuteSession, type SessionOptions } from "../core/session";
-import { growthProbe, lineCap, MODEL_LINE_CHARS, runsInTime, slowNotes, type RunCheck } from "../core/model-run";
-import { ruleProblemText } from "../../../kit/regex-problem-text";
+import { growthCheck, lineCap, problemText, runsInTime, slowNotes, type RunCheck } from "../core/model-run";
 import { buildSample, chooseSampleSource } from "../core/vault/sample";
 import { MAX_HITS, type TransmuteSettings } from "../core/settings";
 import type { Hit, RuleDraft, RuleProblem, Version } from "../core/types";
@@ -113,15 +112,16 @@ function asInThePanel(rule: Omit<RuleDraft, "explanation">, text: string, allowR
 }
 
 /** The pattern comes from the caller, not from the panel: a growth probe on long lines, on top of the guard of the panel. */
-function refuseSlowGrowth(rule: Omit<RuleDraft, "explanation">): void {
+async function refuseSlowGrowth(rule: Omit<RuleDraft, "explanation">): Promise<void> {
   // A pattern the guard already calls risky goes its own way: refused, or run after the short probe with allow-risky.
   if (!compileRule(rule).ok) return;
-  const growth = growthProbe(rule);
+  const growth = await growthCheck(rule);
+  if (growth === "no-worker") throw problemError({ kind: "unchecked" });
   if (!growth.ok) throw problemError({ kind: "too-slow", ms: growth.ms, sampleChars: growth.sampleChars, longestLine: growth.longestLine });
 }
 
 function problemError(problem: RuleProblem): CliActionError {
-  const message = ruleProblemText(problem, "en");
+  const message = problemText(problem, "en");
   switch (problem.kind) {
     case "syntax":
       return new CliActionError("usage", message, "Correct regex=.");
@@ -133,16 +133,20 @@ function problemError(problem: RuleProblem): CliActionError {
       return new CliActionError("refused", message, "Narrow the pattern down.");
     case "too-slow":
       return new CliActionError("refused", message, "Simplify the pattern.");
+    case "unchecked":
+      return new CliActionError("refused", message, "Run it in the panel on a device that can start a background worker.");
   }
 }
 
-/** The worker check of one call; `noWorker` says afterwards that only the growth probe and the line cap guarded the run. */
-function workerCheck(): { inTime: RunCheck; noWorker: () => boolean } {
+/** The worker check of one call: a pattern the worker did not finish on `text` is refused, and so is one for which no worker started. */
+async function refuseSlowRun(rule: Omit<RuleDraft, "explanation">, text: string, timeoutMs: number): Promise<void> {
   let none = false;
-  return { inTime: (rule, text, timeoutMs) => runsInTime(rule, text, timeoutMs, {}, () => { none = true; }), noWorker: () => none };
+  if (await runsInTime(rule, text, timeoutMs, {}, () => { none = true; })) return;
+  if (none) throw problemError({ kind: "unchecked" });
+  throw new CliActionError("refused", TOO_SLOW_ON_TEXT, "Simplify the pattern.");
 }
 
-const NO_WORKER = `; no background worker could be started here, the pattern was only checked by the growth probe and a ${MODEL_LINE_CHARS}-character line limit`;
+const inTime: RunCheck = (rule, text, timeoutMs) => runsInTime(rule, text, timeoutMs);
 
 /** One match as the panel shows it: the words around it, not the whole line. A multi-line pattern has no line of its own, only an offset. */
 function shownHit(hit: Hit, multiline: boolean): { line: number | null; offset: number; match: string; replacement: string; lead: string; lag: string } {
@@ -161,13 +165,8 @@ async function previewRule(
   const text = await makeReader(call.app)(file.path);
   if (text === null) throw new CliActionError("failed", `${file.path} cannot be read`);
   const allowRisky = call.flags["allow-risky"] === true;
-  refuseSlowGrowth(rule);
-  const check = workerCheck();
-  if (compileRule(rule, { allowRisky }).ok && !(await check.inTime(rule, text, settings.budgetMs))) throw new CliActionError("refused", TOO_SLOW_ON_TEXT, "Simplify the pattern.");
-  // Without a worker nothing has seen this text: a line over the cap is not searched at all.
-  if (check.noWorker() && (isMultilinePattern(rule) ? text.length : Math.max(0, ...text.split("\n").map((l) => l.length))) > MODEL_LINE_CHARS) {
-    throw new CliActionError("refused", `the pattern was not run${NO_WORKER}`, "Run it in the panel.");
-  }
+  await refuseSlowGrowth(rule);
+  if (compileRule(rule, { allowRisky }).ok) await refuseSlowRun(rule, text, settings.budgetMs);
   const version = asInThePanel(rule, text, allowRisky, {
     sampleChars: settings.sampleChars, budgetMs: settings.budgetMs, maxHits: MAX_HITS,
   });
@@ -179,7 +178,7 @@ async function previewRule(
   const stoppedAt = version.timedOutAtLine === null ? null : version.timedOutAtLine + 1;
   const incomplete = stoppedAt === null ? "" : `; the time budget ran out at line ${stoppedAt}, the list is incomplete`;
   return {
-    summary: `${cliCount(total, "match", "matches")} of /${version.rule.regex}/${flags} in ${file.path}${shownOf(hits.length, total)}${incomplete}${check.noWorker() ? NO_WORKER : ""}. Nothing was written.`,
+    summary: `${cliCount(total, "match", "matches")} of /${version.rule.regex}/${flags} in ${file.path}${shownOf(hits.length, total)}${incomplete}. Nothing was written.`,
     details: hits.map((h) => `${h.line === null ? `offset ${h.offset}` : `line ${h.line}`}: ${JSON.stringify(h.match)} -> ${JSON.stringify(h.replacement)}`
       + ` in ${JSON.stringify(`${h.lead}${h.match}${h.lag}`)}`),
     effect: "none",
@@ -217,11 +216,10 @@ async function previewVault(settings: TransmuteSettings, call: CliCall): Promise
   const draft = { regex: call.values.regex ?? "", flags: call.values.flags ?? "", replacement: call.values.replacement ?? "" };
   const allowRisky = call.flags["allow-risky"] === true;
   const seconds = cliNumberParam(call.values, "seconds", { fallback: VAULT_SECONDS, min: 1, max: 600, whole: true });
-  refuseSlowGrowth(draft);
-  const check = workerCheck();
+  await refuseSlowGrowth(draft);
   const sample = allowRisky ? await scopeSample(call.app, scope.paths, settings.sampleChars) : "";
   // allow-risky runs the pattern on the sample below: not before the worker finished it.
-  if (allowRisky && compileRule(draft, { allowRisky }).ok && !(await check.inTime(draft, sample, settings.budgetMs))) throw new CliActionError("refused", TOO_SLOW_ON_TEXT, "Simplify the pattern.");
+  if (allowRisky && compileRule(draft, { allowRisky }).ok) await refuseSlowRun(draft, sample, settings.budgetMs);
   // The same gate as for one note and as in the panel: flags, risk, syntax and the probe, here on the sample of the scope. Without
   // allow-risky there is nothing to probe. Too many matches in the sample is no refusal: the run says it per file.
   const version = asInThePanel(draft, sample, allowRisky, {
@@ -238,11 +236,11 @@ async function previewVault(settings: TransmuteSettings, call: CliCall): Promise
   };
   const seen = new Map<string, string>();
   const probed = (path: string): Promise<string | null> => Promise.resolve(seen.get(path) ?? null);
-  const slow = await slowNotes(version.rule, scope.paths, read, check.inTime, settings.budgetMs, overrun.signal, seen);
+  const slow = await slowNotes(version.rule, scope.paths, read, inTime, settings.budgetMs, overrun.signal, seen);
   const pause = createMacrotaskPause();
   const run = await runOverFiles(
     scope.paths.filter((p) => !slow.has(p)), version.rule, version.riskAccepted === version.rule.regex, probed,
-    { budgetMs: settings.budgetMs, maxHits: MAX_HITS, now: () => performance.now(), ...lineCap(true, version.rule, check.noWorker()) },
+    { budgetMs: settings.budgetMs, maxHits: MAX_HITS, now: () => performance.now(), ...lineCap(true, version.rule) },
     { yieldToUi: () => pause.pause(), signal: overrun.signal },
   ).finally(() => pause.close());
   if (run.problem !== null) throw problemError(run.problem);
@@ -266,7 +264,6 @@ async function previewVault(settings: TransmuteSettings, call: CliCall): Promise
     gaps.length === 0 ? "" : `; ${cliCount(gaps.length, "note")} could not be searched completely, the count is incomplete`,
     run.unreadable.length === 0 ? "" : `; ${cliCount(run.unreadable.length, "note")} could not be read`,
     slow.size === 0 ? "" : `; the pattern did not finish in time on ${cliCount(slow.size, "note")}, they were not searched`,
-    check.noWorker() ? NO_WORKER : "",
     overrun.signal.aborted ? `; stopped after ${seconds} s (raise seconds= or narrow folder=), the rest was not searched` : "",
   ].join("");
   return {

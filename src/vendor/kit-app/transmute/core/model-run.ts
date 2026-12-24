@@ -1,11 +1,14 @@
-// vendored from obsidian-kit@0.164.4, src/apps/transmute/core/model-run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.165.0, src/apps/transmute/core/model-run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Sicherung fuer Muster, fuer die niemand buergt (Modell, Diagnose-Vorschlag, CLI-Argument): Flags, Zeilendeckel, Wachstumsprobe und ein Probelauf im Worker (Kit `regex-worker`), der nach der Frist
 // beendet wird. Nur was dort fertig wird, laeuft danach auf dem Fensterfaden. Rein: kein `obsidian`-Import.
 import { effectiveFlags, isMultilinePattern } from "../../../kit/regex-compile";
-import { probeGrowth, type ProbeResult } from "../../../kit/regex-probe";
+import type { ProbeResult } from "../../../kit/regex-probe";
+import { probeGrowthInWorker, type ProbeWorkerOptions } from "../../../kit/regex-probe-worker";
 import { matchInWorker, type RegexWorkerOptions } from "../../../kit/regex-worker";
 import { MAX_HITS } from "./settings";
-import type { RuleDraft, Version } from "./types";
+import { ruleProblemText, type RuleProblemKey } from "../../../kit/regex-problem-text";
+import { TRANSMUTE_STRINGS } from "../strings";
+import type { RuleDraft, RuleProblem, Version } from "./types";
 
 /** Laengste Zeile, auf der ein Modellmuster laeuft; eine laengere beendet den Lauf wie ein gerissenes Zeitbudget. */
 export const MODEL_LINE_CHARS = 4000;
@@ -24,22 +27,34 @@ export type RunCheck = (rule: PatternRule, text: string, timeoutMs: number) => P
 /** Stammt das Muster von jemandem, fuer den niemand buergt (Modell, Vorschlag, Bibliothek, Verlauf)? Ohne Angabe entscheidet die Quelle. */
 export const isGuarded = (version: Pick<Version, "source" | "guarded">): boolean => version.guarded ?? version.source !== "manual";
 
-/** Zeilendeckel fuer solche Muster. Ein Muster ueber Zeilen traefe mit ihm die ganze Notiz: es bekommt ihn nur ohne Worker, sonst hat der Probelauf den Text geprueft. */
-export const lineCap = (guarded: boolean, rule: PatternRule, noWorker: boolean): { maxLineChars?: number } =>
-  guarded && (noWorker || !isMultilinePattern(rule)) ? { maxLineChars: MODEL_LINE_CHARS } : {};
+/** Zeilendeckel fuer solche Muster. Ein Muster ueber Zeilen traefe mit ihm die ganze Notiz: dort hat der Probelauf den Text geprueft. */
+export const lineCap = (guarded: boolean, rule: PatternRule): { maxLineChars?: number } =>
+  guarded && !isMultilinePattern(rule) ? { maxLineChars: MODEL_LINE_CHARS } : {};
 
-/** `probeGrowth` mit dem Zeilendeckel der Modellmuster; ein Muster mit Syntaxfehler geht durch (das meldet `compileRule`). Die Uhr ist die echte, nicht die injizierte der Zeitbudgets: mit
- *  einer stehenden Uhr liefe die Probe eines polynomiellen Musters bis zur laengsten Zeile. */
-export const growthProbe = (rule: PatternRule, now: () => number = () => Date.now()): ProbeResult => probeGrowth(rule, { now, maxLineChars: MODEL_LINE_CHARS });
+/** Frist der Wachstumsprobe im Worker, Start und Nachrichten eingerechnet. */
+const GROWTH_TIMEOUT_MS = 5000;
+
+export type GrowthCheck = (rule: PatternRule) => Promise<ProbeResult | "no-worker">;
+
+/** Die Wachstumsprobe mit dem Zeilendeckel der Modellmuster, im Worker (Kit `regex-probe-worker`): auf dem Fensterfaden hielt sie das Fenster bis zu einer Sekunde an.
+ *  `"no-worker"` heisst abgelehnt, ohne Rueckfall auf den Fensterfaden. Ein Muster mit Syntaxfehler geht durch (das meldet `compileRule`). */
+export const growthCheck = (rule: PatternRule, host: Pick<ProbeWorkerOptions, "makeWorker" | "timers"> = {}): Promise<ProbeResult | "no-worker"> =>
+  probeGrowthInWorker(rule, { timeoutMs: GROWTH_TIMEOUT_MS, maxLineChars: MODEL_LINE_CHARS, ...host });
+
+/** Der Satz zu einem Problem: die Gruende des Kits und der eigene „liess sich nicht pruefen“. */
+export function problemText(problem: RuleProblem, lang: "en" | "de", t?: (key: RuleProblemKey | "error.unchecked", ...args: string[]) => string): string {
+  if (problem.kind !== "unchecked") return ruleProblemText(problem, lang, t);
+  return t?.("error.unchecked") ?? TRANSMUTE_STRINGS[lang]["error.unchecked"];
+}
 
 /**
- * Bei Fristablauf oder Fehler `false`: kein Rueckfall auf den Fensterfaden. Laesst sich gar kein Worker starten, bleibt nur die Wachstumsprobe und der Zeilendeckel: `true`, und `onNoWorker` sagt es.
+ * Bei Fristablauf oder Fehler `false`: kein Rueckfall auf den Fensterfaden. Laesst sich gar kein Worker starten, ebenfalls `false`, und `onNoWorker` sagt es.
  */
 export async function runsInTime(rule: PatternRule, text: string, timeoutMs: number, host: WorkerHost = {}, onNoWorker?: () => void): Promise<boolean | "too-many"> {
   // Der ganze Text, auch Zeilen ueber dem Deckel: dieselbe Pruefung gilt fuer Laeufe mit und ohne Deckel (CLI).
   const res = await matchInWorker(text, [{ source: rule.regex, flags: effectiveFlags(rule.flags) }], { timeoutMs, maxHits: MAX_HITS, perLine: !isMultilinePattern(rule), ...host });
   if (res.complete) return true;
-  if (res.reason === "no-worker") { onNoWorker?.(); return true; }
+  if (res.reason === "no-worker") { onNoWorker?.(); return false; }
   return res.reason === "too-many" ? "too-many" : false;
 }
 

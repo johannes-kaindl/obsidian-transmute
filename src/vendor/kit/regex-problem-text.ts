@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.4, src/pure/regex-problem-text.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.165.0, src/pure/regex-problem-text.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Uebersetzt code-kit `RuleProblem` (warum ein Muster nicht laeuft) in einen Satz. Fachfreie Vorgaben en/de; ein Plugin ueberschreibt je Schluessel mit seinem eigenen `t`.
 import type { RuleProblem } from "./regex-compile";
 import type { RegexRiskRule } from "./user-regex";

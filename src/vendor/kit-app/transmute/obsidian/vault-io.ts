@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.4, src/apps/transmute/obsidian/vault-io.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.165.0, src/apps/transmute/obsidian/vault-io.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { TFile, type App } from "obsidian";
 import { evaluate, type EvalOptions } from "../../../kit/regex-evaluate";
 import { applyHitsToText, sameHits } from "../../../kit/hit-apply";

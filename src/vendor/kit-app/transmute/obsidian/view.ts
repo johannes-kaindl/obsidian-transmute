@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.4, src/apps/transmute/obsidian/view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.165.0, src/apps/transmute/obsidian/view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Das Fenster „Suchen und Ersetzen“: ein Hub aus Arbeitsbereich, Bibliothek und Spickzettel. Der Arbeitsbereich ist das Auftrags-Fenster des Kits (`buildPromptPanel`); dieses Modul zeichnet nur das Eigene:
 // Station 3 Bereich, Vault-Filter, Zielfeld und „Regel selbst schreiben“, den Editor-Platz mit den Regel-Feldern, die Regel-Auskunft als Vorschau und darunter Problem, Treffer (Prüfliste),
 // Vault-Rumpf und Diagnose. Sitzung, Lauf und Schreibwege liegen in `./desk`.
@@ -50,6 +50,12 @@ export class TransmuteView extends ItemView {
   /** Getipptes, das noch nicht in der Regel steht, samt der Regel, an der es begann: übersteht ein Neuzeichnen des Editors innerhalb der Tipppause. */
   private unflushed: { base: string; patch: Partial<RuleDraft> } | null = null;
   private hitFocus: HitFocus = null;
+  /** Der Arbeitsbereich und der Platz des Klapp-Knopfs darin. */
+  private workEl: HTMLElement | null = null;
+  private inputToggleHost: HTMLElement | null = null;
+  private inputCollapsed = false;
+  /** Die Runde, für die schon einmal selbsttätig eingeklappt wurde: wer aufklappt, bleibt offen, bis ein neues Ergebnis kommt. */
+  private collapsedFor: string | null = null;
 
   constructor(leaf: WorkspaceLeaf, private readonly deps: TransmuteViewDeps) {
     super(leaf);
@@ -107,6 +113,8 @@ export class TransmuteView extends ItemView {
 
   /** Kein Leaf-Detach hier (PROF-OBS-13). Lauf und Sitzung bleiben beim Halter; Obsidian wartet nicht auf die Rückfrage, die läuft nach `destroy()` weiter und erreicht den Halter. */
   protected onClose(): Promise<void> {
+    // Getipptes, das die Tipppause noch hält, geht in die Sitzung des Halters; `release` löschte nur den Zeitgeber, und die letzte Eingabe wäre weg.
+    this.flushEdit?.();
     const panel = this.frameInstance;
     this.frameInstance = null;
     if (panel !== null) {
@@ -131,6 +139,8 @@ export class TransmuteView extends ItemView {
     this.libraryEl = null;
     this.vaultBody = null;
     this.scopeBlock = null;
+    this.workEl = null;
+    this.inputToggleHost = null;
   }
 
   /** Der Hub entsteht genau einmal je Öffnen; der Rahmen zeichnet den Arbeitsbereich selbst. */
@@ -146,6 +156,7 @@ export class TransmuteView extends ItemView {
     this.hub = buildHubInto(this.contentEl, [
       panel("work", () => t("view.tabWork"), "replace", (el) => {
         el.addClass("transmute-panel");
+        this.workEl = el;
         this.frameInstance = buildPromptPanel<Version, RuleSession>(el, this.desk.panelHost, this.desk.panelDeps(), this.slots());
       }),
       // Presets werden in den Einstellungen verwaltet: beim Öffnen des Tabs frisch lesen.
@@ -220,6 +231,7 @@ export class TransmuteView extends ItemView {
       const next = this.desk.edited(s, patch, (done) => { ctx.setSession(done); });
       if (next !== s) ctx.setSession(next);
     };
+    // Kein `debounced` (code-kit): zwei Fristen (Tipppause, Obergrenze bei gedrückter Maustaste) teilen sich `editTimer`, und `holdEdit` hält die Pause an.
     // window, nicht activeWindow: die prefer-window-timers-Regel des Stores zielt auf DOM-Timer, dieser hat keinen DOM-Bezug.
     const wait = (): void => {
       this.clearEditTimer();
@@ -280,8 +292,16 @@ export class TransmuteView extends ItemView {
 
   private renderChanges(host: HTMLElement, round: Version | null, busy: boolean): void {
     this.vaultBody = null;
-    if (round === null) return;
+    this.inputToggleHost = null;
+    if (round === null) {
+      this.collapsedFor = null;
+      this.inputCollapsed = false;
+      this.workEl?.removeClass("is-input-collapsed");
+      return;
+    }
     const desk = this.desk;
+    this.inputToggleHost = host.createDiv();
+    this.syncInput(busy);
     renderProblem(host, round, () => { void desk.acceptRisk(); });
     const vault = desk.session().scope === "vault";
     if (vault) {
@@ -308,11 +328,43 @@ export class TransmuteView extends ItemView {
     renderDiagnosis(host, round, { onDiagnose: () => desk.diagnose(), onApplyFix: () => { void desk.applyFix(); } });
   }
 
+  /** Der Eingabeteil (Modell, Bereich, Auftrag, Regel) klappt ein, sobald ein neues Ergebnis Treffer hat: in der Seitenleiste bliebe der Liste sonst nur ein Streifen. Eine Änderung von Hand klappt nichts
+   *  zu, und ohne Treffer, bei einem Problem oder im Lauf steht alles offen. Ausblenden macht das CSS der App, der Rahmen zeichnet unverändert. */
+  private syncInput(busy: boolean): void {
+    const host = this.inputToggleHost;
+    const round = this.desk.activeVersion();
+    if (host === null || round === null) return;
+    host.empty();
+    const s = this.desk.session();
+    const vault = this.desk.vault;
+    const hits = round.problem !== null ? 0 : s.scope !== "vault" ? round.hits.length : vault.run.status === "running" ? 0 : vault.totalHits;
+    const available = hits > 0 && !busy;
+    const key = `${s.scope}:${s.rounds.rounds.length}:${s.rounds.active}:${ruleKey(round.rule)}`;
+    if (available && round.source !== "manual" && key !== this.collapsedFor) {
+      this.collapsedFor = key;
+      this.inputCollapsed = true;
+    }
+    this.workEl?.toggleClass("is-input-collapsed", available && this.inputCollapsed);
+    if (!available) return;
+    const button = host.createEl("button", { cls: "transmute-input-toggle transmute-link", attr: { type: "button" } });
+    const paint = (): void => {
+      button.setText(t(this.inputCollapsed ? "view.showInput" : "view.hideInput"));
+      button.setAttribute("aria-expanded", this.inputCollapsed ? "false" : "true");
+      this.workEl?.toggleClass("is-input-collapsed", this.inputCollapsed);
+    };
+    paint();
+    button.addEventListener("click", () => {
+      this.inputCollapsed = !this.inputCollapsed;
+      paint();
+    });
+  }
+
   /** Der Rumpf des Vault-Laufs: Fortschritt, Trefferliste, Knopf zum Schreiben und Ergebnis. Neu gezeichnet wird er allein (Fortschritt, Häkchen), nie die Regel. */
   private drawVaultBody(busy: boolean = this.desk.panelHost.busy()): void {
     const host = this.vaultBody;
     if (host === null) return;
     const desk = this.desk;
+    this.syncInput(busy);
     host.empty();
     renderVaultBody(host, desk.vault, {
       onToggleFile: (path) => desk.toggleVaultFile(path),

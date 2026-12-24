@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.4, src/apps/transmute/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.165.0, src/apps/transmute/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Transmute — UI-Texte (EN kanonisch, DE Uebersetzung; Kit-Konvention `…_STRINGS_EN/DE`). Aus obsidian-transmute `src/core/i18n/strings.ts` gehoben (Welle 42); registriert werden sie von `mountTransmute`.
 export const TRANSMUTE_STRINGS_EN = {
   "view.title": "Search and replace",
@@ -86,7 +86,6 @@ export const TRANSMUTE_STRINGS_EN = {
   "view.tabWork": "Workspace",
   "view.tabLibrary": "Library",
   "view.tabCheat": "Cheat sheet",
-  "view.noWorker": "Patterns cannot be checked in the background here. Patterns you did not type are only checked by a growth test and a 4000-character line limit.",
   "view.checking": "The pattern is still being checked.",
   "view.unmeasured": "Loosened variants were not tried: this pattern did not start out as your own (model, suggestion or library).",
   "view.partialWarning": "Only the part before line {0} was replaced. The rest of the note was not searched.",
@@ -95,6 +94,8 @@ export const TRANSMUTE_STRINGS_EN = {
   "set.areaHistoryDesc": "Keep past requests and their rules as files in the vault.",
   "view.replacementDelete": "(delete)",
   "view.savePreset": "Save to library",
+  "view.showInput": "Show prompt and rule",
+  "view.hideInput": "Hide prompt and rule",
   "view.presetTitle": "Save rule to library",
   "view.presetOk": "Save",
   "view.presetCancel": "Cancel",
@@ -108,6 +109,7 @@ export const TRANSMUTE_STRINGS_EN = {
   "view.reasoning": "Reasoning",
   "view.timedOut": "Stopped at line {0}: the time budget ran out, or the line is too long for a pattern from the model (4000 characters). Showing what was found so far.",
   "error.tooSlowRun": "The pattern did not finish in time on this text, so it was not run.",
+  "error.unchecked": "The pattern was not run: no background worker could be started to check it.",
   "view.pinned": "Working on: {0}",
   "view.thinkingOff": "Thinking off",
   "view.thinkingPicker": "Thinking level",
@@ -290,7 +292,6 @@ export const TRANSMUTE_STRINGS_DE = {
   "view.tabWork": "Arbeitsbereich",
   "view.tabLibrary": "Bibliothek",
   "view.tabCheat": "Spickzettel",
-  "view.noWorker": "Muster lassen sich hier nicht im Hintergrund prüfen. Muster, die du nicht selbst getippt hast, werden nur durch einen Wachstumstest und eine Grenze von 4000 Zeichen je Zeile geprüft.",
   "view.checking": "Das Muster wird noch geprüft.",
   "view.unmeasured": "Gelockerte Fassungen wurden nicht ausprobiert: Das Muster stammt ursprünglich nicht von dir (Modell, Vorschlag oder Bibliothek).",
   "view.partialWarning": "Ersetzt wurde nur bis vor Zeile {0}. Der Rest der Notiz wurde nicht durchsucht.",
@@ -299,6 +300,8 @@ export const TRANSMUTE_STRINGS_DE = {
   "set.areaHistoryDesc": "Vergangene Aufträge samt Regel als Dateien im Vault aufbewahren.",
   "view.replacementDelete": "(löschen)",
   "view.savePreset": "In Bibliothek speichern",
+  "view.showInput": "Auftrag und Regel anzeigen",
+  "view.hideInput": "Auftrag und Regel ausblenden",
   "view.presetTitle": "Regel in der Bibliothek speichern",
   "view.presetOk": "Speichern",
   "view.presetCancel": "Abbrechen",
@@ -312,6 +315,7 @@ export const TRANSMUTE_STRINGS_DE = {
   "view.reasoning": "Gedankengang",
   "view.timedOut": "Bei Zeile {0} abgebrochen: Das Zeitbudget war erreicht, oder die Zeile ist für ein Muster vom Modell zu lang (4000 Zeichen). Angezeigt wird, was bis dahin gefunden wurde.",
   "error.tooSlowRun": "Das Muster wurde auf diesem Text nicht rechtzeitig fertig und wurde deshalb nicht ausgeführt.",
+  "error.unchecked": "Das Muster wurde nicht ausgeführt: Es ließ sich kein Hintergrundprozess starten, der es prüft.",
   "view.pinned": "Arbeitet an: {0}",
   "view.thinkingOff": "Denkt nicht",
   "view.thinkingPicker": "Denkstufe",

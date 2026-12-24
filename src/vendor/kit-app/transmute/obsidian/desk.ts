@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.4, src/apps/transmute/obsidian/desk.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.165.0, src/apps/transmute/obsidian/desk.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Stand hinter dem Fenster „Suchen und Ersetzen“ (Welle 42, Auftrags-Fenster Etappe 5): Sitzung, Lauf, Schreibwege und der Vault-Lauf leben im Halter des Kits (`createPromptPanelHost`) und
 // überstehen das Schließen der Ansicht. Die Ansicht (`./view`) zeichnet nur.
 //
@@ -33,14 +33,14 @@ import { errorMessage } from "../../../kit/error-message";
 import { getLang, t, tn } from "../../../kit/i18n";
 import { onLevelFor, thinkingFor, withThinkingLevel } from "../../../kit/sampling-profiles";
 import type { CompleteResult } from "../core/llm/client";
-import { compileRule, effectiveFlags } from "../../../kit/regex-compile";
+import { effectiveFlags } from "../../../kit/regex-compile";
 import type { EvalOptions } from "../../../kit/regex-evaluate";
 import { HISTORY_FOLDER, MAX_HITS, type PresetDef, type ScopeKind, type TransmuteSettings } from "../core/settings";
 import {
   acceptRiskRounds, applyFixRounds, canDiagnose, diagnoseVersion, editRounds, evaluateVersion, generateRule, manualRounds, presetRounds, refineRule, revalidateVersion,
-  selectAllRound, settleDiagnosis, toggleRound, tooSlowVersion, versionAt, type CompleteFeature, type StepDeps, type StepOptions,
+  selectAllRound, settleDiagnosis, toggleRound, tooSlowVersion, uncheckedVersion, versionAt, type CompleteFeature, type StepDeps, type StepOptions,
 } from "../core/steps";
-import { growthProbe, isGuarded, lineCap, runsInTime, slowNotes, type PatternRule, type RunCheck } from "../core/model-run";
+import { growthCheck, isGuarded, lineCap, problemText, runsInTime, slowNotes, type GrowthCheck, type PatternRule, type RunCheck } from "../core/model-run";
 import { createPromptHistory, type PromptHistory, type PromptHistoryEntry } from "../../../kit-obsidian/prompt-history";
 import type { ChatMessage, RuleDraft, Version } from "../core/types";
 import { applyHitsToText } from "../../../kit/hit-apply";
@@ -53,7 +53,6 @@ import { readScope } from "./editor-io";
 import { PLUGIN_ID, restoreVaultRun, runOptions, splitByEncoding, startVaultRun, type VaultRun } from "./snapshot-io";
 import { allTags, listCandidates, makeReader, writeSelected } from "./vault-io";
 import { notTextMessage } from "./vault-render";
-import { ruleProblemText } from "../../../kit/regex-problem-text";
 import type { VaultPanel } from "./view-render";
 import { vaultDirname } from "../../../kit/vault-path";
 import { baseName } from "../../../kit/rel-path";
@@ -77,6 +76,8 @@ export interface TransmuteDeskOptions {
   addPreset?: (rule: Pick<RuleDraft, "regex" | "flags" | "replacement">) => Promise<void>;
   /** Probelauf im Worker fuer Muster vom Modell; ohne Angabe `runsInTime`. */
   inTime?: RunCheck;
+  /** Wachstumsprobe; ohne Angabe im Worker (`growthCheck`). */
+  growth?: GrowthCheck;
   plugin: Plugin;
   llm: LlmConnection;
   settings(): TransmuteSettings;
@@ -189,6 +190,8 @@ export class TransmuteDesk {
         name: t("view.title"),
         open: () => { o.open(); },
         statusBar: () => statusBarEnabled(o.settings().showStatusBar),
+        // Eine Runde ist ein Regelstand und bleibt nach dem Anwenden stehen: kein ungeschriebenes Ergebnis.
+        unapplied: () => 0,
         lang: this.uiLang(),
         strings: transmutePanelStrings(),
         fresh: (target) => this.fresh(target),
@@ -234,8 +237,6 @@ export class TransmuteDesk {
     const s = rule === null ? null : this.bound();
     if (rule === null || s === null || s.pin === null) return null;
     const version: Version = { instruction: entry.instruction, rule, hits: [], selected: [], timedOutAtLine: null, source: "model", guarded: true, pending: true, riskAccepted: null, problem: null, reasoning: null, truncated: false, diagnosis: null, turnId: this.o.newTurnId() };
-    const growth = compileRule(rule).ok ? growthProbe(rule) : null;
-    if (growth !== null && !growth.ok) return tooSlowVersion({ ...version, pending: false }, growth);
     void this.settle();
     return version;
   }
@@ -256,6 +257,15 @@ export class TransmuteDesk {
   /** Darf das Muster auf diesem Text auf den Fensterfaden? */
   private async fits(rule: PatternRule, text: string): Promise<boolean> {
     return (await this.probe(rule, text, this.o.settings().budgetMs)) !== false;
+  }
+
+  /** Die Proben im Worker: erst Wachstum, dann der gemerkte Text. `null`: das Muster darf laufen; sonst, was aus der Runde wird. */
+  private async refusal(rule: PatternRule, text: string): Promise<((version: Version) => Version) | null> {
+    const growth = await this.growth(rule);
+    if (growth === "no-worker") return uncheckedVersion;
+    if (!growth.ok) return (v) => tooSlowVersion(v, growth);
+    if (await this.fits(rule, text)) return null;
+    return this.noWorker ? uncheckedVersion : (v) => this.tooSlowOn(v, text);
   }
 
   private tooSlowOn(version: Version, text: string): Version {
@@ -287,14 +297,14 @@ export class TransmuteDesk {
         continue;
       }
       const text = s.pin.text;
-      const fits = this.proven(waiting.rule, text) || (await this.fits(waiting.rule, text));
+      const refuse = this.proven(waiting.rule, text) ? null : await this.refusal(waiting.rule, text);
       // Waehrend der Probe koennen Text, Regel oder ein Lauf dazugekommen sein: dann von vorn.
       const now = this.session();
       const index = now.rounds.rounds.findIndex((v) => v.turnId === waiting.turnId && v.pending === true);
       const version = now.rounds.rounds[index];
       if (this.destroyed || this.panelHost.busy() || version === undefined || now.pin?.text !== text || version.rule.regex !== waiting.rule.regex || version.rule.flags !== waiting.rule.flags) continue;
       const ready: Version = { ...version, pending: false };
-      const next = fits ? evaluateVersion(ready, text, this.clock(), this.stepOptions()) : this.tooSlowOn(ready, text);
+      const next = refuse === null ? evaluateVersion(ready, text, this.clock(), this.stepOptions()) : refuse(ready);
       const done: RuleSession = { ...now, rounds: { rounds: now.rounds.rounds.map((v, i) => (i === index ? next : v)), active: now.rounds.active } };
       this.fieldSet?.(done);
       // Ein `ctx` von frueher schreibt nichts mehr: dann wie bisher, mit Neuzeichnen.
@@ -329,7 +339,7 @@ export class TransmuteDesk {
 
   private stepOptions(): StepOptions {
     const s = this.o.settings();
-    return { sampleChars: s.sampleChars, budgetMs: s.budgetMs, maxHits: MAX_HITS, systemPrompt: s.systemPrompt, diagnosePrompt: s.diagnosePrompt, noWorker: () => this.noWorker,
+    return { sampleChars: s.sampleChars, budgetMs: s.budgetMs, maxHits: MAX_HITS, systemPrompt: s.systemPrompt, diagnosePrompt: s.diagnosePrompt,
       // Jede Ablehnung stoesst die Probe an; ohne wartende Runde endet der Durchgang sofort.
       proven: (rule, text) => {
         if (this.proven(rule, text)) return true;
@@ -343,19 +353,16 @@ export class TransmuteDesk {
   }
 
   private get inTime(): RunCheck {
-    return this.o.inTime ?? ((rule, text, timeoutMs) => runsInTime(rule, text, timeoutMs, {}, () => { this.sawNoWorker(); }));
+    return this.o.inTime ?? ((rule, text, timeoutMs) => runsInTime(rule, text, timeoutMs, {}, () => { this.noWorker = true; }));
   }
 
-  /** Ohne Worker bleiben Probe und Zeilendeckel: das wird einmal gesagt. */
-  private sawNoWorker(): void {
-    if (this.noWorker) return;
-    this.noWorker = true;
-    new Notice(t("view.noWorker"));
+  private get growth(): GrowthCheck {
+    return this.o.growth ?? ((rule) => growthCheck(rule));
   }
 
   private evalOptions(version: Version | null = this.activeVersion()): EvalOptions {
     const o = this.stepOptions();
-    return { budgetMs: o.budgetMs, maxHits: o.maxHits, now: () => Date.now(), ...(version === null ? {} : lineCap(isGuarded(version), version.rule, this.noWorker)) };
+    return { budgetMs: o.budgetMs, maxHits: o.maxHits, now: () => Date.now(), ...(version === null ? {} : lineCap(isGuarded(version), version.rule)) };
   }
 
   /** Was Rahmen und Schreibwege vom Plugin brauchen. */
@@ -585,6 +592,7 @@ export class TransmuteDesk {
     return {
       ...this.clock(),
       inTime: this.probe,
+      growth: this.growth,
       complete: async (messages, feature, turnId) => {
         if (calls++ > 0) call.io.clearAnswer();
         seen.streamed = false;
@@ -683,7 +691,7 @@ export class TransmuteDesk {
     const version = activeRound(s.rounds);
     if (version === null) return null;
     if (version.pending === true) return t("view.checking");
-    if (version.problem !== null) return ruleProblemText(version.problem, this.uiLang(), t);
+    if (version.problem !== null) return problemText(version.problem, this.uiLang(), t);
     return version.hits.some((_, i) => version.selected[i] === true) ? null : t("view.nothingSelected");
   }
 
@@ -827,7 +835,7 @@ export class TransmuteDesk {
       const version = activeRound(call.session.rounds);
       if (version === null) return { ok: false, kind: "error", message: t("view.noCandidates") };
       if (version.pending === true) return { ok: false, kind: "error", message: t("view.checking") };
-      if (version.problem?.kind === "too-slow") return { ok: false, kind: "error", message: ruleProblemText(version.problem, this.uiLang(), t) };
+      if (version.problem?.kind === "too-slow" || version.problem?.kind === "unchecked") return { ok: false, kind: "error", message: problemText(version.problem, this.uiLang(), t) };
       const ticket = ++this.previewTicket;
       const alive = (): boolean => ticket === this.previewTicket;
       this.vault.expanded.clear();

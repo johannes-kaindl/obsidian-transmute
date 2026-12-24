@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.164.4"
+      "ref": "ed61f5154"
     },
     "code-kit": {
-      "ref": "0.138.1"
+      "ref": "0.143.0"
     }
   },
   "targets": [
@@ -13,6 +13,7 @@
       "source": "code-kit",
       "from": "src/ts/pure",
       "modules": [
+        "data-url",
         "fence-body",
         "text-clip",
         "backend-probe",
@@ -114,6 +115,7 @@
       "source": "code-kit",
       "from": "src/ts/web",
       "modules": [
+        "regex-probe-worker",
         "clipboard",
         "remote-resources",
         "link-guard",

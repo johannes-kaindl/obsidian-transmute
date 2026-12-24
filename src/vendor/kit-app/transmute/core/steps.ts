@@ -1,11 +1,11 @@
-// vendored from obsidian-kit@0.164.4, src/apps/transmute/core/steps.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.165.0, src/apps/transmute/core/steps.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Schritte des Nachschaerf-Workflows als reine Funktionen auf den Runden (`Rounds<Version>`): Regel erzeugen und nachschaerfen (eine Rueckfrage bei ungueltiger Antwort), Handregel, Risiko-Quittung,
 // Haken, Diagnose und deren Reparaturvorschlag. Der Halter des Auftrags-Fensters traegt die Runden selbst; `TransmuteSession` (`./session`, Befehle am CLI) ist die duenne Huelle darueber.
 //
 // Notiztext, der zum Modell geht, ist die **Modellfassung** (`modelText`, offene Aenderungsmarken in abgelehnter Form, code-kit `pure/machine-read`); Treffer, Pruefen und Schreiben rechnen am rohen `text`.
 // Fehlt `modelText`, gilt `text`.
 import { sameMatches } from "./anchor";
-import { growthProbe, isGuarded, lineCap, MODEL_FLAGS, type PatternRule, type RunCheck } from "./model-run";
+import { growthCheck, isGuarded, lineCap, MODEL_FLAGS, type GrowthCheck, type PatternRule, type RunCheck } from "./model-run";
 import { askUntilValid } from "../../../kit/answer-retry";
 import { activeRound, pushRound, refineBase, EMPTY_ROUNDS, type Rounds } from "../../../kit/rounds";
 import { buildDiagnosePrompt, buildInitialPrompt, buildRefinePrompt, RETRY_INSTRUCTION, sampleForPrompt } from "./llm/prompt";
@@ -41,6 +41,8 @@ export type StepDeps = {
   newTurnId(): string;
   /** Probelauf im Worker fuer Muster vom Modell (`runsInTime`); ohne ihn entfaellt er. */
   inTime?: RunCheck;
+  /** Wachstumsprobe; ohne Angabe im Worker (`growthCheck`). */
+  growth?: GrowthCheck;
 };
 
 export type StepOptions = {
@@ -52,7 +54,6 @@ export type StepOptions = {
   budgetMs: number;
   maxHits: number;
   /** Liess sich kein Worker starten? Dann gilt der Zeilendeckel auch fuer mehrzeilige Muster. */
-  noWorker?: () => boolean;
   /** Ist dieses Muster auf genau diesem Text im Worker fertig geworden? Fehlt es (Befehle am CLI, die selbst proben), rechnet `runPattern` direkt. */
   proven?: (rule: PatternRule, text: string) => boolean;
 };
@@ -78,6 +79,7 @@ export function versionAt(versions: readonly Version[], index: number): Version 
 }
 
 function problemToError(problem: RuleProblem): { messageKey: string; args: string[] } {
+  if (problem.kind === "unchecked") return { messageKey: "error.unchecked", args: [] };
   switch (problem.kind) {
     case "syntax":
       return { messageKey: "error.syntax", args: [problem.message] };
@@ -96,7 +98,7 @@ function problemToError(problem: RuleProblem): { messageKey: string; args: strin
 }
 
 const evalOptions = (deps: Pick<StepDeps, "now">, options: StepOptions, guarded: boolean, rule: PatternRule): EvalOptions =>
-  ({ budgetMs: options.budgetMs, maxHits: options.maxHits, now: () => deps.now(), ...lineCap(guarded, rule, options.noWorker?.() === true) });
+  ({ budgetMs: options.budgetMs, maxHits: options.maxHits, now: () => deps.now(), ...lineCap(guarded, rule) });
 
 /** Die aktive Runde durch `next` ersetzen. */
 const replaceAt = (rounds: Rounds<Version>, index: number, next: Version): Rounds<Version> => ({ rounds: rounds.rounds.map((v, i) => (i === index ? next : v)), active: rounds.active });
@@ -115,15 +117,11 @@ export function manualRounds(deps: Pick<StepDeps, "newTurnId">): Rounds<Version>
 
 /**
  * Die einzige Stelle, durch die ein Muster einer Runde auf den Fensterfaden geht. Eines, fuer das niemand buergt, nur auf einem Text, auf dem es im Worker fertig wurde
- * (`options.proven`); sonst `null`: keine Treffer. Ohne Worker tragen Wachstumsprobe (hier, auch nach jeder Aenderung) und Zeilendeckel.
+ * (`options.proven`); sonst `null`: keine Treffer. Wachstumsprobe und Probelauf faehrt der Halter im Worker, nie diese Stelle.
  */
 function runPattern(rule: RuleDraft, guarded: boolean, allowRisky: boolean, text: string, deps: Pick<StepDeps, "now">, options: StepOptions): EvalResult | null {
-  const unproven = guarded && rule.regex !== "" && options.noWorker?.() !== true && options.proven !== undefined && compileRule(rule, { allowRisky }).ok && !options.proven(rule, text);
+  const unproven = guarded && rule.regex !== "" && options.proven !== undefined && compileRule(rule, { allowRisky }).ok && !options.proven(rule, text);
   if (unproven) return null;
-  if (guarded && options.noWorker?.() === true && compileRule(rule, { allowRisky }).ok) {
-    const growth = growthProbe(rule);
-    if (!growth.ok) return { kind: "too-slow", ms: growth.ms, sampleChars: growth.sampleChars, longestLine: growth.longestLine };
-  }
   return evaluate(rule, text, allowRisky, evalOptions(deps, options, guarded, rule));
 }
 
@@ -133,13 +131,17 @@ export const tooSlowVersion = (version: Version, probe: { ms: number; sampleChar
   problem: { kind: "too-slow", ms: probe.ms, sampleChars: probe.sampleChars, longestLine: probe.longestLine },
 });
 
-/** Ein gespeichertes Muster als neue Handrunde hinter die vorhandenen (Verlauf bleibt) und gegen den Text gerechnet, wie jede Handbearbeitung. */
+/** Die Runde als „nicht pruefbar“ (kein Worker): abgelehnt wie „zu langsam“. */
+export const uncheckedVersion = (version: Version): Version => ({ ...version, riskAccepted: null, hits: [], selected: [], timedOutAtLine: null, problem: { kind: "unchecked" } });
+
+/** Ein gespeichertes Muster als neue Handrunde hinter die vorhandenen (Verlauf bleibt). Gerechnet wird erst nach den Proben im Worker: die Runde steht wartend da. */
 export function presetRounds(rounds: Rounds<Version>, patch: Partial<RuleDraft>, text: string, deps: Pick<StepDeps, "now" | "newTurnId">, options: StepOptions): Rounds<Version> {
   const rule: RuleDraft = { regex: "", flags: "", replacement: "", explanation: "", ...patch };
   // Die Bibliothek kann Muster tragen, die nie eine Probe gesehen haben (in den Einstellungen getippt, per Sync gekommen). Riskante gehen ihren Weg ueber die Quittung.
   const version: Version = { ...emptyVersion("manual", rule, deps.newTurnId()), guarded: true };
-  const growth = compileRule(rule).ok ? growthProbe(rule) : null;
-  return pushRound(rounds, growth !== null && !growth.ok ? tooSlowVersion(version, growth) : evaluateVersion(version, text, deps, options));
+  // Was nicht kompiliert oder riskant ist, laeuft nicht: es bekommt gleich sein Problem.
+  const waits = rule.regex !== "" && compileRule(rule).ok;
+  return pushRound(rounds, waits ? { ...version, pending: true } : evaluateVersion(version, text, deps, options));
 }
 
 /**
@@ -191,17 +193,15 @@ export function editRounds(rounds: Rounds<Version>, patch: Partial<RuleDraft>, t
  *
  * Vor der echten Ausfuehrung laeuft ein Kanarienvogel: dasselbe Muster auf einem kurzen
  * Ausschnitt, mit Zeitmessung. Ein laufender Match auf dem Fensterfaden ist nicht abbrechbar;
- * fuer Muster, fuer die niemand buergt, probt der Aufrufer zusaetzlich im Worker (`runsInTime`).
+ * fuer Muster, fuer die niemand buergt, probt der Aufrufer zusaetzlich im Worker (`growthCheck`, `runsInTime`): die Probe auf 20 Zeichen sieht polynomielle nicht.
  */
 export function acceptRiskRounds(rounds: Rounds<Version>, text: string, deps: Pick<StepDeps, "now">, options: StepOptions): Rounds<Version> {
   const active = activeRound(rounds);
   if (active === null) return rounds;
   const probe = probeRisky(active.rule, text, { now: () => deps.now(), budgetMs: PROBE_BUDGET_MS });
-  // Die Probe auf 20 Zeichen sieht polynomielle Muster nicht; die Wachstumsprobe tut es. Nur fuer Muster, fuer die niemand buergt: ein selbst getipptes quittiert der Mensch.
-  const growth = probe.ok && isGuarded(active) ? growthProbe(active.rule) : probe;
-  if (!growth.ok) {
+  if (!probe.ok) {
     // Die Quittung wird NICHT gesetzt: sonst liefe das Muster beim naechsten Tastendruck ungebremst.
-    const problem: RuleProblem = { kind: "too-slow", ms: growth.ms, sampleChars: growth.sampleChars, longestLine: growth.longestLine };
+    const problem: RuleProblem = { kind: "too-slow", ms: probe.ms, sampleChars: probe.sampleChars, longestLine: probe.longestLine };
     return replaceAt(rounds, rounds.active, { ...active, riskAccepted: null, hits: [], selected: [], problem });
   }
   return replaceAt(rounds, rounds.active, evaluateVersion({ ...active, riskAccepted: active.rule.regex }, text, deps, options));
@@ -370,7 +370,8 @@ async function ask(messages: ChatMessage[], turnId: string, deps: StepDeps): Pro
   if (!MODEL_FLAGS.test(parsed.draft.flags)) {
     return { ok: false, messageKey: "error.flags", args: [parsed.draft.flags], raw: res.content, problem: `only the flags i, m, s and u are allowed, not ${parsed.draft.flags}`, retry: true };
   }
-  const growth = growthProbe(parsed.draft);
+  const growth = await (deps.growth ?? growthCheck)(parsed.draft);
+  if (growth === "no-worker") return { ok: false, messageKey: "error.unchecked", args: [], raw: res.content, problem: "the pattern could not be checked", retry: false };
   if (!growth.ok) {
     return {
       ok: false,
@@ -422,7 +423,8 @@ export async function diagnoseVersion(version: Version, input: StepInput, deps: 
 
 async function fixRuns(fix: RuleDraft, text: string, deps: StepDeps, options: StepOptions): Promise<boolean> {
   if (!compileRule(fix).ok) return true;
-  return growthProbe(fix).ok && (deps.inTime === undefined || (await deps.inTime(fix, text, options.budgetMs)) !== false);
+  const growth = await (deps.growth ?? growthCheck)(fix);
+  return growth !== "no-worker" && growth.ok && (deps.inTime === undefined || (await deps.inTime(fix, text, options.budgetMs)) !== false);
 }
 
 /** Die Diagnose an die Runde `index` haengen. */

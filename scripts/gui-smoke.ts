@@ -139,7 +139,7 @@ const ABSCHNITTE: Record<string, readonly string[]> = {
     "T1 Hub-Leiste: drei Tabs, Icons gerendert, Arbeitsbereich aktiv",
     "T2 Bibliothek listet die gespeicherte Regel mit Ausfuehren-Knopf",
     "T3 Ausfuehren wechselt in den Arbeitsbereich und setzt die Regel",
-    "W1 Blob-Worker startet im Renderer (ohne ihn greift die Regex-Absicherung nur grob)",
+    "W1 Blob-Worker startet im Renderer (ohne ihn lehnt die Absicherung ungeprüfte Muster ab)",
   ],
   Abbruch: ["Renderer atmet waehrend des Laufs", "Abbrechen beendet den Lauf"],
   Setter: [
@@ -2983,7 +2983,7 @@ async function abschnittHub(cdp: Cdp): Promise<void> {
       } catch (e) { fertig("Ausnahme: " + e.message); }
     });
   `);
-  record("W1 Blob-Worker startet im Renderer (ohne ihn greift die Regex-Absicherung nur grob)", worker === "da", `Antwort: ${worker}`);
+  record("W1 Blob-Worker startet im Renderer (ohne ihn lehnt die Absicherung ungeprüfte Muster ab)", worker === "da", `Antwort: ${worker}`);
   const vorher = await cdp.evaluate<unknown>(`return app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}].settings.presets;`);
   try {
     // Eine stehende Meldung eines frueheren Abschnitts (Fenster: „the result is ready“) liegt ueber der Tab-Leiste und faengt den Klick ab (Welle 46: T2 und T3 rot).

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.4, src/obsidian/snapshot-browser.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.165.0, src/obsidian/snapshot-browser.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // „Stände dieser Datei“ (Welle 42, K-A, Design Runde A, F2 und F3): jedes schreibende Plugin zeigt die Stände, die es selbst gesichert hat, und holt sie ohne Dateimanager zurück.
 //
 // - **Liste:** die Stände je Datei (`listFileSnapshots`) als `version-list` im Modus `action` mit den Gruppen Heute / Tage / Wochen / Monate, darunter die Läufe aus `listRuns`, die den Pfad berühren (`runTouches`).
@@ -16,7 +16,7 @@ import { errorMessage } from "../kit/error-message";
 import { type GfsCalendar, type GfsPolicy, localCalendar } from "../kit/rotation";
 import { diffWords, wordDiffSegments, type DiffSegment } from "../kit/word-diff";
 import { bytesEqual } from "../kit/bytes-equal";
-import { type FileStand, listFileSnapshots, readCurrentBytes, readCurrentText, readFileSnapshot, readFileSnapshotBytes, restoreFileSnapshot, type RestoreFileResult } from "./file-snapshot";
+import { type FileStand, followSnapshotRenames, listFileSnapshots, readCurrentBytes, readCurrentText, readFileSnapshot, readFileSnapshotBytes, restoreFileSnapshot, type RestoreFileResult } from "./file-snapshot";
 import { plainNoteText, sameNoteText } from "../kit/note-edit";
 import { renderRedline } from "./redline";
 import { restoreRunInteractive, type RunRestoreInteractiveOptions } from "./run-restore-modal";
@@ -319,8 +319,9 @@ export function openSnapshotBrowser(app: App, o: SnapshotBrowserOptions): void {
   new SnapshotBrowserModal(app, o).open();
 }
 
-/** Befehl „Stände dieser Datei“ für die aktive Datei; ohne aktive Datei nicht verfügbar. */
+/** Befehl „Stände dieser Datei“ für die aktive Datei; ohne aktive Datei nicht verfügbar. Die Stände ziehen beim Umbenennen mit (`followSnapshotRenames`). */
 export function addSnapshotBrowserCommand(plugin: Plugin, o: Omit<SnapshotBrowserOptions, "path">): void {
+  followSnapshotRenames(plugin, o.pluginId);
   plugin.addCommand({
     id: "file-versions",
     name: resolveSnapshotBrowserStrings(o.strings).command,
