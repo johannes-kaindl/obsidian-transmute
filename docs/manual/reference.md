@@ -142,7 +142,7 @@ The plugin's interface is bilingual. **English is the canonical language; German
 
 ## Multi-line execution
 
-Most generated patterns run **line by line** against the scope text, which is what makes the [time budget](#settings) meaningful (execution is checked between lines). A pattern is instead run **once against the full text** — with no time budget, since there is no discrete step to check between — when either:
+Most generated patterns run **line by line** against the scope text, which is what makes the [time budget](#settings) meaningful (execution is checked between lines). A pattern is instead run **once against the full text** — after the background check, with no time budget in the window, since there is no discrete step to check between — when either:
 
 - its `flags` include `s` or `m`, or
 - its `regex` source contains a literal `\n`.

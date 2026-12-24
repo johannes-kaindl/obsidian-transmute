@@ -41,7 +41,7 @@ Each entry starts with the message you see, exactly as the plugin shows it (Engl
 
 **Cause:** The pattern is valid but matches nothing.
 
-**Fix:** Press **Why doesn't this match?**. Transmute re-runs the pattern with one condition relaxed at a time and tells you which one made the difference, with line numbers. Or refine the instruction.
+**Fix:** Press **Why doesn't this match?**. The model explains the miss and may offer a correction. Or refine the instruction.
 
 ## The generated pattern is not valid: …
 

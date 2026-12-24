@@ -28,9 +28,9 @@ That stack belongs to one open editor and does not last. So Transmute also saves
 
 ## How the guard works
 
-A `String.prototype.replace` call that starts backtracking catastrophically on the main thread cannot be interrupted from the outside; by the time you know it is a problem, the UI is already frozen. A pattern you did not type yourself (from the model, a suggested fix, the library or the history) therefore runs on your text in a background worker first, with the time budget as its deadline. Only when it finishes there does it run in the window. Patterns you type or change yourself do not take this step.
+A `String.prototype.replace` call that starts backtracking catastrophically on the main thread cannot be interrupted from the outside; by the time you know it is a problem, the UI is already frozen. Every pattern — from the model, a suggested fix, the library, the history or typed by you — therefore runs in a background worker first: a growth test on long lines, then a run on your text with the time budget as its deadline. Only when it finishes there does it run in the window. While you type, the check starts after a short pause, and new input discards the one in progress.
 
-If no background worker can be started on your device, Transmute says so and relies on a growth test and a limit of 4000 characters per line instead.
+If no background worker can be started on your device, the pattern cannot be checked and is not run. Line-by-line patterns also stop at a line longer than 4000 characters.
 
 Two further layers run before and around that:
 

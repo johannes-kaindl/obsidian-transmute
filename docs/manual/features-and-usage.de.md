@@ -25,7 +25,7 @@ Alle Funktionen von Transmute im Einzelnen und der ganze Weg durch das Panel von
 
 <img src="https://raw.githubusercontent.com/johannes-kaindl/obsidian-transmute/main/docs/images/rule-editor.png" width="512" alt="Muster, Ersetzung und Flags als editierbare Felder, darunter der aufgeklappte Regex-Spickzettel">
 
-- **Ein außer Kontrolle geratenes Muster kann den Editor nicht blockieren.** Jedes erzeugte Muster wird von einer statischen Heuristik geprüft (verschachtelte Quantoren, quantifizierte Alternation, unbegrenzte Rückreferenzen) — **bevor** es überhaupt läuft; die Ausführung selbst ist zusätzlich durch ein Zeitbudget pro Zeile begrenzt.
+- **Ein außer Kontrolle geratenes Muster wird abgefangen, bevor es läuft.** Jedes Muster wird von einer statischen Heuristik geprüft (verschachtelte Quantoren, quantifizierte Alternation, unbegrenzte Rückreferenzen) und dann, auch ein getipptes, in einem Hintergrund-Worker (Wachstum auf langen Zeilen, dann dein Text innerhalb des Zeitbudgets). Lässt sich kein Worker starten, läuft es nicht.
 - **Tolerant gegenüber unsauberer Modell-Ausgabe.** Die Antwort des Modells wird nachsichtig geparst — Code-Fences werden entfernt, das erste balancierte JSON-Objekt wird extrahiert — und bei einem Parse- oder Validierungsfehler geht genau ein Retry mit dem konkreten Fehler zurück ans Modell, bevor eine klare Fehlermeldung erscheint.
 - **Zweisprachige Oberfläche.** Englisch ist kanonisch; die Oberfläche folgt Obsidians Spracheinstellung und liefert eine vollständige deutsche Übersetzung.
 
