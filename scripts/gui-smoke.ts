@@ -147,6 +147,7 @@ const ABSCHNITTE: Record<string, readonly string[]> = {
     "WP3 Ohne Worker: Muster aus der Bibliothek abgelehnt mit „liess sich nicht pruefen“, nichts laeuft, keine Datei geaendert",
     "WP4 Getipptes Muster mit zu starkem Wachstum auf 3000 Zeichen: abgelehnt mit Grund, Hauptfaden steht unter 100 ms, keine Datei geaendert",
     "WP5 Getipptes harmloses Muster zeigt Treffer, beim Tippen steht der Hauptfaden nie 100 ms",
+    "WP6 Getipptes harmloses Muster hinter einer Zeile von 5000 Zeichen: beide Treffer, nichts abgeschnitten",
   ],
   Abbruch: ["Renderer atmet waehrend des Laufs", "Abbrechen beendet den Lauf"],
   Setter: [
@@ -3164,6 +3165,8 @@ const WP_GETIPPT_BOESE = "(.*),(.*),(.*);";
 const WP_GETIPPT_HARMLOS = "(c+)(d+)x";
 /** Ein Absatz mit 3000 Zeichen, voller Kommas und ohne Semikolon: der schlechteste Fall fuer das Muster oben. */
 const WP_ABSATZ = `${"eins, zwei, drei, ".repeat(200).slice(0, 3000)}\n`;
+/** Ein Treffer vor und einer hinter einer Zeile von 5000 Zeichen. */
+const WP_LANG = `Probe cdx.\n${"a".repeat(5000)} ccddx\n`;
 const WP_UNGEPRUEFT = /no background worker could be started to check it|kein Hintergrundprozess starten, der es prüft/;
 
 /** Laengste Luecke zwischen zwei Takten eines 5-ms-Zeitgebers auf dem Hauptfaden. */
@@ -3252,7 +3255,7 @@ async function regelTippen(cdp: Cdp, regex: string): Promise<{ stand: WpStand | 
 }
 
 async function abschnittWachstum(cdp: Cdp): Promise<void> {
-  const [WP1, WP2, WP3, WP4, WP5] = ABSCHNITTE.Wachstum as [string, string, string, string, string];
+  const [WP1, WP2, WP3, WP4, WP5, WP6] = ABSCHNITTE.Wachstum as [string, string, string, string, string, string];
   const pfad = `${SMOKE_DIR}/notiz-wachstum.md`;
   const schreiben = (text: string = WP_TEXT): Promise<unknown> => cdp.evaluate(`
     const p = ${JSON.stringify(pfad)}, body = ${JSON.stringify(text)};
@@ -3314,6 +3317,12 @@ async function abschnittWachstum(cdp: Cdp): Promise<void> {
     if (geeicht < 250) unmeasured(WP5, `Stillstandsmessung sieht einen 300-ms-Block nur als ${geeicht} ms`);
     else record(WP5, leicht.stand?.problem === null && leicht.stand.treffer === 2 && leicht.stillstand < WP_STILLSTAND_MS,
       `${wpBeschreibung(leicht.stand)}; Treffer ${leicht.dauer} ms nach dem letzten Anschlag; laengster Stillstand ${leicht.stillstand} ms`);
+
+    await schreiben(WP_LANG);
+    await dateiOeffnen(cdp, pfad);
+    const lang = await regelTippen(cdp, WP_GETIPPT_HARMLOS);
+    const abgeschnitten = await count(cdp, ".transmute-warning");
+    record(WP6, lang.stand?.problem === null && lang.stand.treffer === 2 && abgeschnitten === 0, `${wpBeschreibung(lang.stand)}; Warnzeilen ${abgeschnitten}`);
   } finally {
     await setPluginSetting(cdp, PLUGIN_ID, "presets", vorher);
     await click(cdp, ".okit-hub-tab[data-tab='work']");
