@@ -136,9 +136,10 @@ const ABSCHNITTE: Record<string, readonly string[]> = {
     "LF3 Link Gesicherte Laeufe im Vault-Bereich oeffnet die Liste, das Zurueckholen des letzten Laufs nimmt Ergebnis und Rueckgaengig aus dem Panel",
   ],
   Hub: [
-    "T1 Hub-Leiste: zwei Tabs, Icons gerendert, Arbeitsbereich aktiv",
+    "T1 Hub-Leiste: drei Tabs, Icons gerendert, Arbeitsbereich aktiv",
     "T2 Bibliothek listet die gespeicherte Regel mit Ausfuehren-Knopf",
     "T3 Ausfuehren wechselt in den Arbeitsbereich und setzt die Regel",
+    "W1 Blob-Worker startet im Renderer (ohne ihn greift die Regex-Absicherung nur grob)",
   ],
   Abbruch: ["Renderer atmet waehrend des Laufs", "Abbrechen beendet den Lauf"],
   Setter: [
@@ -2955,6 +2956,19 @@ async function abschnittHub(cdp: Cdp): Promise<void> {
     return true;
   `);
   await dateiOeffnen(cdp, pfad);
+  const worker = await cdp.evaluate<string>(`
+    return await new Promise((fertig) => {
+      try {
+        const url = URL.createObjectURL(new Blob(["postMessage('da')"], { type: "text/javascript" }));
+        const w = new Worker(url);
+        const ende = (t) => { w.terminate(); URL.revokeObjectURL(url); fertig(t); };
+        w.onmessage = (e) => ende(e.data);
+        w.onerror = (e) => ende("Fehler: " + e.message);
+        setTimeout(() => ende("keine Antwort"), 3000);
+      } catch (e) { fertig("Ausnahme: " + e.message); }
+    });
+  `);
+  record("W1 Blob-Worker startet im Renderer (ohne ihn greift die Regex-Absicherung nur grob)", worker === "da", `Antwort: ${worker}`);
   const vorher = await cdp.evaluate<unknown>(`return app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}].settings.presets;`);
   try {
     // Eine stehende Meldung eines frueheren Abschnitts (Fenster: „the result is ready“) liegt ueber der Tab-Leiste und faengt den Klick ab (Welle 46: T2 und T3 rot).
@@ -2993,7 +3007,7 @@ async function abschnittHub(cdp: Cdp): Promise<void> {
     `);
     record(
       "T2 Bibliothek listet die gespeicherte Regel mit Ausfuehren-Knopf",
-      zeilen.aktiv === "library" && zeilen.sichtbar && zeilen.name === "Smoke-Regel" && zeilen.muster === `/${ALT}/g` && zeilen.ersatz.includes(NEU) && zeilen.knoepfe === 1,
+      zeilen.aktiv === "library" && zeilen.sichtbar && zeilen.name === "Smoke-Regel" && zeilen.muster === `/${ALT}/g` && zeilen.ersatz.includes(NEU.replace(/ /g, "␣")) && zeilen.knoepfe === 1,
       `aktiv ${zeilen.aktiv}, sichtbar ${zeilen.sichtbar}, „${zeilen.name}“ ${zeilen.muster}, Ersetzung „${zeilen.ersatz}“, ${zeilen.knoepfe} Knopf`,
     );
 
