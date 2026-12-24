@@ -148,6 +148,7 @@ const ABSCHNITTE: Record<string, readonly string[]> = {
     "WP4 Getipptes Muster mit zu starkem Wachstum auf 3000 Zeichen: abgelehnt mit Grund, Hauptfaden steht unter 100 ms, keine Datei geaendert",
     "WP5 Getipptes harmloses Muster zeigt Treffer, beim Tippen steht der Hauptfaden nie 100 ms",
     "WP6 Getipptes harmloses Muster hinter einer Zeile von 5000 Zeichen: beide Treffer, nichts abgeschnitten",
+    "WP7 „Warum trifft das nicht?“ misst im Worker: Gross-/Kleinschreibung mit richtiger Zeile im Fenster und in der Anfrage an das Modell",
   ],
   Abbruch: ["Renderer atmet waehrend des Laufs", "Abbrechen beendet den Lauf"],
   Setter: [
@@ -3167,6 +3168,8 @@ const WP_GETIPPT_HARMLOS = "(c+)(d+)x";
 const WP_ABSATZ = `${"eins, zwei, drei, ".repeat(200).slice(0, 3000)}\n`;
 /** Ein Treffer vor und einer hinter einer Zeile von 5000 Zeichen. */
 const WP_LANG = `Probe cdx.\n${"a".repeat(5000)} ccddx\n`;
+/** Nur die Schreibweise steht dem Treffer im Weg, in Zeile 2. */
+const WP_GROSS = "Erste Zeile.\nHier steht WEGE gross.\n";
 const WP_UNGEPRUEFT = /no background worker could be started to check it|kein Hintergrundprozess starten, der es prüft/;
 
 /** Laengste Luecke zwischen zwei Takten eines 5-ms-Zeitgebers auf dem Hauptfaden. */
@@ -3254,8 +3257,46 @@ async function regelTippen(cdp: Cdp, regex: string): Promise<{ stand: WpStand | 
   return { stand: stand ?? null, stillstand: await stillstandStoppen(cdp), dauer };
 }
 
+/** Ein getipptes Muster ohne Treffer diagnostizieren lassen: Befund im Fenster und in der Anfrage an den LLM-Stub. */
+async function diagnosePruefen(cdp: Cdp, pfad: string, schreiben: (text: string) => Promise<unknown>, name: string): Promise<void> {
+  const MODELL = "stub-modell";
+  const stub = await startLlmStub({ models: [MODELL], antwort: () => ({ text: "Es liegt an der Schreibweise.", model: MODELL }) });
+  const vor = await cdp.evaluate<unknown>(`return app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}].settings.endpoints;`);
+  try {
+    await cdp.evaluate(`
+      const p = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}];
+      p.settings.endpoints = [{ url: ${JSON.stringify(stub.url)}, model: ${JSON.stringify(MODELL)} }];
+      await p.saveSettings();
+      p.llm.invalidate();
+      await p.llm.resolve({ force: true });
+      return true;
+    `);
+    await schreiben(WP_GROSS);
+    await dateiOeffnen(cdp, pfad);
+    const getippt = await regelTippen(cdp, "wege");
+    if (!(await click(cdp, ".transmute-why"))) throw new Vorbedingung("Knopf „Warum trifft das nicht?“ nicht gefunden");
+    const zeile = await pollUntil<string>(cdp, `
+      return [...document.querySelectorAll(".transmute-finding")].map((e) => e.textContent).find((t) => /upper- and lowercase|Groß- und Kleinschreibung/.test(t)) ?? null;
+    `, 20_000, 200);
+    const anfrage = stub.letzte("chat")?.body ?? "";
+    const imFenster = /(Line|Zeile) 2\b/.test(zeile ?? "");
+    const inAnfrage = /lowercase are ignored.{0,12}in line 2\./.test(anfrage);
+    record(name, getippt.stand?.treffer === 0 && getippt.stand.problem === null && imFenster && inAnfrage,
+      `${wpBeschreibung(getippt.stand)}; Befund „${zeile ?? "(keiner)"}“; Anfrage nennt ihn=${inAnfrage}`);
+  } finally {
+    await stub.stop().catch(() => undefined);
+    await cdp.evaluate(`
+      const p = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}];
+      p.settings.endpoints = ${JSON.stringify(vor)};
+      await p.saveSettings();
+      p.llm.invalidate();
+      return true;
+    `);
+  }
+}
+
 async function abschnittWachstum(cdp: Cdp): Promise<void> {
-  const [WP1, WP2, WP3, WP4, WP5, WP6] = ABSCHNITTE.Wachstum as [string, string, string, string, string, string];
+  const [WP1, WP2, WP3, WP4, WP5, WP6, WP7] = ABSCHNITTE.Wachstum as [string, string, string, string, string, string, string];
   const pfad = `${SMOKE_DIR}/notiz-wachstum.md`;
   const schreiben = (text: string = WP_TEXT): Promise<unknown> => cdp.evaluate(`
     const p = ${JSON.stringify(pfad)}, body = ${JSON.stringify(text)};
@@ -3323,6 +3364,8 @@ async function abschnittWachstum(cdp: Cdp): Promise<void> {
     const lang = await regelTippen(cdp, WP_GETIPPT_HARMLOS);
     const abgeschnitten = await count(cdp, ".transmute-warning");
     record(WP6, lang.stand?.problem === null && lang.stand.treffer === 2 && abgeschnitten === 0, `${wpBeschreibung(lang.stand)}; Warnzeilen ${abgeschnitten}`);
+
+    await diagnosePruefen(cdp, pfad, schreiben, WP7);
   } finally {
     await setPluginSetting(cdp, PLUGIN_ID, "presets", vorher);
     await click(cdp, ".okit-hub-tab[data-tab='work']");
