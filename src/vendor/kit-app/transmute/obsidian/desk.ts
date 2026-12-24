@@ -40,7 +40,7 @@ import {
   acceptRiskRounds, applyFixRounds, canDiagnose, diagnoseVersion, editRounds, evaluateVersion, generateRule, manualRounds, presetRounds, refineRule, revalidateVersion,
   selectAllRound, settleDiagnosis, toggleRound, tooSlowVersion, uncheckedVersion, versionAt, type CompleteFeature, type StepDeps, type StepOptions,
 } from "../core/steps";
-import { growthCheck, isGuarded, lineCap, problemText, runsInTime, slowNotes, type GrowthCheck, type PatternRule, type RunCheck } from "../core/model-run";
+import { growthCheck, lineCap, problemText, runsInTime, slowNotes, type GrowthCheck, type PatternRule, type RunCheck } from "../core/model-run";
 import { createPromptHistory, type PromptHistory, type PromptHistoryEntry } from "../../../kit-obsidian/prompt-history";
 import type { ChatMessage, RuleDraft, Version } from "../core/types";
 import { applyHitsToText } from "../../../kit/hit-apply";
@@ -153,6 +153,8 @@ export class TransmuteDesk {
   /** Muster und Texte, auf denen der Worker fertig wurde (die letzten). */
   private proofs: { regex: string; flags: string; text: string }[] = [];
   private settling: Promise<void> | null = null;
+  /** Verwirft die laufende Probe: eine neue Eingabe wartet nicht auf die alte, deren Ergebnis zaehlt nicht mehr. */
+  private supersede: (() => void) | null = null;
   /** Setzt die Sitzung ueber das `ctx` der Regel-Felder: das Ergebnis einer Probe, die das Tippen angestossen hat, zeichnet sie sonst neu, und das Feld verliert Fokus und Tasten. */
   private fieldSet: ((s: RuleSession) => void) | null = null;
   private destroyed = false;
@@ -236,7 +238,7 @@ export class TransmuteDesk {
     const rule = ruleOf(entry);
     const s = rule === null ? null : this.bound();
     if (rule === null || s === null || s.pin === null) return null;
-    const version: Version = { instruction: entry.instruction, rule, hits: [], selected: [], timedOutAtLine: null, source: "model", guarded: true, pending: true, riskAccepted: null, problem: null, reasoning: null, truncated: false, diagnosis: null, turnId: this.o.newTurnId() };
+    const version: Version = { instruction: entry.instruction, rule, hits: [], selected: [], timedOutAtLine: null, source: "model", pending: true, riskAccepted: null, problem: null, reasoning: null, truncated: false, diagnosis: null, turnId: this.o.newTurnId() };
     void this.settle();
     return version;
   }
@@ -247,7 +249,7 @@ export class TransmuteDesk {
     return this.proofs.some((p) => p.text === text && p.regex === rule.regex && p.flags === rule.flags);
   }
 
-  /** Probt und merkt sich den Erfolg: nur damit rechnet `steps` ein fremdes Muster. */
+  /** Probt und merkt sich den Erfolg: nur damit rechnet `steps` ein Muster. */
   private readonly probe: RunCheck = async (rule, text, timeoutMs) => {
     const out = await this.inTime(rule, text, timeoutMs);
     if (out !== false && !this.proven(rule, text)) this.proofs = [...this.proofs.slice(-15), { regex: rule.regex, flags: rule.flags, text }];
@@ -260,8 +262,9 @@ export class TransmuteDesk {
   }
 
   /** Die Proben im Worker: erst Wachstum, dann der gemerkte Text. `null`: das Muster darf laufen; sonst, was aus der Runde wird. */
-  private async refusal(rule: PatternRule, text: string): Promise<((version: Version) => Version) | null> {
+  private async refusal(rule: PatternRule, text: string, stale: () => boolean): Promise<((version: Version) => Version) | null> {
     const growth = await this.growth(rule);
+    if (stale()) return null;
     if (growth === "no-worker") return uncheckedVersion;
     if (!growth.ok) return (v) => tooSlowVersion(v, growth);
     if (await this.fits(rule, text)) return null;
@@ -297,7 +300,11 @@ export class TransmuteDesk {
         continue;
       }
       const text = s.pin.text;
-      const refuse = this.proven(waiting.rule, text) ? null : await this.refusal(waiting.rule, text);
+      let stale = false;
+      const superseded = new Promise<"stale">((done) => { this.supersede = () => { stale = true; done("stale"); }; });
+      const refuse = this.proven(waiting.rule, text) ? null : await Promise.race([this.refusal(waiting.rule, text, () => stale), superseded]);
+      this.supersede = null;
+      if (refuse === "stale") continue;
       // Waehrend der Probe koennen Text, Regel oder ein Lauf dazugekommen sein: dann von vorn.
       const now = this.session();
       const index = now.rounds.rounds.findIndex((v) => v.turnId === waiting.turnId && v.pending === true);
@@ -362,7 +369,7 @@ export class TransmuteDesk {
 
   private evalOptions(version: Version | null = this.activeVersion()): EvalOptions {
     const o = this.stepOptions();
-    return { budgetMs: o.budgetMs, maxHits: o.maxHits, now: () => Date.now(), ...(version === null ? {} : lineCap(isGuarded(version), version.rule)) };
+    return { budgetMs: o.budgetMs, maxHits: o.maxHits, now: () => Date.now(), ...(version === null ? {} : lineCap(version.rule)) };
   }
 
   /** Was Rahmen und Schreibwege vom Plugin brauchen. */
@@ -469,7 +476,7 @@ export class TransmuteDesk {
     };
   }
 
-  /** Die Runden am neuen Text. Ein fremdes Muster steht danach wartend da, bis der Worker es auf diesem Text geschafft hat. */
+  /** Die Runden am neuen Text. Ein Muster steht danach wartend da, bis der Worker es auf diesem Text geschafft hat. */
   private repinned(rounds: Rounds<Version>, text: string): Rounds<Version> {
     return { rounds: rounds.rounds.map((v) => (v.problem?.kind === "too-slow" || v.pending === true ? v : evaluateVersion(v, text, this.clock(), this.stepOptions()))), active: rounds.active };
   }
@@ -558,6 +565,9 @@ export class TransmuteDesk {
     if (s.pin === null) return s;
     const rounds = editRounds(s.rounds, patch, s.pin.text, this.clock(), this.stepOptions());
     if (rounds === s.rounds) return s;
+    const before = activeRound(s.rounds)?.rule;
+    const after = activeRound(rounds)?.rule;
+    if (before?.regex !== after?.regex || before?.flags !== after?.flags) this.supersede?.();
     if (rounds.rounds.some((v) => v.pending === true)) void this.settle();
     return { ...s, rounds };
   }
@@ -569,7 +579,7 @@ export class TransmuteDesk {
     if (rounds !== s.rounds) this.panelHost.setSession({ ...s, rounds });
   }
 
-  /** „Trotzdem ausführen“: ein fremdes Muster wartet danach auf die Probe im Worker. */
+  /** „Trotzdem ausführen“: das Muster wartet danach auf die Probe im Worker. */
   async acceptRisk(): Promise<void> {
     this.step((r, text) => acceptRiskRounds(r, text, this.clock(), this.stepOptions()));
     await this.settle();
@@ -844,14 +854,14 @@ export class TransmuteDesk {
       this.setRun(runStarted(this.vaultPaths.length));
       const read = makeReader(this.app);
       const seen = new Map<string, string>();
-      // Modellmuster laufen erst auf dem Fensterfaden, wenn sie im Worker fertig geworden sind; die uebrigen Notizen stehen als unvollstaendig da.
-      const slow = !isGuarded(version) ? new Set<string>() : await slowNotes(version.rule, this.vaultPaths, read, this.inTime, this.o.settings().budgetMs, call.signal, seen);
+      // Muster laufen erst auf dem Fensterfaden, wenn sie im Worker fertig geworden sind; die uebrigen Notizen stehen als unvollstaendig da.
+      const slow = await slowNotes(version.rule, this.vaultPaths, read, this.inTime, this.o.settings().budgetMs, call.signal, seen);
       if (!alive()) return { ok: false, kind: "aborted" };
       if (call.signal.aborted) {
         this.setRun(runAborted(this.vault.run));
         return { ok: false, kind: "aborted" };
       }
-      const run = await runOverFiles(this.vaultPaths.filter((p) => !slow.has(p)), version.rule, version.riskAccepted === version.rule.regex, isGuarded(version) ? (path) => Promise.resolve(seen.get(path) ?? null) : read, this.evalOptions(version), {
+      const run = await runOverFiles(this.vaultPaths.filter((p) => !slow.has(p)), version.rule, version.riskAccepted === version.rule.regex, (path) => Promise.resolve(seen.get(path) ?? null), this.evalOptions(version), {
         signal: call.signal,
         onProgress: (done, _total, path) => { if (alive() && !call.signal.aborted) this.setRun(runProgressed(this.vault.run, done, path)); },
         // Echter Makrotask: ohne ihn wird der Klick auf „Abbrechen“ nie zugestellt.
@@ -970,7 +980,7 @@ export class TransmuteDesk {
         this.app, this.vault.files.filter((f) => keep.has(f.path)), active.rule, active.riskAccepted === active.rule.regex, this.evalOptions(),
         (done, _total, path) => { this.setRun(runProgressed(this.vault.run, done, path)); },
         (path, text) => { run.wrote(path, text); },
-        isGuarded(active) ? async (text) => (await this.inTime(active.rule, text, this.o.settings().budgetMs)) !== false : undefined,
+        async (text) => (await this.inTime(active.rule, text, this.o.settings().budgetMs)) !== false,
         (path, text) => run.unchanged(path, text),
       );
       if (out.written === 0 && out.failedAt === null) {

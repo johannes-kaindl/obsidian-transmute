@@ -240,7 +240,7 @@ async function previewVault(settings: TransmuteSettings, call: CliCall): Promise
   const pause = createMacrotaskPause();
   const run = await runOverFiles(
     scope.paths.filter((p) => !slow.has(p)), version.rule, version.riskAccepted === version.rule.regex, probed,
-    { budgetMs: settings.budgetMs, maxHits: MAX_HITS, now: () => performance.now(), ...lineCap(true, version.rule) },
+    { budgetMs: settings.budgetMs, maxHits: MAX_HITS, now: () => performance.now(), ...lineCap(version.rule) },
     { yieldToUi: () => pause.pause(), signal: overrun.signal },
   ).finally(() => pause.close());
   if (run.problem !== null) throw problemError(run.problem);

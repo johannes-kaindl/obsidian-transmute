@@ -35,7 +35,7 @@ export type ChatMessage = { role: "system" | "user" | "assistant"; content: stri
  */
 export type Diagnosis =
   | { kind: "running" }
-  /** `unmeasured`: die gelockerten Fassungen wurden nicht gerechnet (fremdes Muster). */
+  /** `unmeasured`: die gelockerten Fassungen wurden nicht gerechnet (sie liefen ungeprobt auf dem Fensterfaden). */
   | { kind: "done"; findings: ProbeFinding[]; text: string; fix: RuleDraft | null; unmeasured?: boolean }
   | { kind: "failed"; messageKey: string; args: string[] };
 
@@ -69,8 +69,6 @@ export type Version = {
   /** Woher die Regel stammt — steuert die Beschriftung im Verlauf und ob eine
    *  Handbearbeitung diesen Stand aendert oder einen neuen anhaengt. */
   source: RuleSource;
-  /** Herkunft des Musters, getrennt von `source`: niemand buergt dafuer, auch nach Aenderungen von Hand; eigen ist nur, was ueber „selbst schreiben“ beginnt (`isGuarded`). */
-  guarded?: boolean;
   /** Der Probelauf im Worker laeuft noch: nichts gerechnet, nichts anwendbar. */
   pending?: boolean;
   /** Das Muster, fuer das die Risiko-Warnung quittiert wurde. Null = keine Quittung.

@@ -1,5 +1,5 @@
 // vendored from obsidian-kit@0.165.0, src/apps/transmute/core/model-run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// Sicherung fuer Muster, fuer die niemand buergt (Modell, Diagnose-Vorschlag, CLI-Argument): Flags, Zeilendeckel, Wachstumsprobe und ein Probelauf im Worker (Kit `regex-worker`), der nach der Frist
+// Sicherung fuer jedes Muster (getippt, Modell, Vorschlag, Bibliothek, Verlauf, CLI-Argument): Flags, Zeilendeckel, Wachstumsprobe und ein Probelauf im Worker (Kit `regex-worker`), der nach der Frist
 // beendet wird. Nur was dort fertig wird, laeuft danach auf dem Fensterfaden. Rein: kein `obsidian`-Import.
 import { effectiveFlags, isMultilinePattern } from "../../../kit/regex-compile";
 import type { ProbeResult } from "../../../kit/regex-probe";
@@ -8,7 +8,7 @@ import { matchInWorker, type RegexWorkerOptions } from "../../../kit/regex-worke
 import { MAX_HITS } from "./settings";
 import { ruleProblemText, type RuleProblemKey } from "../../../kit/regex-problem-text";
 import { TRANSMUTE_STRINGS } from "../strings";
-import type { RuleDraft, RuleProblem, Version } from "./types";
+import type { RuleDraft, RuleProblem } from "./types";
 
 /** Laengste Zeile, auf der ein Modellmuster laeuft; eine laengere beendet den Lauf wie ein gerissenes Zeitbudget. */
 export const MODEL_LINE_CHARS = 4000;
@@ -24,12 +24,9 @@ export type WorkerHost = Pick<RegexWorkerOptions, "makeWorker" | "timers">;
 /** Wird `rule` auf `text` innerhalb von `timeoutMs` fertig? `"too-many"`: fertig, aber an der Trefferzahl abgebrochen, der Rest des Textes ist nicht geprueft. */
 export type RunCheck = (rule: PatternRule, text: string, timeoutMs: number) => Promise<boolean | "too-many">;
 
-/** Stammt das Muster von jemandem, fuer den niemand buergt (Modell, Vorschlag, Bibliothek, Verlauf)? Ohne Angabe entscheidet die Quelle. */
-export const isGuarded = (version: Pick<Version, "source" | "guarded">): boolean => version.guarded ?? version.source !== "manual";
-
-/** Zeilendeckel fuer solche Muster. Ein Muster ueber Zeilen traefe mit ihm die ganze Notiz: dort hat der Probelauf den Text geprueft. */
-export const lineCap = (guarded: boolean, rule: PatternRule): { maxLineChars?: number } =>
-  guarded && !isMultilinePattern(rule) ? { maxLineChars: MODEL_LINE_CHARS } : {};
+/** Zeilendeckel: fuer jedes Muster, denn niemand buergt fuer eines (auch nicht fuer ein getipptes). Ein Muster ueber Zeilen traefe mit ihm die ganze Notiz: dort hat der Probelauf den Text geprueft. */
+export const lineCap = (rule: PatternRule): { maxLineChars?: number } =>
+  !isMultilinePattern(rule) ? { maxLineChars: MODEL_LINE_CHARS } : {};
 
 /** Frist der Wachstumsprobe im Worker, Start und Nachrichten eingerechnet. */
 const GROWTH_TIMEOUT_MS = 5000;

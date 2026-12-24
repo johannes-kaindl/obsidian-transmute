@@ -5,7 +5,7 @@
 // Notiztext, der zum Modell geht, ist die **Modellfassung** (`modelText`, offene Aenderungsmarken in abgelehnter Form, code-kit `pure/machine-read`); Treffer, Pruefen und Schreiben rechnen am rohen `text`.
 // Fehlt `modelText`, gilt `text`.
 import { sameMatches } from "./anchor";
-import { growthCheck, isGuarded, lineCap, MODEL_FLAGS, type GrowthCheck, type PatternRule, type RunCheck } from "./model-run";
+import { growthCheck, lineCap, MODEL_FLAGS, type GrowthCheck, type PatternRule, type RunCheck } from "./model-run";
 import { askUntilValid } from "../../../kit/answer-retry";
 import { activeRound, pushRound, refineBase, EMPTY_ROUNDS, type Rounds } from "../../../kit/rounds";
 import { buildDiagnosePrompt, buildInitialPrompt, buildRefinePrompt, RETRY_INSTRUCTION, sampleForPrompt } from "./llm/prompt";
@@ -14,7 +14,6 @@ import type { CompleteResult } from "./llm/client";
 import { compileRule } from "../../../kit/regex-compile";
 import { evaluate, type EvalOptions, type EvalResult } from "../../../kit/regex-evaluate";
 import { probeRisky } from "../../../kit/regex-probe";
-import { probeRelaxations } from "../../../kit/regex-relax";
 import type { ChatMessage, Diagnosis, Hit, Round, RuleDraft, RuleProblem, Version } from "./types";
 
 /** `unproven`: das Muster lief auf diesem Text noch nicht im Worker, deshalb wurde nicht gerechnet. */
@@ -97,8 +96,8 @@ function problemToError(problem: RuleProblem): { messageKey: string; args: strin
   }
 }
 
-const evalOptions = (deps: Pick<StepDeps, "now">, options: StepOptions, guarded: boolean, rule: PatternRule): EvalOptions =>
-  ({ budgetMs: options.budgetMs, maxHits: options.maxHits, now: () => deps.now(), ...lineCap(guarded, rule) });
+const evalOptions = (deps: Pick<StepDeps, "now">, options: StepOptions, rule: PatternRule): EvalOptions =>
+  ({ budgetMs: options.budgetMs, maxHits: options.maxHits, now: () => deps.now(), ...lineCap(rule) });
 
 /** Die aktive Runde durch `next` ersetzen. */
 const replaceAt = (rounds: Rounds<Version>, index: number, next: Version): Rounds<Version> => ({ rounds: rounds.rounds.map((v, i) => (i === index ? next : v)), active: rounds.active });
@@ -116,13 +115,13 @@ export function manualRounds(deps: Pick<StepDeps, "newTurnId">): Rounds<Version>
 }
 
 /**
- * Die einzige Stelle, durch die ein Muster einer Runde auf den Fensterfaden geht. Eines, fuer das niemand buergt, nur auf einem Text, auf dem es im Worker fertig wurde
- * (`options.proven`); sonst `null`: keine Treffer. Wachstumsprobe und Probelauf faehrt der Halter im Worker, nie diese Stelle.
+ * Die einzige Stelle, durch die ein Muster einer Runde auf den Fensterfaden geht: nur auf einem Text, auf dem es im Worker fertig wurde
+ * (`options.proven`), ein getipptes wie jedes andere; sonst `null`: keine Treffer. Wachstumsprobe und Probelauf faehrt der Halter im Worker, nie diese Stelle.
  */
-function runPattern(rule: RuleDraft, guarded: boolean, allowRisky: boolean, text: string, deps: Pick<StepDeps, "now">, options: StepOptions): EvalResult | null {
-  const unproven = guarded && rule.regex !== "" && options.proven !== undefined && compileRule(rule, { allowRisky }).ok && !options.proven(rule, text);
+function runPattern(rule: RuleDraft, allowRisky: boolean, text: string, deps: Pick<StepDeps, "now">, options: StepOptions): EvalResult | null {
+  const unproven = rule.regex !== "" && options.proven !== undefined && compileRule(rule, { allowRisky }).ok && !options.proven(rule, text);
   if (unproven) return null;
-  return evaluate(rule, text, allowRisky, evalOptions(deps, options, guarded, rule));
+  return evaluate(rule, text, allowRisky, evalOptions(deps, options, rule));
 }
 
 /** Die Runde als „zu langsam“: nicht gerechnet, nicht anwendbar, bis das Muster geaendert wird. */
@@ -138,7 +137,7 @@ export const uncheckedVersion = (version: Version): Version => ({ ...version, ri
 export function presetRounds(rounds: Rounds<Version>, patch: Partial<RuleDraft>, text: string, deps: Pick<StepDeps, "now" | "newTurnId">, options: StepOptions): Rounds<Version> {
   const rule: RuleDraft = { regex: "", flags: "", replacement: "", explanation: "", ...patch };
   // Die Bibliothek kann Muster tragen, die nie eine Probe gesehen haben (in den Einstellungen getippt, per Sync gekommen). Riskante gehen ihren Weg ueber die Quittung.
-  const version: Version = { ...emptyVersion("manual", rule, deps.newTurnId()), guarded: true };
+  const version: Version = emptyVersion("manual", rule, deps.newTurnId());
   // Was nicht kompiliert oder riskant ist, laeuft nicht: es bekommt gleich sein Problem.
   const waits = rule.regex !== "" && compileRule(rule).ok;
   return pushRound(rounds, waits ? { ...version, pending: true } : evaluateVersion(version, text, deps, options));
@@ -158,7 +157,7 @@ export function evaluateVersion(version: Version, text: string, deps: Pick<StepD
     return { ...ready, riskAccepted, hits: [], selected: [], timedOutAtLine: null, problem: null };
   }
 
-  const res = runPattern(version.rule, isGuarded(version), riskAccepted !== null, text, deps, options);
+  const res = runPattern(version.rule, riskAccepted !== null, text, deps, options);
   if (res === null) return { ...version, pending: true, riskAccepted, hits: [], selected: [], timedOutAtLine: null, problem: null };
   if (res.kind !== "ok") {
     return { ...ready, riskAccepted, hits: [], selected: [], timedOutAtLine: null, problem: res };
@@ -179,10 +178,8 @@ export function editRounds(rounds: Rounds<Version>, patch: Partial<RuleDraft>, t
   // Ein abgelehntes oder noch ungeprueftes Muster laeuft erst wieder, wenn es geaendert ist (die Probe nimmt geaenderte Flags selbst mit).
   const sameRegex = (patch.regex ?? active.rule.regex) === active.rule.regex;
   if ((active.problem?.kind === "too-slow" || active.pending === true) && sameRegex) return replaceAt(rounds, rounds.active, { ...active, rule: { ...active.rule, ...patch } });
-  // Fremd bleibt fremd, auch nach einer Aenderung: sonst liefe ein abgelehntes Muster ueber einen Zwischenstand ungeprobt. Eigen ist nur, was ueber „selbst schreiben“ beginnt.
-  const guarded = isGuarded(active);
   // Erklaerung und Diagnose beschreiben das Muster davor und fallen weg; der Stand im Verlauf behaelt seine.
-  const next = evaluateVersion({ ...active, source: "manual", guarded, pending: false, rule: { ...active.rule, ...patch, explanation: "" }, diagnosis: null }, text, deps, options);
+  const next = evaluateVersion({ ...active, source: "manual", pending: false, rule: { ...active.rule, ...patch, explanation: "" }, diagnosis: null }, text, deps, options);
   if (active.source === "manual") return replaceAt(rounds, rounds.active, next);
   // Ein neu angehaengter Stand ist eine eigene Nutzer-Handlung und bekommt eine eigene turnId; die Anweisung bleibt leer, die Beschriftung kommt aus `source`.
   return pushRound(rounds, { ...next, instruction: "", reasoning: null, truncated: false, diagnosis: null, turnId: deps.newTurnId() });
@@ -193,7 +190,7 @@ export function editRounds(rounds: Rounds<Version>, patch: Partial<RuleDraft>, t
  *
  * Vor der echten Ausfuehrung laeuft ein Kanarienvogel: dasselbe Muster auf einem kurzen
  * Ausschnitt, mit Zeitmessung. Ein laufender Match auf dem Fensterfaden ist nicht abbrechbar;
- * fuer Muster, fuer die niemand buergt, probt der Aufrufer zusaetzlich im Worker (`growthCheck`, `runsInTime`): die Probe auf 20 Zeichen sieht polynomielle nicht.
+ * der Aufrufer probt zusaetzlich im Worker (`growthCheck`, `runsInTime`): die Probe auf 20 Zeichen sieht polynomielle nicht.
  */
 export function acceptRiskRounds(rounds: Rounds<Version>, text: string, deps: Pick<StepDeps, "now">, options: StepOptions): Rounds<Version> {
   const active = activeRound(rounds);
@@ -230,7 +227,7 @@ export function selectAllRound(rounds: Rounds<Version>, value: boolean): Rounds<
  */
 export function revalidateVersion(version: Version, text: string, deps: Pick<StepDeps, "now">, options: StepOptions): Revalidation {
   // Dieselbe Freigabe wie in der Vorschau: ein quittiertes Muster laesst sich auch anwenden.
-  const res = runPattern(version.rule, isGuarded(version), version.riskAccepted === version.rule.regex, text, deps, options);
+  const res = runPattern(version.rule, version.riskAccepted === version.rule.regex, text, deps, options);
   if (res === null) return { kind: "unproven" };
   if (res.kind !== "ok") return { kind: "changed" };
   if (!sameMatches(version.hits, res.hits)) return { kind: "changed" };
@@ -256,11 +253,11 @@ export async function refineRule(rounds: Rounds<Version>, refinement: string, in
   return runRule(rounds, refinement, buildRefinePrompt(base, refinement, hits, sample, input.target ?? "", undefined, options.systemPrompt), input.text, deps, options);
 }
 
-/** Die Treffer der aktiven Runde in der Modellfassung; ein abgelehntes oder wartendes Muster hat keine, ein fremdes rechnet dort erst nach der Probe. */
+/** Die Treffer der aktiven Runde in der Modellfassung; ein abgelehntes oder wartendes Muster hat keine, gerechnet wird dort erst nach der Probe. */
 async function promptHits(active: Version | null, text: string, modelText: string, deps: StepDeps, options: StepOptions): Promise<Hit[]> {
   if (active === null || active.problem !== null || active.pending === true) return [];
   if (modelText === text) return active.hits;
-  if (isGuarded(active) && deps.inTime !== undefined && (await deps.inTime(active.rule, modelText, options.budgetMs)) === false) return [];
+  if (deps.inTime !== undefined && (await deps.inTime(active.rule, modelText, options.budgetMs)) === false) return [];
   return evaluateVersion(active, modelText, deps, options).hits;
 }
 
@@ -272,7 +269,7 @@ async function runRule(rounds: Rounds<Version>, instruction: string, messages: C
 
   if (deps.inTime !== undefined && !(await deps.inTime(attempt.draft, text, options.budgetMs))) return { ok: false, messageKey: "error.tooSlowRun", args: [], raw: null };
 
-  const res = runPattern(attempt.draft, true, false, text, deps, options);
+  const res = runPattern(attempt.draft, false, text, deps, options);
   if (res === null) return { ok: false, messageKey: "error.tooSlowRun", args: [], raw: null };
   // Im Modell-Pfad ist ein Problem ein Fehler: es gibt hier nichts zu tippen, an dem man es reparieren koennte.
   if (res.kind !== "ok") return { ok: false, ...problemToError(res), raw: null };
@@ -394,16 +391,12 @@ export function canDiagnose(version: Version): boolean {
 /**
  * Warum trifft das nicht?
  *
- * Erst messen, dann fragen: Die Lockerungs-Sonden laufen gegen den ganzen Text, das Modell sieht
- * nur eine Probe. Ohne die Messung koennte es behaupten, im Text stehe nichts dergleichen, waehrend
- * in Zeile 400 etwas steht.
+ * Die Lockerungs-Sonden (code-kit `regex-relax`) rechnen nicht: ihre Fassungen liefen ungeprobt auf dem Fensterfaden, und code-kit gibt sie nicht heraus, um sie im Worker zu proben.
+ * Das Modell bekommt deshalb keine Messung (`null`), und das Fenster sagt es (`unmeasured`).
  */
 export async function diagnoseVersion(version: Version, input: StepInput, deps: StepDeps, options: StepOptions): Promise<Diagnosis> {
-  // Die gelockerten Fassungen liefen ungeprobt auf dem Fensterfaden (code-kit rechnet sie selbst und gibt sie nicht heraus): fuer ein fremdes Muster entfallen sie.
-  const unmeasured = isGuarded(version);
-  const findings = unmeasured ? [] : probeRelaxations(version.rule, input.text, evalOptions(deps, options, false, version.rule));
   const sample = sampleForPrompt(input.modelText ?? input.text, options.sampleChars);
-  const res = await deps.complete(buildDiagnosePrompt(version.rule, unmeasured ? null : findings, sample, version.instruction, undefined, options.diagnosePrompt), "rule:diagnose", version.turnId);
+  const res = await deps.complete(buildDiagnosePrompt(version.rule, null, sample, version.instruction, undefined, options.diagnosePrompt), "rule:diagnose", version.turnId);
 
   if (!res.ok) {
     if (res.thoughtOnly === true) return { kind: "failed", messageKey: "error.thoughtOnly", args: [] };
@@ -418,7 +411,7 @@ export async function diagnoseVersion(version: Version, input: StepInput, deps: 
   const same = parsed.fix !== null && parsed.fix.regex === version.rule.regex && parsed.fix.flags === version.rule.flags;
   // Ein Vorschlag, der nicht fertig wird, bekommt keinen Knopf. Ein ungueltiger bleibt: `applyFixRounds` zeigt ihn als Problem.
   const fix = parsed.fix === null || same || !(await fixRuns(parsed.fix, input.text, deps, options)) ? null : parsed.fix;
-  return { kind: "done", findings, text: parsed.text, fix, ...(unmeasured ? { unmeasured } : {}) };
+  return { kind: "done", findings: [], text: parsed.text, fix, unmeasured: true };
 }
 
 async function fixRuns(fix: RuleDraft, text: string, deps: StepDeps, options: StepOptions): Promise<boolean> {
