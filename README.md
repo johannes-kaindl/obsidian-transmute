@@ -6,7 +6,9 @@
 
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](https://github.com/johannes-kaindl/obsidian-transmute/blob/main/LICENSE) [![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](https://github.com/johannes-kaindl/obsidian-transmute/blob/main/LICENSE-DOCS) [![Release](https://img.shields.io/github/v/release/johannes-kaindl/obsidian-transmute?label=release)](https://github.com/johannes-kaindl/obsidian-transmute/releases) ![Platform](https://img.shields.io/badge/platform-Obsidian%201.16.2%2B%20·%20desktop%20%26%20mobile-7c3aed)
 
-<p align="center"><img src="https://raw.githubusercontent.com/johannes-kaindl/obsidian-transmute/main/docs/images/preview.png" width="600" alt="The Transmute panel next to a note: the pattern, the replacement, and every match shown before and after, each with buttons to replace or keep it"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/johannes-kaindl/obsidian-transmute/main/docs/images/hero-clip.webp" width="800" alt="The note Party guests next to the Transmute panel: the request “Put first names first” is sent with Preview, three matches appear with their replacements, and after Apply and Apply all the note lists Robin Lee, Sam Kaya and Alex Novak."></p>
+
+<p align="center">Say what to change, check every match, then apply. The pattern comes from a local model (<code>qwen4-35b-a3b</code>); it took 1.2 seconds here, the clip pauses longer for reading and cuts the scrolling in the panel.</p>
 
 ## Features
 
@@ -64,6 +66,8 @@ Then copy `main.js`, `manifest.json`, and `styles.css` into `<vault>/.obsidian/p
 4. Describe the change, e.g. *"turn dates like 26.09.2026 into 2026-09-26"*, and click **"Preview"**.
 5. Review the matches, deselect what you don't want, refine if needed.
 6. Click **"Apply"** and confirm **"Review changes"** — **Cmd+Z** reverts it in one step; a vault-wide run writes a snapshot first and offers **"Undo"**.
+
+<img src="https://raw.githubusercontent.com/johannes-kaindl/obsidian-transmute/main/docs/images/preview.png" width="600" alt="The Transmute panel next to a note: the pattern, the replacement, and every match shown before and after, each with buttons to replace or keep it">
 
 The full walkthrough, the vault-scope differences and every setting: [Features and usage](https://github.com/johannes-kaindl/obsidian-transmute/blob/main/docs/manual/features-and-usage.md).
 

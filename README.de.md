@@ -6,7 +6,9 @@
 
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](https://github.com/johannes-kaindl/obsidian-transmute/blob/main/LICENSE) [![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](https://github.com/johannes-kaindl/obsidian-transmute/blob/main/LICENSE-DOCS) [![Release](https://img.shields.io/github/v/release/johannes-kaindl/obsidian-transmute?label=release)](https://github.com/johannes-kaindl/obsidian-transmute/releases) ![Platform](https://img.shields.io/badge/platform-Obsidian%201.16.2%2B%20·%20desktop%20%26%20mobile-7c3aed)
 
-<p align="center"><img src="https://raw.githubusercontent.com/johannes-kaindl/obsidian-transmute/main/docs/images/preview.png" width="600" alt="Das Transmute-Panel neben einer Notiz: Muster, Ersetzung und jeder Treffer mit Vorher- und Nachher-Zeile, jeder einzeln abwählbar"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/johannes-kaindl/obsidian-transmute/main/docs/images/hero-clip.webp" width="800" alt="Die Notiz Party guests neben dem Transmute-Panel (Oberfläche englisch aufgenommen): Der Auftrag „Put first names first“ geht mit Preview ab, drei Treffer erscheinen mit ihren Ersetzungen, und nach Apply und Apply all stehen in der Notiz Robin Lee, Sam Kaya und Alex Novak."></p>
+
+<p align="center">Sagen, was sich ändern soll, jeden Treffer prüfen, dann anwenden. Das Muster kommt von einem lokalen Modell (<code>qwen4-35b-a3b</code>); es brauchte hier 1,2 Sekunden, der Clip hält zum Lesen länger an und lässt das Rollen im Panel weg.</p>
 
 <img src="https://raw.githubusercontent.com/johannes-kaindl/obsidian-transmute/main/docs/images/vault-scope.png" width="512" alt="Bereich „Ganzer Vault“, nach Ordner gefiltert, mit den Treffern nach Datei gruppiert und einer aufgeklappten Datei">
 
@@ -62,10 +64,12 @@ Danach `main.js`, `manifest.json` und `styles.css` nach `<vault>/.obsidian/plugi
 
 1. Das Plugin auf den lokalen Server ausrichten und ein Modell laden — Endpunkt und Modell stehen unter **Einstellungen → Community-Plugins → Transmute** (siehe die [Einstellungs-Tabelle](https://github.com/johannes-kaindl/obsidian-transmute/blob/main/docs/manual/features-and-usage.de.md#konfiguration)).
 2. Das Panel über das Ribbon-Icon **„Transmute“** oder den Command **„Seitenleiste öffnen“** öffnen.
-3. Einen Bereich wählen: **„Ganze Notiz“** oder **„Auswahl“**.
+3. Einen Bereich wählen: **„Ganze Notiz“**, **„Auswahl“** oder **„Ganzer Vault“**.
 4. Die Änderung beschreiben, z. B. *„Daten wie 26.09.2026 in 2026-09-26 umwandeln“*, und **„Vorschau“** klicken.
 5. Die Treffer prüfen, Unerwünschtes abwählen, bei Bedarf nachschärfen.
 6. **„Anwenden“** klicken und **„Änderungen prüfen“** bestätigen — **Cmd+Z** macht es in einem Schritt rückgängig; ein vault-weiter Lauf sichert vorher einen Stand und bietet **„Rückgängig machen“** an.
+
+<img src="https://raw.githubusercontent.com/johannes-kaindl/obsidian-transmute/main/docs/images/preview.png" width="600" alt="Das Transmute-Panel neben einer Notiz: Muster, Ersetzung und jeder Treffer mit Vorher- und Nachher-Zeile, jeder einzeln abwählbar">
 
 Der ganze Weg und alle Einstellungen: [Funktionen und Verwendung](https://github.com/johannes-kaindl/obsidian-transmute/blob/main/docs/manual/features-and-usage.de.md).
 
