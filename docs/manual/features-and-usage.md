@@ -61,7 +61,7 @@ Known limit: in some cases a match you unticked is ticked again in the next prev
 
 - was **renamed** and also edited, renamed after a run had changed it, or renamed while another note took its old name;
 - was **moved and then moved back**;
-- now has **exactly the text** that it or another note had in an earlier preview;
+- now has **exactly the text** that it or another note had in an earlier preview. Notes made from the same template, such as daily notes, get there easily: after a run, one can read just as another did before;
 - uses **Windows line breaks** without one at the very end, and lines were added, removed or reordered at the end.
 
 A run that went wrong can be undone.
