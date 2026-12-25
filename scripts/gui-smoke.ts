@@ -75,6 +75,8 @@ const args = parseArgs(process.argv.slice(2));
 const PORT = Number(args.value("port") ?? "");
 const VAULT = args.value("vault") ?? "obsidian-transmute";
 const KEEP = args.has("keep");
+/** `--nur <Abschnitt>`: nur dieser Abschnitt laeuft, alle anderen Punkte zaehlen als uebersprungen (Gegenprobe an einem alten Build). */
+const NUR = args.value("nur");
 
 // --- Pruefpunkte -------------------------------------------------------------
 
@@ -136,6 +138,10 @@ const ABSCHNITTE: Record<string, readonly string[]> = {
     "LF3 Link Gesicherte Laeufe im Vault-Bereich oeffnet die Liste, das Zurueckholen des letzten Laufs nimmt Ergebnis und Rueckgaengig aus dem Panel",
     "LF4 Notiz mit BOM (Byte-Reihenfolge-Marke): der Vault-Lauf ersetzt in ihr wie in jeder anderen, die Marke bleibt genau einmal am Anfang",
     "LF5 Rueckgaengig stellt die Notiz mit BOM Byte fuer Byte wieder her",
+  ],
+  OffenesFenster: [
+    "NA1 Zwischen Filtern und Anwenden: die herausgefallene Notiz bleibt Byte fuer Byte gleich, die neue und die verschobene werden ersetzt, die Zahl der Kandidaten stimmt",
+    "NA2 Zwischen Vorschau und zweitem Anwenden: abgewaehlter Eintrag bleibt nach dem Loeschen des ersten abgewaehlt und unveraendert, der angehakte dritte wird ersetzt",
   ],
   Hub: [
     "T1 Hub-Leiste: drei Tabs, Icons gerendert, Arbeitsbereich aktiv",
@@ -854,6 +860,11 @@ async function restoreZeile(cdp: Cdp, pfad: string): Promise<{ text: string; hak
   `);
 }
 
+/** Hell oder dunkel, samt `css-change` wie beim echten Wechsel: die Fußzeile des Fensters misst ihren Hintergrund erst darauf neu. */
+async function themaSetzen(cdp: Cdp, dunkel: boolean): Promise<void> {
+  await cdp.evaluate(`document.body.classList.toggle("theme-dark", ${dunkel}); document.body.classList.toggle("theme-light", ${!dunkel}); app.workspace.trigger("css-change"); return true;`);
+}
+
 async function alleDialogeZu(cdp: Cdp): Promise<void> {
   for (let i = 0; i < 4; i++) {
     const offen = await cdp.evaluate<number>(`return document.querySelectorAll(".modal-container").length;`);
@@ -1250,6 +1261,147 @@ async function abschnittLaeufe(cdp: Cdp): Promise<void> {
   record(LF3, link && (l3 ?? 0) >= 1 && d3 && !rest.undo && !rest.ergebnis, `Link=${link}, ${l3 ?? 0} Lauf/Laeufe, Dialog=${d3}; danach Rueckgaengig=${rest.undo}, Ergebnis=${rest.ergebnis} (beides erwartet false)`);
   try { await bomNotiz(cdp, LF4, LF5); } finally { await bomNotizWeg(cdp); }
   await cdp.evaluate(`if (await app.vault.adapter.exists(${snapRoot})) await app.vault.adapter.rmdir(${snapRoot}, true); return true;`);
+}
+
+// --- Abschnitt: Notizen aendern sich bei offenem Fenster ----------------------
+
+/** Eigener Ordner: spaetere Abschnitte zaehlen die Notizen der Buehne. */
+const NA_DIR = "_transmute-smoke-na";
+/** Eigenes Feld: im Vault darf keine andere Notiz passen. */
+const NA_FELD = "nastand";
+
+async function naNotiz(cdp: Cdp, name: string, inhalt: string): Promise<void> {
+  await cdp.evaluate(`
+    const p = ${JSON.stringify(`${NA_DIR}/${name}`)}, text = ${JSON.stringify(inhalt)};
+    if (!app.vault.getAbstractFileByPath(${JSON.stringify(NA_DIR)})) await app.vault.createFolder(${JSON.stringify(NA_DIR)});
+    const f = app.vault.getFileByPath(p);
+    if (f) await app.vault.modify(f, text); else await app.vault.create(p, text);
+    return true;
+  `);
+}
+
+/** Wartet, bis Obsidian fuer jede Notiz den erwarteten Feldwert kennt (`null` = Notiz ohne Feld): der Filter liest den Metadaten-Zwischenspeicher, der nachlaeuft. */
+async function naFeldBekannt(cdp: Cdp, soll: Record<string, string | null>): Promise<void> {
+  const da = await pollUntil<boolean>(cdp, `
+    const soll = ${JSON.stringify(soll)};
+    return Object.entries(soll).every(([name, wert]) => {
+      const f = app.vault.getFileByPath(${JSON.stringify(NA_DIR)} + "/" + name), c = f && app.metadataCache.getFileCache(f);
+      return c && (c.frontmatter?.${NA_FELD} ?? null) === wert;
+    }) ? true : null;
+  `, 10_000, 200);
+  if (!da) throw new Vorbedingung(`Obsidian kennt die Felder der Notizen nicht: ${JSON.stringify(soll)}`);
+}
+
+async function naRoh(cdp: Cdp, name: string): Promise<string> {
+  return new TextDecoder("utf-8", { ignoreBOM: true }).decode(new Uint8Array(await rohBytes(cdp, `${NA_DIR}/${name}`)));
+}
+
+/** Panel frisch, Bereich Vault, Filter, Regel von Hand. Die Vorschau stoesst der Aufrufer an. */
+async function naPanel(cdp: Cdp, filter: { ordner: string; feld: string; wert: string }, regex: string, ersatz: string): Promise<void> {
+  await alleDialogeZu(cdp);
+  await neuBeginnen(cdp);
+  await cdp.evaluate(`for (const l of app.workspace.getLeavesOfType(${JSON.stringify(VIEW_TYPE)})) l.detach(); return true;`);
+  await panelOeffnen(cdp);
+  await click(cdp, ".transmute-scope-btn", 2);
+  await fill(cdp, ".transmute-folder", filter.ordner);
+  await fill(cdp, ".transmute-field-key", filter.feld);
+  await fill(cdp, ".transmute-field-value", filter.wert);
+  if (!(await click(cdp, ".transmute-manual-link"))) throw new Vorbedingung("Knopf „oder Regex selbst schreiben“ nicht gefunden");
+  await fill(cdp, ".transmute-regex", regex);
+  await fill(cdp, ".transmute-replacement-input", ersatz);
+  await cdp.evaluate("await new Promise((r) => setTimeout(r, 700)); return true;");
+}
+
+/** Vorschau rechnen und warten, bis der Lauf steht; liefert die Dateien der Liste. */
+async function naVorschau(cdp: Cdp): Promise<string[]> {
+  const vorher = await cdp.evaluate<number>(`window.__naFiles = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}].desk.vault.files; return window.__naFiles.length;`);
+  if (!(await click(cdp, ".transmute-compute"))) throw new Vorbedingung("Knopf „Vorschau berechnen“ fehlt");
+  // Eine neue Liste ist ein neues Feld: ohne diesen Vergleich laese der zweite Aufruf die alte Vorschau.
+  const neu = await pollUntil<boolean>(cdp, `
+    const v = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}].desk.vault;
+    return v.files !== window.__naFiles && v.files.length > 0 && document.querySelector(".transmute-file-row") ? true : null;
+  `, 30_000, 200);
+  if (!neu) throw new Vorbedingung(`keine neue Vorschau nach dem Klick (Liste vorher: ${vorher})`);
+  await new Promise((r) => setTimeout(r, 400));
+  return cdp.evaluate<string[]>(`return [...document.querySelectorAll(".transmute-file-name")].map((n) => n.textContent.trim()).sort();`);
+}
+
+async function naAnwenden(cdp: Cdp): Promise<void> {
+  await anwendenKlicken(cdp);
+  const frage = await pollUntil<boolean>(cdp, `return document.querySelector(".modal-container button.mod-cta") ? true : null;`, 1_500, 250);
+  if (frage) await click(cdp, ".modal-container button.mod-cta");
+  await new Promise((r) => setTimeout(r, 1500));
+}
+
+async function abschnittOffenesFenster(cdp: Cdp): Promise<void> {
+  const [NA1, NA2] = ABSCHNITTE.OffenesFenster as [string, string];
+  const text1 = (stand: string, nr: string): string => `---\n${NA_FELD}: ${stand}\n---\n\nNotiz ${nr} mit ${ALT}.\n`;
+  const ordnerVorher = await prop<string>(cdp, ".transmute-folder", "value");
+  try {
+    // NA1: drei Notizen passen. Regel steht, Vorschau noch nicht: dann faellt b heraus, c zieht um, d kommt dazu.
+    for (const n of ["a", "b", "c"]) await naNotiz(cdp, `${n}.md`, text1("entwurf", n));
+    await naFeldBekannt(cdp, { "a.md": "entwurf", "b.md": "entwurf", "c.md": "entwurf" });
+    await naPanel(cdp, { ordner: "", feld: NA_FELD, wert: "entwurf" }, ALT, NEU);
+    const zahlVorher = (await text(cdp, ".transmute-candidates")) ?? "";
+    if (!/^3\b/.test(zahlVorher)) throw new Vorbedingung(`der Filter trifft nicht drei Notizen: „${zahlVorher}“`);
+    await naNotiz(cdp, "b.md", text1("fertig", "b"));
+    await naNotiz(cdp, "d.md", text1("entwurf", "d"));
+    await cdp.evaluate(`
+      await app.vault.createFolder(${JSON.stringify(`${NA_DIR}/ablage`)});
+      await app.fileManager.renameFile(app.vault.getFileByPath(${JSON.stringify(`${NA_DIR}/c.md`)}), ${JSON.stringify(`${NA_DIR}/ablage/c.md`)});
+      return true;
+    `);
+    await naFeldBekannt(cdp, { "a.md": "entwurf", "b.md": "fertig", "ablage/c.md": "entwurf", "d.md": "entwurf" });
+    const liste = await naVorschau(cdp);
+    const zahl = (await text(cdp, ".transmute-candidates")) ?? "";
+    await bild(cdp, "offen-na1");
+    await naAnwenden(cdp);
+    const ist = { a: await naRoh(cdp, "a.md"), b: await naRoh(cdp, "b.md"), c: await naRoh(cdp, "ablage/c.md"), d: await naRoh(cdp, "d.md") };
+    const neu = (nr: string): string => text1("entwurf", nr).replace(ALT, NEU);
+    const gut = { a: ist.a === neu("a"), b: ist.b === text1("fertig", "b"), c: ist.c === neu("c"), d: ist.d === neu("d") };
+    record(NA1, gut.a && gut.b && gut.c && gut.d && /^3\b/.test(zahl),
+      `a ersetzt=${gut.a}, b (herausgefallen) unveraendert=${gut.b}, c (verschoben) ersetzt=${gut.c}, d (neu) ersetzt=${gut.d}; Kandidaten vorher „${zahlVorher}“, nach der Vorschau „${zahl}“; Liste ${JSON.stringify(liste)}`);
+
+    // NA2: drei gleich lautende Eintraege, jeder mit eigenem Kunden darunter. Der mittlere wird abgewaehlt, der erste verschwindet aus der Notiz.
+    const eintrag = (kunde: string, was = "Rechnung offen"): string => `- [ ] ${was}\n  Kunde: ${kunde}\n`;
+    const kopf = "# Offene Posten\n\n";
+    await naNotiz(cdp, "posten.md", kopf + eintrag("Berger") + eintrag("Sommer") + eintrag("Weber"));
+    await naPanel(cdp, { ordner: NA_DIR, feld: "", wert: "" }, "Rechnung offen", "Rechnung bezahlt");
+    const haken = async (): Promise<boolean[]> => {
+      if (!(await exists(cdp, ".transmute-hit-check"))) await click(cdp, ".transmute-file-name");
+      return cdp.evaluate<boolean[]>(`return [...document.querySelectorAll(".transmute-hit-check")].map((b) => b.checked);`);
+    };
+    await naVorschau(cdp);
+    await haken();
+    await click(cdp, ".transmute-hit-check", 1);
+    const gewaehlt = await haken();
+    if (gewaehlt.join() !== "true,false,true") throw new Vorbedingung(`Haken nach dem Abwaehlen: ${gewaehlt.join()} statt true,false,true`);
+    const gekuerzt = kopf + eintrag("Sommer") + eintrag("Weber");
+    await naNotiz(cdp, "posten.md", gekuerzt);
+    await naAnwenden(cdp);
+    const nachErstem = await naRoh(cdp, "posten.md");
+    const meldung = (await text(cdp, ".transmute-skipped-changed")) ?? "(keine)";
+    await naVorschau(cdp);
+    const danach = await haken();
+    await bild(cdp, "offen-na2");
+    await naAnwenden(cdp);
+    const nachZweitem = await naRoh(cdp, "posten.md");
+    record(NA2, nachErstem === gekuerzt && meldung !== "(keine)" && danach.join() === "false,true" && nachZweitem === kopf + eintrag("Sommer") + eintrag("Weber", "Rechnung bezahlt"),
+      `erstes Anwenden uebersprungen=${nachErstem === gekuerzt} („${meldung}“); Haken der neuen Vorschau ${danach.join()} (erwartet false,true); danach ${JSON.stringify(nachZweitem.slice(kopf.length))}`);
+  } finally {
+    await alleDialogeZu(cdp);
+    await fill(cdp, ".transmute-field-key", "").catch(() => undefined);
+    await fill(cdp, ".transmute-field-value", "").catch(() => undefined);
+    await fill(cdp, ".transmute-folder", ordnerVorher ?? "").catch(() => undefined);
+    await neuBeginnen(cdp);
+    await cdp.evaluate(`
+      delete window.__naFiles;
+      const dir = app.vault.getAbstractFileByPath(${JSON.stringify(NA_DIR)});
+      if (dir) await app.vault.delete(dir, true);
+      await new Promise((r) => setTimeout(r, 400));
+      return true;
+    `);
+  }
 }
 
 // --- Abschnitt: unvollstaendig gemessen --------------------------------------
@@ -2766,8 +2918,11 @@ async function abschnittGruppen(cdp: Cdp): Promise<void> {
 async function abschnittRedline(cdp: Cdp): Promise<void> {
   const [RD1] = ABSCHNITTE.Redline!;
   const war = await cdp.evaluate<boolean>(`return document.body.classList.contains("theme-dark");`);
-  const thema = (dunkel: boolean) => cdp.evaluate(`document.body.classList.toggle("theme-dark", ${dunkel}); document.body.classList.toggle("theme-light", ${!dunkel}); return true;`);
+  const thema = (dunkel: boolean) => themaSetzen(cdp, dunkel);
   try {
+    // Ein Dialog aus einem früheren Abschnitt dunkelte das Bild ab (gemessen 2026-12-25): schließen und beim Namen nennen.
+    const verdeckt = await cdp.evaluate<string[]>(`return [...document.querySelectorAll(".modal-container")].map((m) => (m.querySelector(".modal-title")?.textContent || m.className).trim());`);
+    await alleDialogeZu(cdp);
     await closeExtraLeaves(cdp);
     await panelOeffnen(cdp);
     const da = await pollUntil<boolean>(cdp, `return document.querySelector('.workspace-leaf-content[data-type="${VIEW_TYPE}"] .view-content') ? true : null;`, 8000, 200);
@@ -2804,7 +2959,7 @@ async function abschnittRedline(cdp: Cdp): Promise<void> {
     }
     const ok = Object.values(werte).every((w) => w.del >= 4.5 && w.ins >= 4.5 && /line-through/.test(w.delStrich) && /underline/.test(w.insStrich));
     const text = (k: string) => { const w = werte[k]!; return `${k}: Streichung ${w.del.toFixed(2)} (${w.delFarbe}, ${w.delStrich}), Einfuegung ${w.ins.toFixed(2)} (${w.insFarbe}, ${w.insStrich}) gegen ${w.grund}`; };
-    record(RD1, ok, `${text("hell")} · ${text("dunkel")}${MUTATION_GR === "redline" ? " · MUTATION redline (dunkle Einfuegung 80 statt 75 Prozent)" : ""}`);
+    record(RD1, ok, `${text("hell")} · ${text("dunkel")}${verdeckt.length > 0 ? ` · vorher offen: ${verdeckt.join(", ")}` : ""}${MUTATION_GR === "redline" ? " · MUTATION redline (dunkle Einfuegung 80 statt 75 Prozent)" : ""}`);
   } finally {
     await thema(war).catch(() => undefined);
     await cdp.evaluate(`document.querySelector(".transmute-hit-probe")?.remove(); document.getElementById("tm-mut-redline")?.remove(); return true;`).catch(() => undefined);
@@ -3448,6 +3603,7 @@ async function abschnittWachstum(cdp: Cdp): Promise<void> {
 }
 
 async function abschnitt(name: string, lauf: () => Promise<void>): Promise<void> {
+  if (NUR !== undefined && NUR !== null && name !== NUR) return;
   try {
     await lauf();
   } catch (fehler) {
@@ -3572,13 +3728,13 @@ async function abschnittModellzeile(cdp: Cdp): Promise<void> {
           await cdp.evaluate(`const r = app.workspace.rightSplit; if (r && typeof r.setSize === "function") r.setSize(${breite}); return true;`);
           await new Promise((r) => setTimeout(r, 500));
           for (const dunkel of [false, true]) {
-            await cdp.evaluate(`document.body.classList.toggle("theme-dark", ${dunkel}); document.body.classList.toggle("theme-light", ${!dunkel}); return true;`);
+            await themaSetzen(cdp, dunkel);
             await new Promise((r) => setTimeout(r, 300));
             const box = await boxOf(cdp, `.workspace-leaf-content[data-type="${VIEW_TYPE}"]`, 8);
             if (box) writeFileSync(join(process.env.SHOT_DIR, `mz-${dunkel ? "dunkel" : "hell"}-${breite}.png`), await capture(cdp, box, 2));
           }
         }
-        await cdp.evaluate(`document.body.classList.toggle("theme-dark", ${war}); document.body.classList.toggle("theme-light", ${!war}); return true;`);
+        await themaSetzen(cdp, war);
       }
       // MZ2 — ein Voll-Draw: Bereich wechseln. Die Zeile markieren und fokussieren; ein Feld im gezeichneten Bereich als Gegenprobe markieren.
       await zeileWaehlen(cdp, "mz-b");
@@ -3832,6 +3988,10 @@ async function main(): Promise<void> {
     }
     console.log(`Vault: ${kandidaten} Notizen`);
 
+    if (NUR !== undefined && NUR !== null) {
+      if (!(NUR in ABSCHNITTE)) throw new Error(`--nur kennt den Abschnitt „${NUR}“ nicht. Es gibt: ${Object.keys(ABSCHNITTE).join(", ")}`);
+      for (const [name, punkte] of Object.entries(ABSCHNITTE)) if (name !== NUR) for (const p of punkte) skipped(p, `--nur ${NUR}`);
+    }
     await abschnitt("Umfang", () => abschnittUmfang(cdp));
     // Die Vorschau ist das Tor zu drei weiteren Abschnitten — ihr Ergebnis wird gebraucht,
     // ein Absturz darf es aber nicht zu `true` machen.
@@ -3847,6 +4007,7 @@ async function main(): Promise<void> {
     await abschnitt("Pruefen", () => abschnittPruefen(cdp));
     await abschnitt("Staende", () => abschnittStaende(cdp));
     await abschnitt("Laeufe", () => abschnittLaeufe(cdp));
+    await abschnitt("OffenesFenster", () => abschnittOffenesFenster(cdp));
     await abschnitt("Fenster", () => abschnittFenster(cdp));
     await abschnitt("Hub", () => abschnittHub(cdp));
     await abschnitt("Wachstum", () => abschnittWachstum(cdp));
