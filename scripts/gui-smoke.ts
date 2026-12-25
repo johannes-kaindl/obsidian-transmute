@@ -210,6 +210,11 @@ const ABSCHNITTE: Record<string, readonly string[]> = {
     "CL2 Lauf gegen den Claude-Stub: Messages-API mit Schluessel, kein temperature im Body, override-dropped in Letzte Anfrage, die Regel kommt zurueck",
     "CL3 Fehler der API (529 overloaded): der Lauf endet im Fehlerzustand mit der Meldung der API",
   ],
+  DiagnoseModell: [
+    "DM1 Modell fuer Diagnosen, nichts gewaehlt: die Zeile zeigt „Wie die Regel“, die Diagnose geht mit dem Modell der Regel hinaus",
+    "DM2 In den Einstellungen gewaehlt: die Diagnose nutzt das gewaehlte Modell, eine neue Regel weiter das der Verbindung",
+    "DM3 Endpunkt gewechselt: die Diagnose geht an den neuen mit dem Modell der Regel, die Wahl bleibt gespeichert und gilt am alten wieder",
+  ],
   Hilfe: ["H1 Hilfe-Zeile ist die erste Zeile der Einstellungen"],
   Denken: [
     "D1 Denk-Dropdown der Modellzeile (Kit-Baustein) schaltet die Stufe des Modus structured und zeigt den Zustand",
@@ -3142,6 +3147,105 @@ async function abschnittHilfe(cdp: Cdp): Promise<void> {
   record("H1 Hilfe-Zeile ist die erste Zeile der Einstellungen", ok, `erste Zeile „${r.name}“, ${r.buttons} Text-Knopf, bug-Icon ${r.bug ? "da" : "fehlt"}`);
 }
 
+// --- Abschnitt: Modell fuer Diagnosen ----------------------------------------
+
+/** DM1 bis DM3: „Warum trifft das nicht?“ mit eigenem Modell (`functions["rule:diagnose"]`). Zwei Stubs mit denselben zwei Modellen: gelesen wird das
+ *  `model` der Anfrage, die wirklich ankam, nicht die Einstellung. Gewaehlt wird im Feld der Einstellungen, weil die Wahl dort an den Endpunkt gebunden wird. */
+async function abschnittDiagnoseModell(cdp: Cdp): Promise<void> {
+  const [DM1, DM2, DM3] = ABSCHNITTE.DiagnoseModell as [string, string, string];
+  const P = `app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}]`;
+  const REGEL = "regel-modell", EIGEN = "diagnose-modell";
+  const pfad = `${SMOKE_DIR}/notiz-diagnose.md`;
+  const antwort = { text: JSON.stringify({ regex: "foo", flags: "g", replacement: "bar", explanation: "e" }) };
+  const a = await startLlmStub({ models: [REGEL, EIGEN], antwort: () => antwort });
+  const b = await startLlmStub({ models: [REGEL, EIGEN], antwort: () => antwort });
+  type Stub = typeof a;
+  const modelle = (stub: Stub): string[] => stub.anfragen().filter((x) => x.route === "chat").map((x) => String((x.json as { model?: unknown } | null)?.model));
+  const vorher = await cdp.evaluate<string>(`const s = ${P}.settings; return JSON.stringify({ endpoints: s.endpoints, choice: s.choice, functions: s.functions });`);
+  const verbinde = (stub: Stub): Promise<unknown> => cdp.evaluate(`
+    const p = ${P};
+    p.settings.endpoints = [{ url: ${JSON.stringify(stub.url)}, model: ${JSON.stringify(REGEL)} }];
+    p.settings.choice = {};
+    await p.saveSettings();
+    p.llm.invalidate();
+    await p.llm.resolve({ force: true });
+    return true;
+  `);
+  const gespeichert = (): Promise<string> => cdp.evaluate<string>(`return JSON.stringify(${P}.settings.functions?.["rule:diagnose"] ?? null);`);
+  /** Ein Muster ohne Treffer tippen, „Warum trifft das nicht?“ klicken; liefert die Modelle der Anfragen, die dabei an `stub` gingen. */
+  const diagnose = async (stub: Stub): Promise<string[]> => {
+    const davor = modelle(stub).length;
+    await dateiOeffnen(cdp, pfad);
+    await regelTippen(cdp, "wege");
+    if (!(await click(cdp, ".transmute-why"))) throw new Vorbedingung("Knopf „Warum trifft das nicht?“ nicht gefunden");
+    const ende = Date.now() + 15_000;
+    while (Date.now() < ende && modelle(stub).length === davor) await new Promise((r) => setTimeout(r, 200));
+    return modelle(stub).slice(davor);
+  };
+  /** Das Feld in den Einstellungen: gezeigte Wahl, auf Wunsch vorher eine andere treffen. */
+  const FELD = `document.querySelector("select[aria-label='Model for diagnoses'], select[aria-label='Modell für Diagnosen']")`;
+  const zeile = async (waehle?: string): Promise<string | null> => {
+    const e = await oeffnePluginEinstellungen(cdp, PLUGIN_ID);
+    const sicht = e.sicht as Cdp;
+    try {
+      if (e.lage.art !== "abschnitte") await oeffneBereich(sicht, ["Connection", "Verbindung"]);
+      const da = await pollUntil<boolean>(sicht, `const f = ${FELD}; return f && [...f.options].some((o) => o.value === ${JSON.stringify(EIGEN)}) ? true : null;`, 10_000, 200).catch(() => null);
+      if (da !== true) return null;
+      if (waehle !== undefined) {
+        await sicht.evaluate(`const f = ${FELD}; f.value = ${JSON.stringify(waehle)}; f.dispatchEvent(new Event("change", { bubbles: true })); return true;`);
+        await new Promise((r) => setTimeout(r, 600));
+      }
+      return await sicht.evaluate<string>(`const f = ${FELD}; return f.selectedOptions[0]?.textContent ?? "";`);
+    } finally {
+      await e.schliessen();
+    }
+  };
+  try {
+    await cdp.evaluate(`
+      const p = ${JSON.stringify(pfad)}, body = ${JSON.stringify(WP_GROSS)};
+      const da = app.vault.getAbstractFileByPath(p);
+      if (da) await app.vault.modify(da, body); else await app.vault.create(p, body);
+      delete ${P}.settings.functions;
+      await new Promise((r) => setTimeout(r, 600));
+      return true;
+    `);
+    await verbinde(a);
+    const leer = await zeile();
+    if (leer === null) throw new Vorbedingung("Zeile „Modell für Diagnosen“ mit den Modellen des Stubs kam in 10 s nicht");
+    const ohne = await diagnose(a);
+    record(DM1, /^(Same as the rule|Wie die Regel)/.test(leer) && ohne.join() === REGEL, `Zeile „${leer}“, Diagnose mit ${ohne.join(", ") || "(keine Anfrage)"}`);
+
+    const gewaehlt = await zeile(EIGEN);
+    const mit = await diagnose(a);
+    const davor = modelle(a).length;
+    await laufAnstossen(cdp, { chatCalls: () => a.zaehler().chat });
+    const regel = modelle(a).slice(davor);
+    record(DM2, mit.join() === EIGEN && regel.length > 0 && regel.every((m) => m === REGEL),
+      `Zeile „${gewaehlt}“, gespeichert ${await gespeichert()}, Diagnose mit ${mit.join(", ") || "(keine Anfrage)"}, neue Regel mit ${regel.join(", ") || "(keine Anfrage)"}`);
+
+    const vorWechsel = await gespeichert();
+    await verbinde(b);
+    const amNeuen = await diagnose(b);
+    const nachWechsel = await gespeichert();
+    await verbinde(a);
+    const zurueck = await diagnose(a);
+    record(DM3, amNeuen.join() === REGEL && vorWechsel !== "null" && nachWechsel === vorWechsel && zurueck.join() === EIGEN,
+      `am neuen Endpunkt ${amNeuen.join(", ") || "(keine Anfrage)"}, gespeichert ${nachWechsel}, zurück am alten ${zurueck.join(", ") || "(keine Anfrage)"}`);
+  } finally {
+    await schliesseEinstellungen(cdp).catch(() => undefined);
+    await a.stop().catch(() => undefined);
+    await b.stop().catch(() => undefined);
+    await cdp.evaluate(`
+      const p = ${P}, alt = JSON.parse(${JSON.stringify(vorher)});
+      for (const k of ["endpoints", "choice", "functions"]) { if (alt[k] === undefined) delete p.settings[k]; else p.settings[k] = alt[k]; }
+      await p.saveSettings();
+      p.llm.invalidate();
+      return true;
+    `);
+    await neuBeginnen(cdp);
+  }
+}
+
 // --- Abschnitt: Einstellungszeile „Review changes“ ---------------------------
 
 /** CR1: Die Zeile liest den gespeicherten Wert bei jedem Zeichnen. Gemessen per echtem Klick, Schliessen, erneutem Oeffnen: zeigt die Zeile
@@ -4022,6 +4126,7 @@ async function main(): Promise<void> {
     await abschnitt("Manager", () => abschnittManager(cdp));
     await abschnitt("Apple Intelligence", () => abschnittApple(cdp));
     await abschnitt("Claude", () => abschnittClaude(cdp));
+    await abschnitt("DiagnoseModell", () => abschnittDiagnoseModell(cdp));
     await abschnitt("Hilfe", () => abschnittHilfe(cdp));
     await abschnitt("Denken", () => abschnittDenken(cdp));
     await abschnitt("Modellzeile", () => abschnittModellzeile(cdp));
