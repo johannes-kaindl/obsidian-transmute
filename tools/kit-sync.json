@@ -161,7 +161,8 @@
         "round-model",
         "strict-text",
         "edit-confirmed",
-        "frontmatter"
+        "frontmatter",
+        "editor-write"
       ],
       "rewrite": [
         [
