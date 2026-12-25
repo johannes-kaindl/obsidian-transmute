@@ -134,6 +134,8 @@ const ABSCHNITTE: Record<string, readonly string[]> = {
     "LF1 Befehl restore-run listet nach dem Neuladen den Vault-Lauf und holt ihn ueber den Dialog zurueck",
     "LF2 Altlauf von vor 0.21 mit Nicht-UTF-8-Datei: Textdatei wird zurueckgeholt, die Binaerdatei steht ohne Haken und bleibt Byte fuer Byte",
     "LF3 Link Gesicherte Laeufe im Vault-Bereich oeffnet die Liste, das Zurueckholen des letzten Laufs nimmt Ergebnis und Rueckgaengig aus dem Panel",
+    "LF4 Notiz mit BOM (Byte-Reihenfolge-Marke): der Vault-Lauf ersetzt in ihr wie in jeder anderen, die Marke bleibt genau einmal am Anfang",
+    "LF5 Rueckgaengig stellt die Notiz mit BOM Byte fuer Byte wieder her",
   ],
   Hub: [
     "T1 Hub-Leiste: drei Tabs, Icons gerendert, Arbeitsbereich aktiv",
@@ -1101,11 +1103,12 @@ async function abschnittStaende(cdp: Cdp): Promise<void> {
   await alleDialogeZu(cdp);
 }
 
-/** Vault-Lauf ueber die Smoke-Notizen anwenden (Bereich Vault, Handregel). */
-async function vaultLauf(cdp: Cdp): Promise<void> {
+/** Vault-Lauf ueber die Smoke-Notizen anwenden (Bereich Vault, Handregel). `vorbereiten` laeuft auf der frischen Buehne, vor dem Panel. */
+async function vaultLauf(cdp: Cdp, vorbereiten?: () => Promise<void>): Promise<void> {
   await alleDialogeZu(cdp);
   await neuBeginnen(cdp);
   await buehneAufbauen(cdp);
+  await vorbereiten?.();
   await cdp.evaluate(`for (const l of app.workspace.getLeavesOfType(${JSON.stringify(VIEW_TYPE)})) l.detach(); return true;`);
   await panelOeffnen(cdp);
   await click(cdp, ".transmute-scope-btn", 2);
@@ -1124,6 +1127,50 @@ async function vaultLauf(cdp: Cdp): Promise<void> {
   if (!fertig) throw new Vorbedingung("Vault-Lauf nicht fertig geworden");
 }
 
+/** Die Bytes einer Datei roh von der Platte: `vault.read` zieht die Marke ab und taugt hier nicht. */
+async function rohBytes(cdp: Cdp, pfad: string): Promise<number[]> {
+  return cdp.evaluate<number[]>(`return [...new Uint8Array(await app.vault.adapter.readBinary(${JSON.stringify(pfad)}))];`);
+}
+
+/** LF4 und LF5: eine Notiz mit BOM im Vault-Lauf und beim Rueckgaengig. */
+async function bomNotiz(cdp: Cdp, LF4: string, LF5: string): Promise<void> {
+  const pfad = `${SMOKE_DIR}/bom.md`;
+  const BOM = [0xef, 0xbb, 0xbf];
+  const bytes = (t: string): number[] => [...BOM, ...new TextEncoder().encode(t)];
+  const inhalt = `Hier steht eine ${ALT}.\nUnd noch eine ${ALT}.\n`;
+  await vaultLauf(cdp, async () => {
+    await cdp.evaluate(`
+      await app.vault.adapter.writeBinary(${JSON.stringify(pfad)}, new Uint8Array(${JSON.stringify(bytes(inhalt))}).buffer);
+      for (let i = 0; i < 40 && !app.vault.getFileByPath(${JSON.stringify(pfad)}); i++) await new Promise((r) => setTimeout(r, 200));
+      return true;
+    `);
+    // Ohne die Marke auf der Platte waere LF4 trivial gruen.
+    if ((await rohBytes(cdp, pfad)).join() !== bytes(inhalt).join()) throw new Vorbedingung("die Notiz mit BOM steht nicht wie geschrieben auf der Platte");
+    if (!(await cdp.evaluate<boolean>(`return app.vault.getFileByPath(${JSON.stringify(pfad)}) !== null;`))) throw new Vorbedingung("Obsidian kennt die Notiz mit BOM nicht");
+  });
+  const danach = await rohBytes(cdp, pfad);
+  record(LF4, danach.join() === bytes(inhalt.split(ALT).join(NEU)).join(),
+    `Anfang ${danach.slice(0, 6).join(",")} (erwartet 239,187,191 genau einmal); Meldung „${(await text(cdp, ".transmute-applied") ?? "(nichts)").slice(0, 160)}“`);
+
+  await click(cdp, ".transmute-undo");
+  if (await restoreDialogWarten(cdp)) await click(cdp, ".modal-container .modal-button-container button.mod-cta");
+  await new Promise((r) => setTimeout(r, 1500));
+  const zurueck = await rohBytes(cdp, pfad);
+  if (danach.join() === bytes(inhalt).join()) unmeasured(LF5, "der Lauf hat die Notiz nicht veraendert, es gibt nichts zurueckzunehmen");
+  else record(LF5, zurueck.join() === bytes(inhalt).join(), `Anfang ${zurueck.slice(0, 6).join(",")}, ${zurueck.length} von ${bytes(inhalt).length} Bytes`);
+  await alleDialogeZu(cdp);
+}
+
+/** Spaetere Abschnitte zaehlen die Smoke-Notizen: die zusaetzliche muss weg, auch nach einem Abbruch. */
+async function bomNotizWeg(cdp: Cdp): Promise<void> {
+  await cdp.evaluate(`
+    const f = app.vault.getFileByPath(${JSON.stringify(SMOKE_DIR)} + "/bom.md");
+    if (f) await app.vault.delete(f);
+    await new Promise((r) => setTimeout(r, 300));
+    return true;
+  `);
+}
+
 const ALTLAUF = "2026-08-14T17-02-11-000Z";
 
 /** Die Hash-Schleife bis 0.20 (Laenge in Hex, `-`, FNV-1a 32 bit): so stehen die Hashes in alten Manifesten. */
@@ -1134,7 +1181,7 @@ function alterHash(s: string): string {
 }
 
 async function abschnittLaeufe(cdp: Cdp): Promise<void> {
-  const [LF1, LF2, LF3] = ABSCHNITTE.Laeufe as [string, string, string];
+  const [LF1, LF2, LF3, LF4, LF5] = ABSCHNITTE.Laeufe as [string, string, string, string, string];
   const snapRoot = `app.vault.configDir + "/plugins/${PLUGIN_ID}/snapshots"`;
   await cdp.evaluate(`if (await app.vault.adapter.exists(${snapRoot})) await app.vault.adapter.rmdir(${snapRoot}, true); return true;`);
 
@@ -1201,6 +1248,7 @@ async function abschnittLaeufe(cdp: Cdp): Promise<void> {
   await alleDialogeZu(cdp);
   const rest = { undo: await exists(cdp, ".transmute-undo"), ergebnis: await exists(cdp, ".transmute-applied") };
   record(LF3, link && (l3 ?? 0) >= 1 && d3 && !rest.undo && !rest.ergebnis, `Link=${link}, ${l3 ?? 0} Lauf/Laeufe, Dialog=${d3}; danach Rueckgaengig=${rest.undo}, Ergebnis=${rest.ergebnis} (beides erwartet false)`);
+  try { await bomNotiz(cdp, LF4, LF5); } finally { await bomNotizWeg(cdp); }
   await cdp.evaluate(`if (await app.vault.adapter.exists(${snapRoot})) await app.vault.adapter.rmdir(${snapRoot}, true); return true;`);
 }
 
