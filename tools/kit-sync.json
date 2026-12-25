@@ -1,7 +1,7 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "5238be830"
+      "ref": "e6d60550f"
     },
     "code-kit": {
       "ref": "0.144.0"
@@ -136,6 +136,7 @@
       "source": "obsidian-kit",
       "from": "src/pure",
       "modules": [
+        "kept-lines",
         "endpoint-secret-hook",
         "endpoint-source",
         "override-guard",
@@ -168,6 +169,8 @@
       "source": "obsidian-kit",
       "from": "src/obsidian",
       "modules": [
+        "note-settled",
+        "trash-path",
         "anthropic-transport",
         "backend-probe",
         "chat-client",

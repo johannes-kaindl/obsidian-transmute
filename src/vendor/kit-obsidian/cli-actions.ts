@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.166.0, src/obsidian/cli-actions.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/obsidian/cli-actions.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** cli-actions — binds a plugin's actions to the Obsidian CLI (`Plugin.registerCliHandler`, Obsidian 1.12.2) under the contract of code-kit
  *  `pure/cli-contract`. A plugin describes its actions and hands them over once in `onload`; this module registers `<plugin-id>:status` and one
  *  command per action, checks what the CLI handed to the handler, resolves `path=`, `file=` and `folder=`, catches whatever the action throws
@@ -296,15 +296,6 @@ function describeDefects(id: unknown, actions: readonly CliAction[], hasState: b
   }
 }
 
-/** An answer carries text from files the plugin did not write. A control character in it (all but line break and tab) would reach the terminal and
- *  could clear the screen or cover earlier lines: the text form shows a replacement character, JSON escapes it, so its data stay the same. */
-function forTerminal(answer: string, format: CliFormat): string {
-  return answer.replace(/\p{Cc}/gu, (c) => {
-    if (c === "\n" || c === "\t") return c;
-    return format === "json" ? `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}` : "\uFFFD";
-  });
-}
-
 /** How an error leaves a handler. Under `created`, `changed` and `deleted` the contract asks for paths. A failed run that claims such an effect
  *  and names none: a state-only action has no file to name, its envelope says `state_only`, as its successes do; any other action did not say
  *  where it wrote, so the effect is `unknown`. */
@@ -417,16 +408,16 @@ export function registerCliActions(plugin: Plugin, actions: readonly CliAction[]
   type Produce = (check: CliParamsOk, command: string, previewOnly: () => void) => CliOutcome | Promise<CliOutcome>;
   const bind = (spec: CliActionSpec, produce: Produce): void => {
     const command = cliCommandName(id, spec.name);
-    const answer = async (params: unknown): Promise<{ text: string; format: CliFormat }> => {
+    const handler: CliHandlerFn = async (params) => {
       let format: CliFormat = "text";
       // Nothing was asked to write: a dry run, or a guarded real run that calls nothing but the preview. A failure then claims no effect.
       let harmless = false;
       try {
         const check = checkCliParams(command, spec, textParams(params), { ignore: CLI_HOST_KEYS });
         format = check.format;
-        if (!check.ok) return { text: cliErrorAnswer(command, check.error, format), format };
+        if (!check.ok) return cliErrorAnswer(command, check.error, format);
         harmless = check.dryRun;
-        return { text: cliAnswer(command, await produce(check, command, () => { harmless = true; }), format, cliAnswerOptionsFor(spec, check.dryRun)), format };
+        return cliAnswer(command, await produce(check, command, () => { harmless = true; }), format, cliAnswerOptionsFor(spec, check.dryRun));
       } catch (thrown) {
         let e: unknown = thrown;
         if (options.foreignErrorMessage !== undefined && !(thrown instanceof CliActionError)) {
@@ -435,16 +426,12 @@ export function registerCliActions(plugin: Plugin, actions: readonly CliAction[]
         }
         const error = cliErrorOf(e);
         try {
-          return { text: errorAnswer(spec, command, error, format, cliFailureExtra(spec, harmless, e)), format };
+          return errorAnswer(spec, command, error, format, cliFailureExtra(spec, harmless, e));
         } catch {
           // what the error carried could not be written as JSON; the error itself always can
-          return { text: errorAnswer(spec, command, error, format, spec.writes && !harmless && error.code === "failed" ? { effect: "unknown" } : {}), format };
+          return errorAnswer(spec, command, error, format, spec.writes && !harmless && error.code === "failed" ? { effect: "unknown" } : {});
         }
       }
-    };
-    const handler: CliHandlerFn = async (params) => {
-      const { text, format } = await answer(params);
-      return forTerminal(text, format);
     };
     try {
       (register as CliRegisterFn).call(plugin, command, spec.description, flagsFor(spec), handler);

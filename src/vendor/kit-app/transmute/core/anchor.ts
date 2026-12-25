@@ -1,6 +1,7 @@
-// vendored from obsidian-kit@0.166.0, src/apps/transmute/core/anchor.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/transmute/core/anchor.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Welche Stelle eines geaenderten Texts ist noch dieselbe? Daran haengen die Haekchen: beim Schreiben und immer, wenn eine Liste neu gerechnet wird.
-import { keptLines } from "./kept-lines";
+import { keptLines } from "../../../kit/kept-lines";
+import { baseName } from "../../../kit/rel-path";
 import type { Hit } from "./types";
 
 /** Eine gerechnete Trefferliste mit ihren Haekchen und dem Text, auf dem sie steht. */
@@ -68,4 +69,26 @@ export function carrySelection(before: Listed, text: string, hits: readonly Hit[
   });
   const found = hits.map((hit) => { const old = known.get(hit.start); return old?.matched === hit.matched ? old : null; });
   return { selected: found.map((old) => old?.on === true), whole: hits.length === before.hits.length && found.every((old) => old !== null) };
+}
+
+/**
+ * Welche gemerkten Listen gehoeren zu einer Notiz? Ihre eigene, wenn sie am selben Pfad noch denselben Text traegt. Sonst die mit genau diesem Text, deren Notiz ihn nicht mehr traegt (verschoben,
+ * umbenannt, mit einer anderen getauscht), dann die am selben Pfad, dann die einer verschwundenen Notiz mit demselben Dateinamen. Kommen mehrere in Frage, gelten alle zusammen.
+ * `textAt`: der jetzige Text einer Notiz; `null`: es gibt sie nicht mehr; `undefined`: nicht gelesen, ueber sie ist nichts bekannt.
+ */
+export function listsFor(kept: ReadonlyMap<string, Listed>, textAt: (path: string) => string | null | undefined): (path: string, text: string) => readonly Listed[] {
+  const byText = new Map<string, Listed[]>();
+  const byName = new Map<string, Listed[]>();
+  const add = (to: Map<string, Listed[]>, key: string, listed: Listed): void => { const at = to.get(key); if (at) at.push(listed); else to.set(key, [listed]); };
+  for (const [path, listed] of kept) {
+    const now = textAt(path);
+    if (now === undefined || now === listed.text) continue;
+    add(byText, listed.text, listed);
+    if (now === null) add(byName, baseName(path), listed);
+  }
+  return (path, text) => {
+    const own = kept.get(path);
+    if (own?.text === text) return [own];
+    return byText.get(text) ?? (own === undefined ? byName.get(baseName(path)) ?? [] : [own]);
+  };
 }

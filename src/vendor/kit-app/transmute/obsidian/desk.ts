@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.166.0, src/apps/transmute/obsidian/desk.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/transmute/obsidian/desk.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Stand hinter dem Fenster „Suchen und Ersetzen“ (Welle 42, Auftrags-Fenster Etappe 5): Sitzung, Lauf, Schreibwege und der Vault-Lauf leben im Halter des Kits (`createPromptPanelHost`) und
 // überstehen das Schließen der Ansicht. Die Ansicht (`./view`) zeichnet nur.
 //
@@ -43,7 +43,7 @@ import {
 import { growthCheck, problemText, provenReader, runsInTime, type GrowthCheck, type MatchRun, type PatternRule, type RunCheck } from "../core/model-run";
 import { createPromptHistory, type PromptHistory, type PromptHistoryEntry } from "../../../kit-obsidian/prompt-history";
 import type { ChatMessage, RuleDraft, Version } from "../core/types";
-import { carrySelection, type Listed } from "../core/anchor";
+import { carrySelection, listsFor, type Listed } from "../core/anchor";
 import { applyHitsToText } from "../../../kit/hit-apply";
 import { runOverFiles } from "../../../kit/file-run";
 import { buildSample, chooseSampleSource } from "../core/vault/sample";
@@ -154,7 +154,7 @@ export class TransmuteDesk {
   private previewKey: string | null = null;
   /** Der Text je Datei, auf dem die Treffer der Vorschau stehen: nur auf ihn wird geschrieben. */
   private previewTexts = new Map<string, string>();
-  /** Wo die Person im Vault etwas abgewählt hat, je Datei: eine neue Vorschau mit demselben Muster behält es. */
+  /** Die zuletzt gezeigte Liste je Datei: was darin abgewählt war, behält eine neue Vorschau mit demselben Muster, auch wenn die Datei verschoben wurde. */
   private kept: { pattern: string; files: Map<string, Listed> } = { pattern: "", files: new Map() };
   /** Pause des Vault-Laufs (Kit `macrotask-pause`): ein Makrotask ohne Timer, den Chromium im Hintergrund nicht drosselt. */
   private readonly macrotask = createMacrotaskPause();
@@ -827,13 +827,12 @@ export class TransmuteDesk {
     return JSON.stringify([ruleKey(rule), this.vault.filter]);
   }
 
-  /** Merkt sich vor dem Räumen der Liste, was abgewählt ist. Unvollständige Listen sind es von selbst, das ist keine Wahl. */
+  /** Merkt sich vor dem Räumen der Liste, was abgewählt ist; von einer ganz angehakten Datei nur den Text. Unvollständige Listen sind es von selbst, das ist keine Wahl. */
   private keepUnticked(): void {
     for (const { path, hits, selected, complete } of this.vault.files) {
       const text = this.previewTexts.get(path);
       if (text === undefined || !complete) continue;
-      if (selected.some((on) => !on)) this.kept.files.set(path, { text, hits, selected });
-      else this.kept.files.delete(path);
+      this.kept.files.set(path, selected.some((on) => !on) ? { text, hits, selected } : { text, hits: [], selected: [] });
     }
   }
 
@@ -868,12 +867,17 @@ export class TransmuteDesk {
     return [...out].sort();
   }
 
-  /** Kandidaten, Vervollständigungen und Beispieltext zum aktuellen Filter; der jüngste Aufruf gewinnt. */
-  async refreshCandidates(): Promise<void> {
-    const ticket = ++this.candidateTicket;
+  /** Die Notizen, die der Filter jetzt trifft. */
+  private listVault(): void {
     this.vaultPaths = listCandidates(this.app, this.vault.filter);
     this.vault.candidates = this.vaultPaths.length;
     this.vault.total = this.app.vault.getMarkdownFiles().length;
+  }
+
+  /** Kandidaten, Vervollständigungen und Beispieltext zum aktuellen Filter; der jüngste Aufruf gewinnt. */
+  async refreshCandidates(): Promise<void> {
+    const ticket = ++this.candidateTicket;
+    this.listVault();
     this.vault.folders = this.folderChoices();
     this.vault.tags = allTags(this.app);
     const sample = await this.buildVaultSample();
@@ -919,6 +923,9 @@ export class TransmuteDesk {
       const pattern = JSON.stringify([version.rule.regex, version.rule.flags]);
       if (this.kept.pattern !== pattern) this.kept = { pattern, files: new Map() };
       this.previewKey = this.previewKeyOf(version.rule);
+      // Seit dem Öffnen des Fensters können Notizen entstanden, verschoben oder aus dem Filter gefallen sein.
+      this.listVault();
+      this.changed("candidates");
       this.setRun(runStarted(this.vaultPaths.length));
       // Muster laufen erst auf dem Fensterfaden, wenn sie im Worker fertig geworden sind; die uebrigen Notizen stehen als unvollstaendig da.
       const { read, seen, slow } = provenReader(version.rule, this.vaultPaths, makeReader(this.app), this.inTime, this.o.settings().budgetMs, call.signal);
@@ -932,10 +939,12 @@ export class TransmuteDesk {
       this.vault.pending = false;
       for (const path of slow) run.files.push({ path, hits: [], selected: [], timedOutAtLine: 0, complete: false });
       this.previewTexts = new Map(run.files.flatMap((f) => { const text = seen.get(f.path); return text === undefined ? [] : [[f.path, text]]; }));
+      const listsOf = listsFor(this.kept.files, (path) => (this.app.vault.getFileByPath(path) === null ? null : seen.get(path)));
       this.vault.files = run.files.map((f) => {
-        const before = this.kept.files.get(f.path);
         const text = this.previewTexts.get(f.path);
-        return before === undefined || text === undefined || !f.complete ? f : { ...f, selected: carrySelection(before, text, f.hits).selected };
+        if (text === undefined || !f.complete) return f;
+        const kept = listsOf(f.path, text).map((before) => carrySelection(before, text, f.hits).selected);
+        return { ...f, selected: f.hits.map((_, i) => kept.every((on) => on[i] === true)) };
       });
       this.vault.totalHits = run.totalHits;
       this.vault.outcome = { applied: null, skippedChanged: [], unreadable: run.unreadable.filter((path) => !seen.has(path)), incomplete: run.files.filter((f) => !f.complete).map((f) => f.path) };
@@ -1036,7 +1045,8 @@ export class TransmuteDesk {
           this.changed("body");
           return { ok: false, message: notTextMessage(this.vault.outcome) };
         }
-        run = await startVaultRun(this.app, active.rule, writable);
+        // Was seit der Vorschau verschoben oder gelöscht wurde, lässt sich nicht sichern; `writeSelected` überspringt und nennt es.
+        run = await startVaultRun(this.app, active.rule, writable.filter((path) => this.app.vault.getFileByPath(path) !== null));
       } catch (err) {
         const message = t("error.snapshotFailed", errorMessage(err));
         new Notice(message);

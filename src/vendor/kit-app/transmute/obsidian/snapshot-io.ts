@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.166.0, src/apps/transmute/obsidian/snapshot-io.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/transmute/obsidian/snapshot-io.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { App } from "obsidian";
 import type { RuleDraft } from "../core/types";
 import { getLang, t } from "../../../kit/i18n";
@@ -61,7 +61,7 @@ export async function startVaultRun(app: App, rule: RuleDraft, paths: readonly s
 /**
  * Trennt vor dem Lauf die Dateien ab, deren Bytes kein UTF-8 sind: sie lassen sich weder sichern noch ohne Verlust
  * umschreiben (`vault.read` liefert Ersatzzeichen), der Lauf überspringt und nennt sie. Gelesen werden die Bytes.
- * Eine fehlende Datei bleibt in `text`: an ihr scheitert `startVaultRun` wie bisher.
+ * Eine fehlende Datei bleibt in `text`: der Lauf sichert sie nicht, und das Schreiben überspringt und nennt sie.
  */
 export async function splitByEncoding(app: App, paths: readonly string[]): Promise<{ text: string[]; notText: string[] }> {
   const adapter = app.vault.adapter;
