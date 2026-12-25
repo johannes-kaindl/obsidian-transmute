@@ -2020,6 +2020,8 @@ async function abschnittPflicht(cdp: Cdp): Promise<void> {
     // Den Denktext aufklappen: in einem zugeklappten <details> hat der Bereich keine Hoehe und nichts, das ueberlaufen koennte.
     // Der Rahmen klappt den Gedankenblock beim Ende des Laufs zu: erst danach oeffnen, sonst nimmt der Abschluss das Oeffnen zurueck.
     await cdp.evaluate("await new Promise((r) => setTimeout(r, 600)); return true;");
+    // Mit der ersten Runde klappt das Panel den Eingabeteil ein, und mit ihm den Gedankenblock (seit Kit 0.164.9).
+    await eingabeOeffnen(cdp);
     const istOffen = async (): Promise<boolean> => (await prop<boolean>(cdp, ".okit-stream-reasoning", "open")) === true;
     for (let i = 0; i < 3 && !(await istOffen()); i++) {
       await click(cdp, ".okit-stream-reasoning summary");
@@ -2037,7 +2039,6 @@ async function abschnittPflicht(cdp: Cdp): Promise<void> {
       fuelle: { in: ".okit-stream-reasoning pre", zeilen: 120 },
       ueberlauf: ROLL,
     };
-    await eingabeOeffnen(cdp);
     zeichnePflicht(bilanz, P1, await messeFokusErhalt(cdp, { selector: ".transmute-regex" }));
     zeichnePflicht(bilanz, P1B, await gegenprobeFokus(cdp, { selector: ".transmute-regex" }));
     zeichnePflicht(bilanz, P2, await messeErreichbarkeit(cdp, erreichbar));
@@ -3161,7 +3162,10 @@ const WP_UNGEPROBT = "(d+)(c+)x";
 const WP_TEXT = "Probe abcdx und aabbccddx, dazu aaaax und ddccx.\n";
 const WP_ERWARTET = "Probe dcba und ddccbbaa, dazu aaaax und ddccx.\n";
 const WP_STILLSTAND_MS = 100;
-const WP_ZU_LANGSAM = /not run: the probe on \d+ characters took \d+ ms|nicht ausgeführt: Die Probe auf \d+ Zeichen brauchte \d+ ms/;
+/** Abgelehnt an den kuenstlichen Zeilen der Wachstumsprobe. */
+const WP_WAECHST = /On just \d+ characters this pattern already took \d+ ms|Schon auf \d+ Zeichen brauchte dieses Muster \d+ ms/;
+/** Abgelehnt am Text der Notiz selbst; die laengste Zeile hat 3000 Zeichen (`WP_ABSATZ`). */
+const WP_NICHT_FERTIG = /did not finish on this text within \d+ ms.*\(3000 characters\)|auf diesem Text nicht innerhalb von \d+ ms fertig.*\(3000 Zeichen\)/;
 const WP_GETIPPT_BOESE = "(.*),(.*),(.*);";
 const WP_GETIPPT_HARMLOS = "(c+)(d+)x";
 /** Ein Absatz mit 3000 Zeichen, voller Kommas und ohne Semikolon: der schlechteste Fall fuer das Muster oben. */
@@ -3192,14 +3196,34 @@ async function stillstandStoppen(cdp: Cdp): Promise<number> {
   `);
 }
 
-/** Alle Markdown-Dateien des Vaults samt Inhalt, als ein Vergleichswert. */
-async function vaultInhalt(cdp: Cdp): Promise<string> {
-  return cdp.evaluate<string>(`
+/** Alle Markdown-Dateien des Vaults samt Inhalt. */
+async function vaultInhalt(cdp: Cdp): Promise<Map<string, string>> {
+  return new Map(JSON.parse(await cdp.evaluate<string>(`
     const files = app.vault.getMarkdownFiles().sort((a, b) => a.path.localeCompare(b.path));
     const out = [];
     for (const f of files) out.push([f.path, await app.vault.read(f)]);
     return JSON.stringify(out);
-  `);
+  `)) as [string, string][]);
+}
+
+/** Was sich seit `davor` geaendert hat, auf der Platte und im Editor der offenen Notiz; leer heisst unveraendert. */
+async function geaendert(cdp: Cdp, davor: ReadonlyMap<string, string>, pfad: string, erwartet: string): Promise<string[]> {
+  const jetzt = await vaultInhalt(cdp);
+  const kurz = (t: string | null | undefined): string => (t == null ? "(fehlt)" : `„${t.slice(0, 80)}“`);
+  const out = [...new Set([...davor.keys(), ...jetzt.keys()])].filter((p) => davor.get(p) !== jetzt.get(p)).map((p) => `Platte ${p}: ${kurz(davor.get(p))} -> ${kurz(jetzt.get(p))}`);
+  const puffer = await dateiPufferInhalt(cdp, pfad);
+  if (puffer !== erwartet) out.push(`Editor ${pfad}: ${kurz(puffer)} statt ${kurz(erwartet)}`);
+  return out;
+}
+
+const dateiBefund = (anders: readonly string[]): string => (anders.length === 0 ? "Dateien unveraendert" : `GEAENDERT: ${anders.join("; ")}`);
+
+/** Der Editor speichert verzoegert: erst wenn die Platte den Text traegt, darf die naechste Szene die Datei neu schreiben. */
+async function gespeichert(cdp: Cdp, pfad: string, text: string): Promise<boolean> {
+  return (await pollUntil<boolean>(cdp, `
+    const f = app.vault.getAbstractFileByPath(${JSON.stringify(pfad)});
+    return f && (await app.vault.read(f)) === ${JSON.stringify(text)} ? true : null;
+  `, 10_000, 200)) === true;
 }
 
 type WpStand = { treffer: number; problem: string | null; meldung: string };
@@ -3318,11 +3342,11 @@ async function abschnittWachstum(cdp: Cdp): Promise<void> {
 
     const davor = await vaultInhalt(cdp);
     const boese = await regelLaden(cdp, WP_BOESE, "y", true);
-    const bleibt = (await vaultInhalt(cdp)) === davor && (await dateiPufferInhalt(cdp, pfad)) === WP_TEXT;
+    const bleibt = await geaendert(cdp, davor, pfad, WP_TEXT);
     if (geeicht < 250) unmeasured(WP1, `Stillstandsmessung sieht einen 300-ms-Block nur als ${geeicht} ms`);
     else record(WP1,
-      boese.stand?.problem === "too-slow" && boese.stand.treffer === 0 && WP_ZU_LANGSAM.test(boese.stand.meldung) && boese.stillstand < WP_STILLSTAND_MS && bleibt,
-      `${wpBeschreibung(boese.stand)}; laengster Stillstand ${boese.stillstand} ms (Eichblock ${geeicht} ms), Ergebnis nach ${boese.dauer} ms; Dateien unveraendert=${bleibt}`);
+      boese.stand?.problem === "too-slow" && boese.stand.treffer === 0 && WP_WAECHST.test(boese.stand.meldung) && boese.stillstand < WP_STILLSTAND_MS && bleibt.length === 0,
+      `${wpBeschreibung(boese.stand)}; laengster Stillstand ${boese.stillstand} ms (Eichblock ${geeicht} ms), Ergebnis nach ${boese.dauer} ms; ${dateiBefund(bleibt)}`);
 
     const harmlos = await regelLaden(cdp, WP_HARMLOS, "$4$3$2$1", false);
     await anwendenKlicken(cdp);
@@ -3330,14 +3354,16 @@ async function abschnittWachstum(cdp: Cdp): Promise<void> {
     const danach = await dateiPufferInhalt(cdp, pfad);
     record(WP2, harmlos.stand?.problem === null && harmlos.stand.treffer === 2 && danach === WP_ERWARTET, `${wpBeschreibung(harmlos.stand)}; Notiz „${danach}“`);
 
+    if (danach !== null && !(await gespeichert(cdp, pfad, danach))) throw new Vorbedingung("die Notiz aus WP2 steht nach 10 s nicht auf der Platte");
     await schreiben();
+    await dateiOeffnen(cdp, pfad);
     const davorOhne = await vaultInhalt(cdp);
     await cdp.evaluate(`window.__tmWorker = window.Worker; window.Worker = function () { throw new Error("smoke: kein Worker"); }; return true;`);
     try {
       const ohne = await regelLaden(cdp, WP_UNGEPROBT, "y", false);
-      const still = (await vaultInhalt(cdp)) === davorOhne && (await dateiPufferInhalt(cdp, pfad)) === WP_TEXT;
-      record(WP3, ohne.stand?.problem === "unchecked" && ohne.stand.treffer === 0 && WP_UNGEPRUEFT.test(ohne.stand.meldung) && still,
-        `${wpBeschreibung(ohne.stand)}; Dateien unveraendert=${still}`);
+      const still = await geaendert(cdp, davorOhne, pfad, WP_TEXT);
+      record(WP3, ohne.stand?.problem === "unchecked" && ohne.stand.treffer === 0 && WP_UNGEPRUEFT.test(ohne.stand.meldung) && still.length === 0,
+        `${wpBeschreibung(ohne.stand)}; ${dateiBefund(still)}`);
     } finally {
       await cdp.evaluate(`window.Worker = window.__tmWorker; delete window.__tmWorker; return true;`);
     }
@@ -3346,11 +3372,11 @@ async function abschnittWachstum(cdp: Cdp): Promise<void> {
     await dateiOeffnen(cdp, pfad);
     const davorGetippt = await vaultInhalt(cdp);
     const getippt = await regelTippen(cdp, WP_GETIPPT_BOESE);
-    const unveraendert = (await vaultInhalt(cdp)) === davorGetippt && (await dateiPufferInhalt(cdp, pfad)) === WP_ABSATZ;
+    const unveraendert = await geaendert(cdp, davorGetippt, pfad, WP_ABSATZ);
     if (geeicht < 250) unmeasured(WP4, `Stillstandsmessung sieht einen 300-ms-Block nur als ${geeicht} ms`);
     else record(WP4,
-      getippt.stand?.problem === "too-slow" && getippt.stand.treffer === 0 && WP_ZU_LANGSAM.test(getippt.stand.meldung) && getippt.stillstand < WP_STILLSTAND_MS && unveraendert,
-      `${wpBeschreibung(getippt.stand)}; laengster Stillstand ${getippt.stillstand} ms, Ablehnung ${getippt.dauer} ms nach dem letzten Anschlag; Dateien unveraendert=${unveraendert}`);
+      getippt.stand?.problem === "too-slow" && getippt.stand.treffer === 0 && WP_NICHT_FERTIG.test(getippt.stand.meldung) && getippt.stillstand < WP_STILLSTAND_MS && unveraendert.length === 0,
+      `${wpBeschreibung(getippt.stand)}; laengster Stillstand ${getippt.stillstand} ms, Ablehnung ${getippt.dauer} ms nach dem letzten Anschlag; ${dateiBefund(unveraendert)}`);
 
     await schreiben();
     await dateiOeffnen(cdp, pfad);
