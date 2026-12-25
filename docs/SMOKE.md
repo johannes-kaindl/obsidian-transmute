@@ -66,6 +66,10 @@ Der Grund ist ein gemessener Fehlschlag, kein Vorsichtsprinzip: `manifest.versio
 
 ## Durchläufe
 
+### 2026-12-25 — Obsidian 1.16.2, Welle 50 (Pin obsidian-kit `e6d6055` / code-kit 0.144.0, NA1 und NA2 neu) · **105 grün · 0 rot · 0 übersprungen · 0 nichts gemessen von 105**
+
+Stand `d943541`, Zweitinstanz, frisches Profil, eigener Staging-Vault, 321 s. NA1: Kandidaten vorher „3 of 416 notes“, nach der Vorschau „3 of 417 notes“; die herausgefallene Notiz blieb Byte für Byte gleich, die neue und die verschobene wurden ersetzt. NA2: Haken der neuen Vorschau „aus, an“, der abgewählte Eintrag blieb stehen. Gegenprobe am Tag 0.30.0 mit demselben Treiber (`--nur OffenesFenster`): beide rot. NA1 schrieb dort in die herausgefallene Notiz und ließ die neue und die verschobene aus, NA2 setzte den abgewählten Haken wieder und ersetzte den falschen Eintrag.
+
 ### 2026-12-05 — Obsidian 1.15.1, Welle 42 (Runde B, Auftrags-Fenster, Pin obsidian-kit b9167d8e / code-kit 0.109.0) · **90 grün · 0 rot · 1 übersprungen · 1 nichts gemessen von 92**
 
 Zweitinstanz, frisches Profil, frischer eigener Staging-Vault, Modelle nur als Attrappen; gleiche Bilanz bei Last um 54 (Pin 57f6c26b) und um 5 (Endpin). Ein Lauf auf einem Vault mit Resten eines abgebrochenen Bilderlaufs war 5-mal rot (9 statt 8 Dateien, 3 statt 1 Stand): der Vault muss frisch sein. Treiber auf die Naht `plugin.desk` umgestellt; neu: LK1/LK2 (Denktext und unbrauchbare Antwort bleiben Text) und AF1–AF7 (Cursor und Rollstand nach „Anwenden“ samt einem Cmd+Z, Auswahl, Strom mit „Stop“, Server ohne CORS, Schließen im Lauf mit Statusleiste, Statusleiste aus, „Denken umschalten“). LF1–LF3 (Läufe, Altlauf mit Binärdatei) grün. „Renderer atmet“ blieb ohne Messung: der Hauptstrang war nach dem Klick rund 5 s in einem Stück belegt, ohne UI-Freigabe; ein Vergleich mit Runde A unter gleicher Last steht aus. „Abbrechen beendet den Lauf“ bleibt übersprungen.
