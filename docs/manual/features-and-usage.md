@@ -57,7 +57,14 @@ Transmute solves a gap Obsidian leaves open: the built-in search is read-only, a
 
 **Across the vault**, two things differ. The preview is not recomputed while you type — reading a few hundred notes is not something to do between two keystrokes, so it sits behind **"Compute preview"**; while it runs you get a progress line and a **"Cancel"** button that really stops it. And applying writes to files that are not open in an editor, so Cmd+Z cannot help: a snapshot is written first, above 50 affected files a dialog asks once more, and afterwards an **"Undo"** button opens the restore dialog for the snapshot, with a checkbox per file; older runs are under **"Saved runs"**. Files that changed between preview and apply are skipped, and the panel says how many — they are never replaced against a text you did not see. Compute the preview again to include them: what you unticked stays unticked.
 
-Known limit: in three rare cases a match you unticked is ticked again in the next preview. The note was **renamed and edited** between two previews (it counts as a new note), it was **moved and then moved back** to where it was before, or it uses **Windows line breaks** without one at the very end and entries were added or removed there. Look through the list again before you apply after such a change; a run that went wrong can be undone.
+Known limit: in some cases a match you unticked is ticked again in the next preview, and **"Apply"** then replaces it. Look through the list again before you apply if, since the last preview, a note
+
+- was **renamed** and also edited, renamed after a run had changed it, or renamed while another note took its old name;
+- was **moved and then moved back**;
+- now has **exactly the text** that it or another note had in an earlier preview;
+- uses **Windows line breaks** without one at the very end, and lines were added, removed or reordered at the end.
+
+A run that went wrong can be undone.
 
 ### Configuration
 

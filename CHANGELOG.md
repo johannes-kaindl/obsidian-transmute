@@ -11,7 +11,11 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Fixed
 
 - Whole vault: if a note changed while the Transmute window was open, Transmute could replace text you did not mean to change. A note that no longer matched your filter was still changed. And if a note was edited between the preview and “Apply”, the next preview ticked everything in it again, also what you had unticked. A run that went wrong can be undone: run the command “Restore a run” and choose it.
-- Still possible, and rare: a match you unticked is ticked again if its note was renamed and edited between two previews, moved and then moved back, or uses Windows line breaks without one at the very end and entries were added or removed there. Look through the list again before you apply after such a change.
+- Still open: in some cases a match you unticked is ticked again in the next preview, and “Apply” then replaces it. Look through the list again before you apply if, since the last preview, a note
+  - was renamed and also edited, renamed after a run had changed it, or renamed while another note took its old name;
+  - was moved and then moved back;
+  - now has exactly the text that it or another note had in an earlier preview;
+  - uses Windows line breaks without one at the very end, and lines were added, removed or reordered at the end.
 
 ## [0.30.0] — 2026-12-24
 
