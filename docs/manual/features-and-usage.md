@@ -55,6 +55,13 @@ Transmute solves a gap Obsidian leaves open: the built-in search is read-only, a
 
    Prefer to decide in the note itself? Set **Settings → Transmute → "Review changes"** to **"In the note"**: "Apply" writes the changes as marks, and **"Review the changes in this note"** shows one card per change. A rule that worked can be kept with **"Save to library"** under it.
 
+Known limits in a single note:
+
+- In some cases a match you unticked is ticked again, and **"Apply"** then replaces it. Look at the ticks once more before you apply if you unticked something in one note, chose matches in **another note** and came back to the first, or if you **deleted a line** you had unticked, chose matches again and then brought the line back with undo.
+- With the scope **"Selection"**, the wrong one of **two lines that read the same** can be replaced if the text above them changed after you selected. Select the line again before you apply.
+
+**Cmd+Z** brings back what a run in an open note replaced.
+
 **Across the vault**, two things differ. The preview is not recomputed while you type — reading a few hundred notes is not something to do between two keystrokes, so it sits behind **"Compute preview"**; while it runs you get a progress line and a **"Cancel"** button that really stops it. And applying writes to files that are not open in an editor, so Cmd+Z cannot help: a snapshot is written first, above 50 affected files a dialog asks once more, and afterwards an **"Undo"** button opens the restore dialog for the snapshot, with a checkbox per file; older runs are under **"Saved runs"**. Files that changed between preview and apply are skipped, and the panel says how many — they are never replaced against a text you did not see. Compute the preview again to include them: what you unticked stays unticked.
 
 Known limit: in some cases a match you unticked is ticked again in the next preview, and **"Apply"** then replaces it. Look through the list again before you apply if, since the last preview, a note

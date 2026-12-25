@@ -20,6 +20,16 @@ All notable changes to this project are documented here. The format follows [Kee
 - While the LLM Endpoint Manager is turned on but cannot read its settings, nothing is sent to an older address stored in this plugin.
 - If a settings change cannot be saved, for example on a full disk, a notice says so. Until now it was lost without a message when Obsidian closed.
 
+### Known limits
+
+These cases are not new, 0.31.0 has them too.
+
+- In some cases a match you unticked is ticked again, and **Apply** then replaces it. Look at the ticks once more before you apply if
+  - you unticked something in one note, chose matches in another note, and came back to the first;
+  - you deleted a line you had unticked, chose matches again, for example with **Select all**, and then brought the line back with undo.
+- With the scope **Selection**, the wrong one of two lines that read the same can be replaced if the text above them changed after you selected. Select the line again before you apply.
+- For **Whole vault**, the cases listed under 0.31.0 still apply.
+
 ## [0.31.0] — 2026-12-25
 
 ### Added
