@@ -6,16 +6,38 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- A pattern you typed that Transmute considers slow now offers **Run it anyway**. It then runs on your text in the background, within the time limit.
+- After a result with matches, the request and pattern fields fold away so that the list gets the space. A button brings them back.
 - “Model for diagnoses” in the connection settings: “Why doesn't this match?” can use a model of its own. Without a choice the model of the rule answers, as before. The choice applies only at the endpoint where you made it.
+
+### Changed
+
+- Patterns you type are now checked in the background before they run, like patterns from the model. A slow pattern no longer freezes the window. A pattern that has finished there runs without the limit of 4,000 characters per line.
+- The list of the vault preview shows each match with a few words around it, and the preview shows its progress while the pattern is being checked.
+- On phones and tablets, a model server that needs an API key must now allow requests from the app (CORS). Servers without a key work as before.
 
 ### Fixed
 
+- What you unticked now stays unticked in far more cases: after applying, after changing only the replacement and after switching the scope. A match whose place in the text has changed is not ticked, and the status says how many. Before, the next click could replace what you had taken out. For **Whole vault**, some cases remain; they are listed below.
+- **Whole vault:** a file is written only if it still holds the text of the preview. Files that were changed, moved or deleted since are skipped, and the message says how many.
+- **Whole vault:** narrowing the filter clears the preview, so nothing outside the shown scope is written. The preview takes the notes that exist now, also those created or renamed after you opened the window.
+- **Whole vault:** of several entries with the same line, deleting or moving one no longer passes its tick on to another.
+- **Whole vault:** notes that start with a byte order mark (BOM) are no longer skipped. The mark stays in the file.
+- **Whole vault:** a frequent pattern such as `[a-z]` no longer keeps the preview of several thousand notes from finishing.
+- When a pattern does not finish on your text, the message says so and names the longest line.
+- Loading a saved or past pattern no longer freezes the window while it is being checked.
+- The settings page shows the stored system prompt when you open it again. Before, it could show an old text, and the next key you pressed replaced your prompt with it.
 - Whole vault: if a note changed while the Transmute window was open, Transmute could replace text you did not mean to change. A note that no longer matched your filter was still changed. And if a note was edited between the preview and “Apply”, the next preview ticked everything in it again, also what you had unticked. A run that went wrong can be undone: run the command “Restore a run” and choose it.
 - Still open: in some cases a match you unticked is ticked again in the next preview, and “Apply” then replaces it. Look through the list again before you apply if, since the last preview, a note
   - was renamed and also edited, renamed after a run had changed it, or renamed while another note took its old name;
   - was moved and then moved back;
   - now has exactly the text that it or another note had in an earlier preview. Notes made from the same template, such as daily notes, get there easily: after a run, one can read just as another did before;
   - uses Windows line breaks without one at the very end, and lines were added, removed or reordered at the end.
+
+### Security
+
+- With an API key, loading the model list and checking the server no longer follow a redirect to another server. Before, the key could be sent on to it.
+- On phones and tablets, a request with an API key no longer follows a redirect.
 
 ## [0.30.0] — 2026-12-24
 
