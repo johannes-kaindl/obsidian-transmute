@@ -20,10 +20,16 @@ export const MODEL_FLAGS = /^[gimsu]*$/;
 /** Ein Probelauf ueber mehrere Notizen fasst so viele Zeichen in einen Worker zusammen. */
 const BATCH_CHARS = 200_000;
 
+/** Und so viele Notizen: gelesen wird meist aus dem Zwischenspeicher, ohne Pause fuer das Fenster. */
+const BATCH_NOTES = 200;
+
+/** Mehr Treffer hat ein Buendel nie: hoechstens einen je Zeichen und je Umbruch. Gemessen: 150.000 Treffer kosten beim Uebergeben 40 ms auf dem Fensterfaden. */
+const BATCH_HITS = 2 * BATCH_CHARS + 1;
+
 export type PatternRule = Pick<RuleDraft, "regex" | "flags">;
 export type WorkerHost = Pick<RegexWorkerOptions, "makeWorker" | "timers">;
 /** Wird `rule` auf `text` innerhalb von `timeoutMs` fertig? `"too-many"`: fertig, aber an der Trefferzahl abgebrochen, der Rest des Textes ist nicht geprueft. */
-export type RunCheck = (rule: PatternRule, text: string, timeoutMs: number) => Promise<boolean | "too-many">;
+export type RunCheck = (rule: PatternRule, text: string, timeoutMs: number, maxHits?: number) => Promise<boolean | "too-many">;
 
 /** Zeilendeckel, nur noch dort, wo ohne Beweis gerechnet wird (`StepOptions.proven` fehlt): auf einem Text, auf dem das Muster im Worker fertig wurde, gibt es keinen. Ein Muster ueber Zeilen traefe mit ihm die ganze Notiz. */
 export const lineCap = (rule: PatternRule): { maxLineChars?: number } =>
@@ -39,10 +45,14 @@ export type GrowthCheck = (rule: PatternRule) => Promise<ProbeResult | "no-worke
 export const growthCheck = (rule: PatternRule, host: Pick<ProbeWorkerOptions, "makeWorker" | "timers"> = {}): Promise<ProbeResult | "no-worker"> =>
   probeGrowthInWorker(rule, { timeoutMs: GROWTH_TIMEOUT_MS, maxLineChars: MODEL_LINE_CHARS, ...host });
 
-/** Der Satz zu einem Problem: die Gruende des Kits und der eigene „liess sich nicht pruefen“. */
-export function problemText(problem: RuleProblem, lang: "en" | "de", t?: (key: RuleProblemKey | "error.unchecked", ...args: string[]) => string): string {
-  if (problem.kind !== "unchecked") return ruleProblemText(problem, lang, t);
-  return t?.("error.unchecked") ?? TRANSMUTE_STRINGS[lang]["error.unchecked"];
+type OwnProblemKey = "error.unchecked" | "error.tooSlowText";
+
+/** Der Satz zu einem Problem: die Gruende des Kits und die zwei eigenen, „liess sich nicht pruefen“ und „auf diesem Text nicht fertig“ (der Satz des Kits spricht von der Probe auf kuenstlichen Zeilen). */
+export function problemText(problem: RuleProblem, lang: "en" | "de", t?: (key: RuleProblemKey | OwnProblemKey, ...args: string[]) => string): string {
+  const own = (key: OwnProblemKey, ...args: string[]): string => t?.(key, ...args) ?? args.reduce((text, arg, i) => text.replace(`{${i}}`, arg), TRANSMUTE_STRINGS[lang][key]);
+  if (problem.kind === "unchecked") return own("error.unchecked");
+  if (problem.kind === "too-slow" && problem.growth !== true) return own("error.tooSlowText", String(Math.round(problem.ms)), String(problem.longestLine));
+  return ruleProblemText(problem, lang, t);
 }
 
 export type MatchRun = (text: string, patterns: readonly WorkerPattern[], opts: RegexWorkerOptions) => Promise<RegexWorkerResult>;
@@ -67,45 +77,69 @@ export async function relaxedFindings(rule: RuleDraft, text: string, timeoutMs: 
 /**
  * Bei Fristablauf oder Fehler `false`: kein Rueckfall auf den Fensterfaden. Laesst sich gar kein Worker starten, ebenfalls `false`, und `onNoWorker` sagt es.
  */
-export async function runsInTime(rule: PatternRule, text: string, timeoutMs: number, host: WorkerHost = {}, onNoWorker?: () => void): Promise<boolean | "too-many"> {
+export async function runsInTime(rule: PatternRule, text: string, timeoutMs: number, host: WorkerHost = {}, onNoWorker?: () => void, maxHits = MAX_HITS): Promise<boolean | "too-many"> {
   // Der ganze Text, auch Zeilen ueber dem Deckel: dieselbe Pruefung gilt fuer Laeufe mit und ohne Deckel (CLI).
-  const res = await matchInWorker(text, [{ source: rule.regex, flags: effectiveFlags(rule.flags) }], { timeoutMs, maxHits: MAX_HITS, perLine: !isMultilinePattern(rule), ...host });
+  const res = await matchInWorker(text, [{ source: rule.regex, flags: effectiveFlags(rule.flags) }], { timeoutMs, maxHits, perLine: !isMultilinePattern(rule), ...host });
   if (res.complete) return true;
   if (res.reason === "no-worker") { onNoWorker?.(); return false; }
   return res.reason === "too-many" ? "too-many" : false;
 }
 
+/** Was `provenReader` gelesen hat. */
+export interface ProvenReader {
+  /** Der Text, wenn das Muster auf ihm im Worker fertig wurde; sonst `null`, auch fuer eine nicht lesbare Notiz. */
+  readonly read: (path: string) => Promise<string | null>;
+  /** Jeder gelesene Text, auch einer, auf dem das Muster nicht fertig wurde: gerechnet wird nur auf dem, was geprobt wurde. */
+  readonly seen: ReadonlyMap<string, string>;
+  /** Die Notizen, auf denen das Muster nicht fertig wurde. */
+  readonly slow: ReadonlySet<string>;
+}
+
 /**
- * Die Notizen, auf denen das Muster nicht fertig wird. Zeilenweise Muster laufen gebuendelt; reisst ein Buendel die Frist, wird jede Notiz darin einzeln geprueft.
- * Ein Muster ueber Zeilen laeuft je Notiz. `seen` bekommt die gelesenen Texte: gerechnet wird danach nur auf dem, was geprobt wurde.
+ * Liest die Notizen eines Laufs und probt das Muster im Worker, erst kurz bevor der Lauf sie braucht: so zeigt der Lauf Fortschritt, und Abbrechen greift.
+ * Zeilenweise Muster laufen gebuendelt; reisst ein Buendel die Frist, wird jede Notiz darin einzeln geprobt. Ein Muster ueber Zeilen laeuft je Notiz. `read` will die Reihenfolge von `paths`.
  */
-export async function slowNotes(rule: PatternRule, paths: readonly string[], read: (path: string) => Promise<string | null>, check: RunCheck, timeoutMs: number, signal?: AbortSignal, seen?: Map<string, string>): Promise<Set<string>> {
+export function provenReader(rule: PatternRule, paths: readonly string[], source: (path: string) => Promise<string | null>, check: RunCheck, timeoutMs: number, signal?: AbortSignal): ProvenReader {
+  const seen = new Map<string, string>();
   const slow = new Set<string>();
+  const proven = new Set<string>();
+  /** Gelesen und, wenn im Buendel, geprobt; auch das, was nicht lesbar war. */
+  const passed = new Set<string>();
   const joined = !isMultilinePattern(rule);
-  let batch: { path: string; text: string }[] = [];
-  let size = 0;
-  const flush = async (): Promise<void> => {
-    const parts = batch;
-    batch = [];
-    size = 0;
-    if (parts.length === 0) return;
-    const whole = await check(rule, parts.map((p) => p.text).join("\n"), timeoutMs);
-    // Zu viele Treffer brechen den Lauf ab: die Notizen dahinter liefen nie.
-    if (whole === true || (whole === "too-many" && parts.length === 1)) return;
-    for (const part of parts) {
-      if (signal?.aborted === true) return;
-      if (parts.length === 1 || !(await check(rule, part.text, timeoutMs))) slow.add(part.path);
+  let next = 0;
+
+  /** Das naechste Buendel lesen und proben. Eine Notiz, die nicht mehr hineinpasst, beginnt das folgende. */
+  const probeBundle = async (): Promise<void> => {
+    const parts: string[] = [];
+    const texts: string[] = [];
+    for (let size = 0; next < paths.length && signal?.aborted !== true; next++) {
+      const path = paths[next] ?? "";
+      const text = seen.get(path) ?? await source(path);
+      if (text === null) { passed.add(path); continue; }
+      seen.set(path, text);
+      if (parts.length > 0 && (!joined || parts.length === BATCH_NOTES || size + text.length > BATCH_CHARS)) break;
+      passed.add(path);
+      parts.push(path);
+      texts.push(text);
+      size += text.length;
     }
+    if (parts.length < 2 || signal?.aborted === true) return;
+    // Mit dem Deckel der Anzeige (`MAX_HITS`) braeche ein haeufiges Muster jedes Buendel ab, und jede Notiz bekaeme einen eigenen Worker.
+    if ((await check(rule, texts.join("\n"), timeoutMs, BATCH_HITS)) === true) for (const path of parts) proven.add(path);
   };
-  for (const path of paths) {
-    if (signal?.aborted === true) return slow;
-    const text = await read(path);
-    if (text === null) continue;
-    seen?.set(path, text);
-    batch.push({ path, text });
-    size += text.length;
-    if (!joined || size >= BATCH_CHARS) await flush();
-  }
-  await flush();
-  return slow;
+
+  return {
+    seen,
+    slow,
+    read: async (path) => {
+      while (next < paths.length && !passed.has(path) && signal?.aborted !== true) await probeBundle();
+      const text = seen.get(path);
+      if (text === undefined || signal?.aborted === true) return null;
+      if (proven.has(path)) return text;
+      // Zu viele Treffer: das Muster ist fertig, und auf dem Fensterfaden endet es am selben Deckel.
+      if ((await check(rule, text, timeoutMs)) !== false) return text;
+      slow.add(path);
+      return null;
+    },
+  };
 }

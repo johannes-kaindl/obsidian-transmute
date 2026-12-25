@@ -1,5 +1,6 @@
 // vendored from obsidian-kit@0.166.0, src/apps/transmute/obsidian/vault-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { t, tn } from "../../../kit/i18n";
+import { clipContext } from "../../../kit/clip-context";
 import type { FileFilter } from "../../../kit/file-filter";
 import type { FileHits } from "../../../kit/file-run";
 import { countSelected, fileCheckState } from "../../../kit/hit-selection";
@@ -167,8 +168,10 @@ export function renderVaultList(
       hitBox.disabled = !file.complete;
       hitBox.onchange = (): void => handlers.onToggleHit(file.path, index);
       hitRow.createSpan({ cls: "transmute-hit-line", text: t("view.line", String(hit.line + 1)) });
-      hitRow.createDiv({ cls: "transmute-hit-before", text: hit.before });
-      hitRow.createDiv({ cls: "transmute-hit-after", text: hit.after });
+      // Gekürzt wie in der Notizliste: bei einem Muster über Zeilen ist `before` die ganze Notiz.
+      const { lead, lag } = clipContext(hit.before, hit.start - hit.lineStart, hit.end - hit.lineStart);
+      hitRow.createDiv({ cls: "transmute-hit-before", text: lead + hit.matched + lag });
+      hitRow.createDiv({ cls: "transmute-hit-after", text: lead + hit.replacement + lag });
     });
   }
 }

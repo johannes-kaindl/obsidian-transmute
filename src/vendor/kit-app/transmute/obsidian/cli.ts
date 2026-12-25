@@ -7,7 +7,7 @@
 import type { App } from "obsidian";
 import { compileRule, effectiveFlags, isMultilinePattern } from "../../../kit/regex-compile";
 import { TransmuteSession, type SessionOptions } from "../core/session";
-import { growthCheck, problemText, runsInTime, slowNotes, type RunCheck } from "../core/model-run";
+import { growthCheck, problemText, provenReader, runsInTime, type RunCheck } from "../core/model-run";
 import { buildSample, chooseSampleSource } from "../core/vault/sample";
 import { MAX_HITS, type TransmuteSettings } from "../core/settings";
 import type { Hit, RuleDraft, RuleProblem, Version } from "../core/types";
@@ -118,7 +118,7 @@ async function refuseSlowGrowth(rule: Omit<RuleDraft, "explanation">): Promise<v
   if (!compileRule(rule).ok) return;
   const growth = await growthCheck(rule);
   if (growth === "no-worker") throw problemError({ kind: "unchecked" });
-  if (!growth.ok) throw problemError({ kind: "too-slow", ms: growth.ms, sampleChars: growth.sampleChars, longestLine: growth.longestLine });
+  if (!growth.ok) throw problemError({ kind: "too-slow", growth: true, ms: growth.ms, sampleChars: growth.sampleChars, longestLine: growth.longestLine });
 }
 
 function problemError(problem: RuleProblem): CliActionError {
@@ -147,7 +147,7 @@ async function refuseSlowRun(rule: Omit<RuleDraft, "explanation">, text: string,
   throw new CliActionError("refused", TOO_SLOW_ON_TEXT, "Simplify the pattern.");
 }
 
-const inTime: RunCheck = (rule, text, timeoutMs) => runsInTime(rule, text, timeoutMs);
+const inTime: RunCheck = (rule, text, timeoutMs, maxHits) => runsInTime(rule, text, timeoutMs, {}, undefined, maxHits);
 
 /** One match as the panel shows it: the words around it, not the whole line. A multi-line pattern has no line of its own, only an offset. */
 function shownHit(hit: Hit, multiline: boolean): { line: number | null; offset: number; match: string; replacement: string; lead: string; lag: string } {
@@ -235,16 +235,17 @@ async function previewVault(settings: TransmuteSettings, call: CliCall): Promise
     if (performance.now() > deadline) overrun.abort();
     return reader(path);
   };
-  const seen = new Map<string, string>();
-  const probed = (path: string): Promise<string | null> => Promise.resolve(seen.get(path) ?? null);
-  const slow = await slowNotes(version.rule, scope.paths, read, inTime, settings.budgetMs, overrun.signal, seen);
+  const { read: proven, seen, slow } = provenReader(version.rule, scope.paths, read, inTime, settings.budgetMs, overrun.signal);
   const pause = createMacrotaskPause();
   const run = await runOverFiles(
-    scope.paths.filter((p) => !slow.has(p)), version.rule, version.riskAccepted === version.rule.regex, probed,
+    scope.paths, version.rule, version.riskAccepted === version.rule.regex, proven,
     { budgetMs: settings.budgetMs, maxHits: MAX_HITS, now: () => performance.now() },
     { yieldToUi: () => pause.pause(), signal: overrun.signal },
   ).finally(() => pause.close());
   if (run.problem !== null) throw problemError(run.problem);
+  // A note that was read but not searched (too slow, or the budget ran out before its turn) is not one that cannot be read.
+  const unreadable = run.unreadable.filter((path) => !seen.has(path));
+  const searched = run.scanned - (run.unreadable.length - unreadable.length);
 
   const multiline = isMultilinePattern(version.rule);
   const flags = effectiveFlags(version.rule.flags);
@@ -263,26 +264,26 @@ async function previewVault(settings: TransmuteSettings, call: CliCall): Promise
   const remarks = [
     cut.length === 0 ? "" : ` (showing ${cut.join(", ")})`,
     gaps.length === 0 ? "" : `; ${cliCount(gaps.length, "note")} could not be searched completely, the count is incomplete`,
-    run.unreadable.length === 0 ? "" : `; ${cliCount(run.unreadable.length, "note")} could not be read`,
+    unreadable.length === 0 ? "" : `; ${cliCount(unreadable.length, "note")} could not be read`,
     slow.size === 0 ? "" : `; the pattern did not finish in time on ${cliCount(slow.size, "note")}, they were not searched`,
     overrun.signal.aborted ? `; stopped after ${seconds} s (raise seconds= or narrow folder=), the rest was not searched` : "",
   ].join("");
   return {
     summary: `${cliCount(run.totalHits, "match", "matches")} of /${version.rule.regex}/${flags} in ${cliCount(run.files.length, "note")}, `
-      + `${run.scanned} of ${cliCount(scope.vaultNotes, "note")} searched: ${scope.words}${remarks}. Nothing was written.`,
+      + `${searched} of ${cliCount(scope.vaultNotes, "note")} searched: ${scope.words}${remarks}. Nothing was written.`,
     details: [
       ...gaps.slice(0, fileLimit).map((g) => `${g.path}: incomplete, ${g.reason === "too-many" ? `more than ${MAX_HITS} matches` : `time budget ran out at line ${g.stopped_at_line}`}`),
-      ...run.unreadable.slice(0, fileLimit).map((path) => `${path}: cannot be read`),
+      ...unreadable.slice(0, fileLimit).map((path) => `${path}: cannot be read`),
       ...files.flatMap((f) => f.hits.map((h) => `${f.path}, ${h.line === null ? `offset ${h.offset}` : `line ${h.line}`}: `
         + `${JSON.stringify(h.match)} -> ${JSON.stringify(h.replacement)} in ${JSON.stringify(`${h.lead}${h.match}${h.lag}`)}`)),
     ],
     effect: "none",
     data: {
       regex: version.rule.regex, flags, replacement: version.rule.replacement,
-      count: run.totalHits, complete: gaps.length === 0 && run.unreadable.length === 0 && slow.size === 0 && !overrun.signal.aborted, timed_out: overrun.signal.aborted, too_slow_notes: [...slow].slice(0, fileLimit), vault_notes: scope.vaultNotes, searched: run.scanned,
+      count: run.totalHits, complete: gaps.length === 0 && unreadable.length === 0 && slow.size === 0 && !overrun.signal.aborted, timed_out: overrun.signal.aborted, too_slow_notes: [...slow].slice(0, fileLimit), vault_notes: scope.vaultNotes, searched,
       file_count: run.files.length, files,
       incomplete_count: gaps.length, incomplete: gaps.slice(0, fileLimit),
-      unreadable_count: run.unreadable.length, unreadable: run.unreadable.slice(0, fileLimit),
+      unreadable_count: unreadable.length, unreadable: unreadable.slice(0, fileLimit),
     },
   };
 }

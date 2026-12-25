@@ -4,7 +4,7 @@
 //
 // Notiztext, der zum Modell geht, ist die **Modellfassung** (`modelText`, offene Aenderungsmarken in abgelehnter Form, code-kit `pure/machine-read`); Treffer, Pruefen und Schreiben rechnen am rohen `text`.
 // Fehlt `modelText`, gilt `text`.
-import { sameMatches } from "./anchor";
+import { carrySelection, sameMatches, type Listed } from "./anchor";
 import { growthCheck, lineCap, MODEL_FLAGS, relaxedFindings, type GrowthCheck, type MatchRun, type PatternRule, type RunCheck } from "./model-run";
 import { askUntilValid } from "../../../kit/answer-retry";
 import { activeRound, pushRound, refineBase, EMPTY_ROUNDS, type Rounds } from "../../../kit/rounds";
@@ -121,6 +121,9 @@ function runPattern(rule: RuleDraft, allowRisky: boolean, text: string, deps: Pi
   return evaluate(rule, text, allowRisky, evalOptions(deps, options, rule));
 }
 
+/** Die Runde ohne ihre Liste: die Haekchen gehoeren zu einem anderen Muster. */
+const withoutHits = ({ carried: _, ...version }: Version): Version => ({ ...version, hits: [], selected: [] });
+
 /** Die Runde als „zu langsam“: nicht gerechnet, nicht anwendbar, bis das Muster geaendert wird. */
 export const tooSlowVersion = (version: Version, probe: { ms: number; sampleChars: number; longestLine: number }, growth = false): Version => ({
   ...version, riskAccepted: null, hits: [], selected: [], timedOutAtLine: null,
@@ -145,22 +148,27 @@ export function presetRounds(rounds: Rounds<Version>, patch: Partial<RuleDraft>,
  *
  * Die Risiko-Quittung ueberlebt nur, solange das Muster dasselbe bleibt: eine Freigabe
  * fuer (a+)+b sagt nichts ueber (a+)+bc.
+ *
+ * Was abgewaehlt war, bleibt es (`carrySelection`): die bisherigen Treffer gehoeren zu demselben Muster und stehen auf `listedOn` (Standard: `text`). Wer das Muster wechselt, raeumt sie vorher weg.
  */
-export function evaluateVersion(version: Version, text: string, deps: Pick<StepDeps, "now">, options: StepOptions): Version {
+export function evaluateVersion(version: Version, text: string, deps: Pick<StepDeps, "now">, options: StepOptions, listedOn = text): Version {
   const riskAccepted = version.riskAccepted === version.rule.regex ? version.riskAccepted : null;
 
-  const { holdSelection, ...rest } = version;
+  const { carried, ...rest } = version;
+  const before: Listed | undefined = carried ?? (version.selected.some((on) => !on) ? { text: listedOn, hits: version.hits, selected: version.selected } : undefined);
+  const keep = before === undefined ? {} : { carried: before };
   const ready: Version = version.pending === true ? { ...rest, pending: false } : rest;
   if (version.rule.regex.length === 0) {
     return { ...ready, riskAccepted, hits: [], selected: [], timedOutAtLine: null, problem: null };
   }
 
   const res = runPattern(version.rule, riskAccepted !== null, text, deps, options);
-  if (res === null) return { ...version, pending: true, riskAccepted, hits: [], selected: [], timedOutAtLine: null, problem: null };
+  if (res === null) return { ...version, ...keep, pending: true, riskAccepted, hits: [], selected: [], timedOutAtLine: null, problem: null };
   if (res.kind !== "ok") {
-    return { ...ready, riskAccepted, hits: [], selected: [], timedOutAtLine: null, problem: res };
+    return { ...ready, ...keep, riskAccepted, hits: [], selected: [], timedOutAtLine: null, problem: res };
   }
-  return { ...ready, riskAccepted, hits: res.hits, selected: res.hits.map(() => holdSelection !== true), timedOutAtLine: res.timedOutAtLine, problem: null };
+  const { selected, whole } = before === undefined ? { selected: res.hits.map(() => true), whole: true } : carrySelection(before, text, res.hits);
+  return { ...ready, ...(whole ? {} : keep), riskAccepted, hits: res.hits, selected, timedOutAtLine: res.timedOutAtLine, problem: null };
 }
 
 /**
@@ -171,10 +179,12 @@ export function evaluateVersion(version: Version, text: string, deps: Pick<StepD
  * Tippen zuwaechst. Ohne Runde kommt dasselbe Objekt zurueck.
  */
 export function editRounds(rounds: Rounds<Version>, patch: Partial<RuleDraft>, text: string, deps: Pick<StepDeps, "now" | "newTurnId">, options: StepOptions): Rounds<Version> {
-  const active = activeRound(rounds);
-  if (active === null) return rounds;
+  const shown = activeRound(rounds);
+  if (shown === null) return rounds;
+  const sameRegex = (patch.regex ?? shown.rule.regex) === shown.rule.regex;
+  // Ein anderes Muster ist eine neue Liste; eine andere Ersetzung laesst die Haekchen stehen.
+  const active = sameRegex && (patch.flags ?? shown.rule.flags) === shown.rule.flags ? shown : withoutHits(shown);
   // Ein abgelehntes oder noch ungeprueftes Muster laeuft erst wieder, wenn es geaendert ist (die Probe nimmt geaenderte Flags selbst mit).
-  const sameRegex = (patch.regex ?? active.rule.regex) === active.rule.regex;
   if ((active.problem?.kind === "too-slow" || active.pending === true) && sameRegex) return replaceAt(rounds, rounds.active, { ...active, rule: { ...active.rule, ...patch } });
   // Erklaerung und Diagnose beschreiben das Muster davor und fallen weg; der Stand im Verlauf behaelt seine.
   const typed = active.typed === true || !sameRegex;
@@ -201,10 +211,12 @@ export function acceptRiskRounds(rounds: Rounds<Version>, text: string, deps: Pi
   return replaceAt(rounds, rounds.active, evaluateVersion(accepted, text, deps, options));
 }
 
-/** Haekchen gehoeren zur aktiven Runde, nicht zur Sitzung. */
+/** Haekchen gehoeren zur aktiven Runde, nicht zur Sitzung. Wer selbst waehlt, hat die gezeigte Liste gesehen: eine uebernommene gilt danach nicht mehr. */
 const withSelection = (rounds: Rounds<Version>, next: (selected: boolean[]) => boolean[]): Rounds<Version> => {
   const active = activeRound(rounds);
-  return active === null ? rounds : replaceAt(rounds, rounds.active, { ...active, selected: next(active.selected) });
+  if (active === null) return rounds;
+  const { carried: _, ...own } = active;
+  return replaceAt(rounds, rounds.active, { ...own, selected: next(active.selected) });
 };
 
 export function toggleRound(rounds: Rounds<Version>, index: number): Rounds<Version> {
@@ -220,14 +232,14 @@ export function selectAllRound(rounds: Rounds<Version>, value: boolean): Rounds<
  *
  * Positionen altern schnell: schon ein Linter, der beim Speichern `updated:` ins
  * Frontmatter schreibt, verschiebt alles dahinter. Geprueft wird nur, ob **dieselben
- * Ersetzungen** herauskommen wie in der Vorschau; sonst lieber gar nichts schreiben.
+ * Ersetzungen** herauskommen wie in der Vorschau auf `listedOn`; sonst lieber gar nichts schreiben.
  */
-export function revalidateVersion(version: Version, text: string, deps: Pick<StepDeps, "now">, options: StepOptions): Revalidation {
+export function revalidateVersion(version: Version, listedOn: string, text: string, deps: Pick<StepDeps, "now">, options: StepOptions): Revalidation {
   // Dieselbe Freigabe wie in der Vorschau: ein quittiertes Muster laesst sich auch anwenden.
   const res = runPattern(version.rule, version.riskAccepted === version.rule.regex, text, deps, options);
   if (res === null) return { kind: "unproven" };
   if (res.kind !== "ok") return { kind: "changed" };
-  if (!sameMatches(version.hits, res.hits)) return { kind: "changed" };
+  if (!sameMatches(listedOn, version.hits, text, res.hits)) return { kind: "changed" };
   return { kind: "ok", hits: res.hits };
 }
 

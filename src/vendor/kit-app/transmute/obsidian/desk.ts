@@ -13,7 +13,7 @@ import type { PromptPanelStrings } from "../../../kit-obsidian/prompt-panel-stri
 import { resolveAcceptStrings } from "../../../kit-obsidian/panel-accept-strings";
 import { captureSelection } from "../../../kit-obsidian/capture-selection";
 import { createInNoteReview } from "../../../kit-obsidian/in-note-review";
-import { changeReviewStep } from "../../../kit-obsidian/change-review";
+import { changeReviewStep, type ChangeReviewStep } from "../../../kit-obsidian/change-review";
 import { confirmAction } from "../../../kit-obsidian/confirm";
 import { openPluginSettings } from "../../../kit-obsidian/plugin-settings";
 import { createSignal } from "../../../kit/typed-emitter";
@@ -40,9 +40,10 @@ import {
   acceptRiskRounds, applyFixRounds, canDiagnose, diagnoseVersion, editRounds, evaluateVersion, generateRule, manualRounds, presetRounds, refineRule, revalidateVersion,
   selectAllRound, settleDiagnosis, toggleRound, tooSlowVersion, uncheckedVersion, versionAt, type CompleteFeature, type StepDeps, type StepOptions,
 } from "../core/steps";
-import { growthCheck, problemText, runsInTime, slowNotes, type GrowthCheck, type MatchRun, type PatternRule, type RunCheck } from "../core/model-run";
+import { growthCheck, problemText, provenReader, runsInTime, type GrowthCheck, type MatchRun, type PatternRule, type RunCheck } from "../core/model-run";
 import { createPromptHistory, type PromptHistory, type PromptHistoryEntry } from "../../../kit-obsidian/prompt-history";
 import type { ChatMessage, RuleDraft, Version } from "../core/types";
+import { carrySelection, type Listed } from "../core/anchor";
 import { applyHitsToText } from "../../../kit/hit-apply";
 import { runOverFiles } from "../../../kit/file-run";
 import { buildSample, chooseSampleSource } from "../core/vault/sample";
@@ -104,6 +105,12 @@ const NEW_TARGET: Target = { kind: "new" };
 export const ruleKey = (rule: RuleDraft): string => JSON.stringify([rule.regex, rule.replacement, rule.flags]);
 
 
+/** `message`, und dahinter, wie viele Treffer abgewählt dastehen: die Person hat sie nicht in dieser Liste abgewählt. */
+function withUnticked(message: string, selected: readonly boolean[]): string {
+  const off = selected.filter((on) => !on).length;
+  return off === 0 ? message : `${message} ${tn("view.unticked", off)}`;
+}
+
 /** Die Texte, die Rahmen und Halter von diesem Plugin bekommen; alles andere bleibt beim Kit. Ohne Notiz und beim ganzen Vault ist das Ziel „neu“: die Beschriftung muss für beides stimmen. */
 export function transmutePanelStrings(): Partial<PromptPanelStrings> {
   return {
@@ -143,8 +150,12 @@ export class TransmuteDesk {
   private vaultSample: { text: string; label: string } | null = null;
   private candidateTicket = 0;
   private previewTicket = 0;
-  /** Die Regel (`ruleKey`), mit der die Vorschau gerechnet wurde; `null` ohne Vorschau. */
-  private previewRule: string | null = null;
+  /** Regel und Filter, mit denen die Vorschau gerechnet wurde (`previewKeyOf`); `null` ohne Vorschau. */
+  private previewKey: string | null = null;
+  /** Der Text je Datei, auf dem die Treffer der Vorschau stehen: nur auf ihn wird geschrieben. */
+  private previewTexts = new Map<string, string>();
+  /** Wo die Person im Vault etwas abgewählt hat, je Datei: eine neue Vorschau mit demselben Muster behält es. */
+  private kept: { pattern: string; files: Map<string, Listed> } = { pattern: "", files: new Map() };
   /** Pause des Vault-Laufs (Kit `macrotask-pause`): ein Makrotask ohne Timer, den Chromium im Hintergrund nicht drosselt. */
   private readonly macrotask = createMacrotaskPause();
   private lastSnapshot: string | null = null;
@@ -168,6 +179,8 @@ export class TransmuteDesk {
   private after: (() => Promise<void>) | null = null;
   /** Die Meldung von „In der Notiz“, wenn beim laufenden Anwenden Marken statt Ersetzungen geschrieben werden; `null` beim Schreiben (auch beim Rückfall auf den Dialog). */
   private marked: string | null = null;
+  /** Im Dialog „Änderungen prüfen“ blieb nicht alles angenommen. */
+  private partly = false;
   /** Die Diagnose ist ohne Antwort geblieben: die Statuszeile bekommt den Fehler, sobald der Lauf zu ist (der Rahmen meldet ihn sonst als Erfolg, die Runde muss ihn aber behalten). */
   private failure: string | null = null;
   /** Vergangene Aufträge: Muster können Namen oder Adressen tragen, deshalb Dateien im Vault wie beim Chat-Verlauf, Vorgabe aus. */
@@ -274,12 +287,13 @@ export class TransmuteDesk {
   }
 
   private tooSlowOn(version: Version, text: string): Version {
-    return tooSlowVersion(version, { ms: this.o.settings().budgetMs, sampleChars: text.length, longestLine: Math.max(0, ...text.split("\n").map((l) => l.length)) });
+    return tooSlowVersion(version, { ms: this.o.settings().budgetMs, sampleChars: text.length, longestLine: text.split("\n").reduce((max, line) => Math.max(max, line.length), 0) });
   }
 
   /** Jede wartende Runde auf dem gemerkten Text proben und dann rechnen. Ein Durchgang zur Zeit; wer dazukommt, wartet auf denselben. */
   private settle(): Promise<void> {
-    this.settling ??= this.settleRounds();
+    // Ein Fehler darf die nächste Probe nicht aufhalten.
+    this.settling ??= this.settleRounds().finally(() => { this.settling = null; });
     return this.settling;
   }
 
@@ -319,7 +333,6 @@ export class TransmuteDesk {
       // Ein `ctx` von frueher schreibt nichts mehr: dann wie bisher, mit Neuzeichnen.
       if (this.session() !== done && !this.panelHost.setSession(done)) break;
     }
-    this.settling = null;
   }
 
   session(): RuleSession {
@@ -362,7 +375,7 @@ export class TransmuteDesk {
   }
 
   private get inTime(): RunCheck {
-    return this.o.inTime ?? ((rule, text, timeoutMs) => runsInTime(rule, text, timeoutMs, {}, () => { this.noWorker = true; }));
+    return this.o.inTime ?? ((rule, text, timeoutMs, maxHits) => runsInTime(rule, text, timeoutMs, {}, () => { this.noWorker = true; }, maxHits));
   }
 
   private get growth(): GrowthCheck {
@@ -408,15 +421,26 @@ export class TransmuteDesk {
         strings: resolveAcceptStrings({ lang: this.uiLang() }),
         readingMode: "refuse",
       },
-      changeReview: changeReviewStep({
+      changeReview: this.noticingPartly(changeReviewStep({
         mode: () => this.o.settings().changeReview,
         inNote: async (request) => {
           const verdict = await createInNoteReview({ strings: () => ({ lang: this.uiLang() }) })(request);
           this.marked = verdict.action === "apply" ? (verdict.message ?? null) : null;
           return verdict;
         },
-      }),
+      })),
       strings: transmutePanelStrings(),
+    };
+  }
+
+  private noticingPartly(step: ChangeReviewStep): ChangeReviewStep {
+    return (app, lang) => {
+      const inner = step(app, lang);
+      return { ...inner, hook: async (request) => {
+        const verdict = await inner.hook(request);
+        this.partly = verdict.action === "apply" && verdict.text !== request.after;
+        return verdict;
+      } };
     };
   }
 
@@ -479,9 +503,9 @@ export class TransmuteDesk {
     };
   }
 
-  /** Die Runden am neuen Text. Ein Muster steht danach wartend da, bis der Worker es auf diesem Text geschafft hat. */
-  private repinned(rounds: Rounds<Version>, text: string): Rounds<Version> {
-    return { rounds: rounds.rounds.map((v) => (v.problem?.kind === "too-slow" || v.pending === true ? v : evaluateVersion(v, text, this.clock(), this.stepOptions()))), active: rounds.active };
+  /** Die Runden am neuen Text; `listedOn` ist der, auf dem ihre Treffer bisher stehen. Ein Muster steht danach wartend da, bis der Worker es auf diesem Text geschafft hat. */
+  private repinned(rounds: Rounds<Version>, text: string, listedOn: string | undefined): Rounds<Version> {
+    return { rounds: rounds.rounds.map((v) => (v.problem?.kind === "too-slow" || v.pending === true ? v : evaluateVersion(v, text, this.clock(), this.stepOptions(), listedOn))), active: rounds.active };
   }
 
   private put(next: RuleSession): boolean {
@@ -500,7 +524,7 @@ export class TransmuteDesk {
       await this.refreshCandidates();
       const s = this.session();
       const read = this.readPin("vault");
-      if (s.scope === "vault" && s.rounds.rounds.length > 0 && read.ok && s.pin?.text !== read.pin.text) this.put({ ...s, pin: read.pin, rounds: this.repinned(s.rounds, read.pin.text) });
+      if (s.scope === "vault" && s.rounds.rounds.length > 0 && read.ok && s.pin?.text !== read.pin.text) this.put({ ...s, pin: read.pin, rounds: this.repinned(s.rounds, read.pin.text, s.pin?.text) });
       return this.settle();
     }
     if (old.rounds.rounds.length === 0) {
@@ -509,7 +533,7 @@ export class TransmuteDesk {
     }
     const read = this.readPin(scope);
     if (!read.ok) { new Notice(read.message); return; }
-    const rounds = old.pin?.text === read.pin.text ? old.rounds : this.repinned(old.rounds, read.pin.text);
+    const rounds = old.pin?.text === read.pin.text ? old.rounds : this.repinned(old.rounds, read.pin.text, old.pin?.text);
     this.put({ ...old, scope, target: read.target, pin: read.pin, rounds });
     return this.settle();
   }
@@ -529,6 +553,7 @@ export class TransmuteDesk {
     this.next = null;
     this.after = null;
     this.marked = null;
+    this.partly = false;
   }
 
   // ── Handregeln ─────────────────────────────────────────────────────────────
@@ -714,24 +739,19 @@ export class TransmuteDesk {
     const version = activeRound(s.rounds);
     if (version === null || s.pin === null) return { ok: false, problem: t("error.noteChanged") };
     if (current === null) return { ok: false, problem: t("error.noteGone", s.pin.name) };
-    const fresh = revalidateVersion(version, current, this.clock(), this.stepOptions());
-    // Die Notiz traegt einen Text, den der Worker nicht sah: nicht rechnen, aber jetzt proben, damit der naechste Klick es kann.
-    if (fresh.kind === "unproven") {
-      void this.fits(version.rule, current).then((fits) => {
-        if (fits && revalidateVersion(version, current, this.clock(), this.stepOptions()).kind === "changed") return this.showCurrent(s, version, current);
-      });
-      return { ok: false, problem: t("error.noteChanged") };
-    }
+    const fresh = revalidateVersion(version, s.pin.text, current, this.clock(), this.stepOptions());
     if (fresh.kind !== "ok") {
-      void this.showCurrent(s, version, current);
-      return { ok: false, problem: t("error.noteChangedRefreshed") };
+      // Trägt die Notiz einen Text, den der Worker noch nicht sah (`unproven`), wird erst geprobt: die Liste kommt dann mit der Probe.
+      void this.showCurrent(s, current);
+      return { ok: false, problem: t(fresh.kind === "unproven" ? "error.noteChecking" : "error.noteChangedRefreshed") };
     }
     const count = fresh.hits.filter((_, i) => version.selected[i] === true).length;
     const proposal = applyHitsToText(current, fresh.hits, version.selected);
     // Muster, Flags und Ersetzung bleiben stehen (ein zweites Anwenden mit kleiner Korrektur braucht keine neue Anfrage); „Neu“ räumt bewusst weg.
     this.next = { ...s, rounds: { rounds: [version], active: 0 } };
     this.after = async () => {
-      new Notice(this.marked ?? t("view.applied", count));
+      // Im Dialog Abgelehntes steht nicht in der Notiz: dann stimmt die Zahl nicht.
+      new Notice(this.marked ?? (this.partly ? t("view.appliedReviewed") : t("view.applied", count)));
       // Die Liste endete vor dem Ende der Notiz: was dahinter steht, ist nicht ersetzt.
       if (version.timedOutAtLine !== null) new Notice(t("view.partialWarning", version.timedOutAtLine + 1));
       await this.followAfterWrite(s);
@@ -739,15 +759,16 @@ export class TransmuteDesk {
     return { ok: true, text: proposal };
   }
 
-  /** Nach einer Ablehnung die Liste am jetzigen Text neu rechnen. War etwas abgewaehlt, steht danach alles abgewaehlt da: eine neue Stelle wird nie ungesehen ersetzt. */
-  private async showCurrent(s: RuleSession, previewed: Version, text: string): Promise<void> {
+  /** Nach einer Ablehnung die Listen aller Runden am jetzigen Text neu rechnen (`carrySelection`: Abgewähltes bleibt es) und sagen, was die Person jetzt sieht. */
+  private async showCurrent(s: RuleSession, text: string): Promise<void> {
     await this.panelHost.settled();
     const now = this.session();
     if (now.pin === null || now.rounds !== s.rounds) return;
-    const holdSelection = previewed.selected.some((on) => !on);
-    const marked = { rounds: now.rounds.rounds.map((v) => (v === previewed ? { ...v, holdSelection } : v)), active: now.rounds.active };
-    this.panelHost.setSession({ ...now, pin: { ...now.pin, text, modelText: machineReadText(text) }, rounds: this.repinned(marked, text) });
+    this.panelHost.setSession({ ...now, pin: { ...now.pin, text, modelText: machineReadText(text) }, rounds: this.repinned(now.rounds, text, now.pin.text) });
     await this.settle();
+    const shown = this.activeVersion();
+    if (shown === null || this.session().pin?.text !== text || this.panelHost.busy()) return;
+    this.panelHost.setStatus("error", shown.problem === null ? withUnticked(t("error.noteChangedRefreshed"), shown.selected) : problemText(shown.problem, this.uiLang(), t));
   }
 
   /** Bei „Ganze Notiz“ zieht der gemerkte Textstand auf den frischen Inhalt nach, sonst rechnete eine Handänderung noch gegen den Text von vorher. Bei „Auswahl“ bleibt der alte Anker: dort meldet ein
@@ -757,7 +778,9 @@ export class TransmuteDesk {
     const text = await readNoteText(obsidianWritePorts(this.app), s.target.path).catch(() => null);
     const now = this.session();
     if (text === null || now.pin === null || now.target.kind !== "file" || now.target.path !== s.target.path) return;
-    const rounds = this.repinned(now.rounds, text);
+    // Offene Änderungsmarken tragen den alten Text noch: ein zweites Anwenden ersetzte ihn in der Marke, und Ablehnen holte ihn nicht zurück.
+    const open = this.o.settings().changeReview === "in-note" && machineReadText(text) !== text;
+    const rounds = this.repinned(open ? selectAllRound(now.rounds, false) : now.rounds, text, now.pin.text);
     if (this.session() === now) this.panelHost.setSession({ ...now, pin: { ...now.pin, text, modelText: machineReadText(text) }, rounds });
   }
 
@@ -788,7 +811,9 @@ export class TransmuteDesk {
 
   private clearVaultResults(): void {
     this.previewTicket++;
-    this.previewRule = null;
+    this.previewKey = null;
+    this.previewTexts.clear();
+    this.kept.files.clear();
     this.vault.pending = true;
     this.vault.files = [];
     this.vault.totalHits = 0;
@@ -798,12 +823,28 @@ export class TransmuteDesk {
     this.lastSnapshot = null;
   }
 
-  /** Trägt die aktive Runde eine andere Regel als die Vorschau, fällt die Liste weg; Ergebnis und „Rückgängig“ des letzten Schreibens bleiben stehen. */
+  private previewKeyOf(rule: RuleDraft): string {
+    return JSON.stringify([ruleKey(rule), this.vault.filter]);
+  }
+
+  /** Merkt sich vor dem Räumen der Liste, was abgewählt ist. Unvollständige Listen sind es von selbst, das ist keine Wahl. */
+  private keepUnticked(): void {
+    for (const { path, hits, selected, complete } of this.vault.files) {
+      const text = this.previewTexts.get(path);
+      if (text === undefined || !complete) continue;
+      if (selected.some((on) => !on)) this.kept.files.set(path, { text, hits, selected });
+      else this.kept.files.delete(path);
+    }
+  }
+
+  /** Tragen aktive Runde und Filter etwas anderes als die Vorschau, fällt die Liste weg; Ergebnis und „Rückgängig“ des letzten Schreibens bleiben stehen. */
   syncPreview(): void {
-    if (this.previewRule === null || this.panelHost.busy()) return;
+    if (this.previewKey === null || this.panelHost.busy()) return;
     const rule = this.activeVersion()?.rule;
-    if (rule !== undefined && ruleKey(rule) === this.previewRule) return;
-    this.previewRule = null;
+    if (rule !== undefined && this.previewKeyOf(rule) === this.previewKey) return;
+    this.keepUnticked();
+    this.previewKey = null;
+    this.previewTexts.clear();
     this.vault.pending = true;
     this.vault.files = [];
     this.vault.totalHits = 0;
@@ -814,6 +855,7 @@ export class TransmuteDesk {
 
   setFilter(patch: Partial<FileFilter>): Promise<void> {
     this.vault.filter = { ...this.vault.filter, ...patch };
+    this.syncPreview();
     return this.refreshCandidates();
   }
 
@@ -873,18 +915,14 @@ export class TransmuteDesk {
       const alive = (): boolean => ticket === this.previewTicket;
       this.vault.expanded.clear();
       this.vault.outcome = EMPTY_OUTCOME();
-      this.previewRule = ruleKey(version.rule);
+      this.keepUnticked();
+      const pattern = JSON.stringify([version.rule.regex, version.rule.flags]);
+      if (this.kept.pattern !== pattern) this.kept = { pattern, files: new Map() };
+      this.previewKey = this.previewKeyOf(version.rule);
       this.setRun(runStarted(this.vaultPaths.length));
-      const read = makeReader(this.app);
-      const seen = new Map<string, string>();
       // Muster laufen erst auf dem Fensterfaden, wenn sie im Worker fertig geworden sind; die uebrigen Notizen stehen als unvollstaendig da.
-      const slow = await slowNotes(version.rule, this.vaultPaths, read, this.inTime, this.o.settings().budgetMs, call.signal, seen);
-      if (!alive()) return { ok: false, kind: "aborted" };
-      if (call.signal.aborted) {
-        this.setRun(runAborted(this.vault.run));
-        return { ok: false, kind: "aborted" };
-      }
-      const run = await runOverFiles(this.vaultPaths.filter((p) => !slow.has(p)), version.rule, version.riskAccepted === version.rule.regex, (path) => Promise.resolve(seen.get(path) ?? null), this.evalOptions(), {
+      const { read, seen, slow } = provenReader(version.rule, this.vaultPaths, makeReader(this.app), this.inTime, this.o.settings().budgetMs, call.signal);
+      const run = await runOverFiles(this.vaultPaths, version.rule, version.riskAccepted === version.rule.regex, read, this.evalOptions(), {
         signal: call.signal,
         onProgress: (done, _total, path) => { if (alive() && !call.signal.aborted) this.setRun(runProgressed(this.vault.run, done, path)); },
         // Echter Makrotask: ohne ihn wird der Klick auf „Abbrechen“ nie zugestellt.
@@ -893,12 +931,19 @@ export class TransmuteDesk {
       if (!alive()) return { ok: false, kind: "aborted" };
       this.vault.pending = false;
       for (const path of slow) run.files.push({ path, hits: [], selected: [], timedOutAtLine: 0, complete: false });
-      this.vault.files = run.files;
+      this.previewTexts = new Map(run.files.flatMap((f) => { const text = seen.get(f.path); return text === undefined ? [] : [[f.path, text]]; }));
+      this.vault.files = run.files.map((f) => {
+        const before = this.kept.files.get(f.path);
+        const text = this.previewTexts.get(f.path);
+        return before === undefined || text === undefined || !f.complete ? f : { ...f, selected: carrySelection(before, text, f.hits).selected };
+      });
       this.vault.totalHits = run.totalHits;
-      this.vault.outcome = { applied: null, skippedChanged: [], unreadable: run.unreadable, incomplete: run.files.filter((f) => !f.complete).map((f) => f.path) };
-      this.setRun(run.aborted ? runAborted(this.vault.run) : runFinished(this.vault.run, run.files.length, run.totalHits));
-      if (run.aborted || call.signal.aborted) return { ok: false, kind: "aborted" };
-      return { ok: true, session: { ...call.session }, message: t("view.affected", String(run.files.length), String(run.totalHits)) };
+      this.vault.outcome = { applied: null, skippedChanged: [], unreadable: run.unreadable.filter((path) => !seen.has(path)), incomplete: run.files.filter((f) => !f.complete).map((f) => f.path) };
+      // Abbrechen während der Probe der letzten Notiz sieht der Lauf selbst nicht mehr.
+      const aborted = run.aborted || call.signal.aborted;
+      this.setRun(aborted ? runAborted(this.vault.run) : runFinished(this.vault.run, run.files.length, run.totalHits));
+      if (aborted) return { ok: false, kind: "aborted" };
+      return { ok: true, session: { ...call.session }, message: withUnticked(t("view.affected", String(run.files.length), String(run.totalHits)), this.vault.files.flatMap((f) => (f.complete ? f.selected : []))) };
     });
   }
 
@@ -1000,10 +1045,9 @@ export class TransmuteDesk {
       this.setRun(runPhaseChanged(runStarted(writable.length), "writing"));
       const keep = new Set(writable);
       const out = await writeSelected(
-        this.app, this.vault.files.filter((f) => keep.has(f.path)), active.rule, active.riskAccepted === active.rule.regex, this.evalOptions(),
+        this.app, this.vault.files.filter((f) => keep.has(f.path)), (path) => this.previewTexts.get(path),
         (done, _total, path) => { this.setRun(runProgressed(this.vault.run, done, path)); },
         (path, text) => { run.wrote(path, text); },
-        async (text) => (await this.inTime(active.rule, text, this.o.settings().budgetMs)) !== false,
         (path, text) => run.unchanged(path, text),
       );
       if (out.written === 0 && out.failedAt === null) {

@@ -1,11 +1,8 @@
 // vendored from obsidian-kit@0.166.0, src/apps/transmute/obsidian/vault-io.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { TFile, type App } from "obsidian";
-import { evaluate, type EvalOptions } from "../../../kit/regex-evaluate";
-import { applyHitsToText, sameHits } from "../../../kit/hit-apply";
-import { sameMatches } from "../core/anchor";
+import { applyHitsToText } from "../../../kit/hit-apply";
 import type { FileHits, ReadFile } from "../../../kit/file-run";
 import { selectCandidates, type FileCandidate, type FileFilter } from "../../../kit/file-filter";
-import type { RuleDraft } from "../core/types";
 import { errorMessage } from "../../../kit/error-message";
 
 type FileCache = { frontmatter?: Record<string, unknown>; tags?: { tag: string }[] } | null;
@@ -72,6 +69,9 @@ export function makeReader(app: App): ReadFile {
   };
 }
 
+const BOM = "\uFEFF";
+const withoutBom = (text: string): string => (text.startsWith(BOM) ? text.slice(1) : text);
+
 export type WriteOutcome = {
   written: number;
   hits: number;
@@ -83,9 +83,10 @@ export type WriteOutcome = {
  * Schreibt die ausgewaehlten Treffer.
  *
  * Der Drift-Schutz sitzt IM `process`-Callback: dort liegt der frische Inhalt ohnehin
- * vor, und `process` macht read-modify-write atomar. Weicht die Treffermenge ab, bleibt
- * die Datei unveraendert — neu zu ersetzen hiesse, Treffer zu schreiben, die niemand
- * gesehen hat.
+ * vor, und `process` macht read-modify-write atomar. Geschrieben wird nur, wenn die Datei
+ * noch genau den Text der Vorschau traegt (`previewed`): dieselben Treffer an denselben
+ * Positionen reichen nicht, wenn Abschnitte getauscht wurden, eine andere Notiz am Pfad
+ * liegt oder der vorige Lauf dort schon geschrieben hat. Deshalb laeuft hier auch kein Muster.
  *
  * Voraussetzung: der Snapshot der betroffenen Dateien liegt bereits. Diese Funktion
  * sichert nicht selbst.
@@ -93,14 +94,11 @@ export type WriteOutcome = {
 export async function writeSelected(
   app: App,
   files: FileHits[],
-  rule: RuleDraft,
-  allowRisky: boolean,
-  evalOpts: EvalOptions,
+  /** Der Text, auf dem die Treffer einer Datei gerechnet wurden. */
+  previewed: (path: string) => string | undefined,
   onProgress?: (done: number, total: number, path: string) => void,
   /** Der geschriebene Text je Datei, fuer den Schnappschuss des Laufs (`VaultRun.wrote`). */
   onWritten?: (path: string, text: string) => void,
-  /** Fuer fremde Muster: wird es auf diesem Text im Worker fertig? Geschrieben wird dann nur, wenn die Datei noch genau diesen Text traegt. */
-  probe?: (text: string) => Promise<boolean>,
   /** Entspricht der Inhalt noch dem Schnappschuss (`VaultRun.unchanged`)? */
   unchanged?: (path: string, text: string) => boolean,
 ): Promise<WriteOutcome> {
@@ -114,25 +112,13 @@ export async function writeSelected(
     const target = fileAt(app, file.path);
     if (target === null) { out.skippedChanged.push(file.path); continue; }
 
-    let drifted = false;
     let after: string | null = null;
-    let probed: string | null = null;
     try {
-      if (probe !== undefined) {
-        probed = await app.vault.read(target);
-        if (!(await probe(probed))) { out.skippedChanged.push(file.path); continue; }
-      }
       await app.vault.process(target, (data) => {
-        if ((probed !== null && data !== probed) || unchanged?.(file.path, data) === false) {
-          drifted = true;
-          return data;
-        }
-        const res = evaluate(rule, data, allowRisky, evalOpts);
-        if (res.kind !== "ok" || !sameHits(res.hits, file.hits) || !sameMatches(file.hits, res.hits)) {
-          drifted = true;
-          return data;
-        }
-        after = applyHitsToText(data, file.hits, file.selected);
+        const seen = previewed(file.path);
+        // `vault.read` liefert ohne BOM, `vault.process` mit: verglichen wird ohne, geschrieben mit dem der Datei.
+        if (seen === undefined || withoutBom(data) !== withoutBom(seen) || unchanged?.(file.path, data) === false) return data;
+        after = (data.startsWith(BOM) ? BOM : "") + withoutBom(applyHitsToText(seen, file.hits, file.selected));
         return after;
       });
     } catch (err) {
@@ -143,7 +129,7 @@ export async function writeSelected(
     done += 1;
     onProgress?.(done, todo.length, file.path);
 
-    if (drifted || after === null) { out.skippedChanged.push(file.path); continue; }
+    if (after === null) { out.skippedChanged.push(file.path); continue; }
     const count = file.selected.filter((s) => s).length;
     out.written += 1;
     out.hits += count;

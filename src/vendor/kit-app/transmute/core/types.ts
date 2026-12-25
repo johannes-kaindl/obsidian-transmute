@@ -1,4 +1,5 @@
 // vendored from obsidian-kit@0.166.0, src/apps/transmute/core/types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import type { Listed } from "./anchor";
 import type { RuleProblem as PatternProblem } from "../../../kit/regex-compile";
 import type { RegexHit } from "../../../kit/regex-execute";
 import type { ProbeFinding } from "../../../kit/regex-relax";
@@ -79,8 +80,8 @@ export type Version = {
   typed?: boolean;
   /** Das getippte Muster, fuer das die Wachstumsprobe abgewaehlt wurde; der Probelauf am Text bleibt. */
   growthAccepted?: string | null;
-  /** Beim naechsten Rechnen bleibt jeder Treffer abgehakt (die Liste ersetzt eine, in der etwas abgewaehlt war). */
-  holdSelection?: boolean;
+  /** Die letzte Liste, in der die Person etwas abgewaehlt hat, solange nicht jede ihrer Stellen in `hits` wiedergefunden ist (`carrySelection`). Ein eigenes Haekchen danach loest sie ab. */
+  carried?: Listed;
   /** Warum dieser Stand keine Treffer hat. Nur im Handpfad besetzt. */
   problem: RuleProblem | null;
   /** Gedankengang des Modells, falls es einen geliefert hat. */

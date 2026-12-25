@@ -28,6 +28,8 @@ export class TransmuteSession {
   private current: SessionState = { phase: "idle" };
   private readonly listeners: ((state: SessionState, reason: ChangeReason) => void)[] = [];
   private versions: readonly Version[] = [];
+  /** Der Text, auf dem die Treffer der Vorschau stehen. */
+  private text = "";
 
   constructor(
     private readonly deps: SessionDeps,
@@ -81,10 +83,12 @@ export class TransmuteSession {
   }
 
   editRule(patch: Partial<RuleDraft>, text: string): void {
+    this.text = text;
     this.step((r) => editRounds(r, patch, text, this.deps, this.options()), "edit");
   }
 
   acceptRisk(text: string): void {
+    this.text = text;
     this.step((r) => acceptRiskRounds(r, text, this.deps, this.options()), "edit");
   }
 
@@ -98,17 +102,19 @@ export class TransmuteSession {
 
   revalidate(text: string): Revalidation {
     const version = this.activeVersion;
-    return version === null ? { kind: "changed" } : revalidateVersion(version, text, this.deps, this.options());
+    return version === null ? { kind: "changed" } : revalidateVersion(version, this.text, text, this.deps, this.options());
   }
 
   async generate(instruction: string, text: string, target = ""): Promise<void> {
     this.versions = [];
+    this.text = text;
     this.set({ phase: "generating" });
     this.land(await generateRule(instruction, { text, target }, this.deps, this.options()));
   }
 
   async refine(refinement: string, text: string, target = ""): Promise<void> {
     const rounds = this.rounds ?? { rounds: this.versions, active: -1 };
+    this.text = text;
     this.set({ phase: "generating" });
     this.land(await refineRule(rounds, refinement, { text, target }, this.deps, this.options()));
   }
@@ -134,6 +140,7 @@ export class TransmuteSession {
   }
 
   applyFix(text: string): void {
+    this.text = text;
     this.step((r) => applyFixRounds(r, text, this.deps, this.options()));
   }
 
