@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.170.0, src/pure/kept-lines.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/pure/kept-lines.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Zeilen eines Texts im geaenderten Text wiederfinden, ohne gleich lautende zu verwechseln (Patience-Zuordnung).
 //
 // `diffLines` (code-kit) leistet das nicht: es rechnet eine Tabelle alte mal neue Zeilen, bei 10.000 Zeilen also 100 Millionen Felder, und es ordnet von mehreren gleich lautenden Zeilen eine

@@ -1,4 +1,4 @@
-// vendored from code-kit@0.146.0, src/ts/web/regex-probe-worker.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.148.1, src/ts/web/regex-probe-worker.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** `probeGrowth` (`pure/regex-probe`) with every run in a worker that is terminated after a time limit:
  *  `probeGrowthInWorker(rule, { timeoutMs, maxLineChars?, sampleBudgetMs?, patternBudgetMs?, corpus? })`.
  *

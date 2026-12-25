@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.170.0, src/obsidian/prompt-history.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/obsidian/prompt-history.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Auftrags-Verlauf der Auftrags-Fenster (Welle 50): jeder gelungene Lauf wird als `.json` im Vault abgelegt (Auftrag, Ziel, Modell, Ergebnis), ein Knopf „Verlauf“ neben „Neu“ öffnet den Dialog „Vergangene
  *  Aufträge“: Auftrag wieder ins Feld, Ergebnis als Ausgangslage einer neuen Runde, als Notiz speichern, löschen, optional „In Bibliothek übernehmen“.
  *
@@ -26,6 +26,7 @@ import { baseName, pathAfterRename } from "../kit/rel-path";
 import { pushRound } from "../kit/rounds";
 import { runExclusive } from "../kit/run-exclusive";
 import { errorMessage } from "../kit/error-message";
+import { quietBlock } from "../kit/quiet-code";
 import { stampRoundModel } from "../kit/round-model";
 import { openChatArchive, type ChatArchiveAction } from "./chat-archive-dialog";
 import { chatArchiveSettingDefinitions, type ChatArchiveSettingsOptions } from "./chat-archive-settings";
@@ -201,13 +202,26 @@ export interface PromptHistory<R> {
   settled(): Promise<void>;
 }
 
-/** Ein Codeblock, dessen Zaun länger ist als jeder im Text: Modelltext bleibt in der Notiz Text (kein Bild, kein Block-Prozessor). */
+/** Ein Codeblock, dessen Zaun länger ist als jeder im Text: Modelltext bleibt in der Notiz Text (kein Bild, kein Block-Prozessor, siehe `quiet-code`). */
 function fenced(text: string): string {
   let longest = 2;
   for (const run of text.match(/`+/g) ?? []) longest = Math.max(longest, run.length);
   const fence = "`".repeat(longest + 1);
-  return `${fence}text\n${text}\n${fence}`;
+  return `${fence}text\n${quietBlock(text)}\n${fence}`;
 }
+
+/** Kann etwas im Text über Leerzeilen hinweg offen bleiben? Zaun, Formelblock, Kommentar, HTML und eine eckige Klammer ohne Schluss (Obsidian liest die
+ *  Beschriftung einer Link-Definition über Leerzeilen und Zäune weiter, gemessen an 1.16.2). Lieber einmal zu oft ja. */
+function mayStayOpen(text: string): boolean {
+  if (/`{3}|~{3}|\$\$|%%|</.test(text)) return true;
+  let depth = 0;
+  // Ein maskiertes `\]` schließt nicht.
+  for (const c of text.replaceAll("\\]", "")) depth = c === "[" ? depth + 1 : c === "]" ? Math.max(0, depth - 1) : depth;
+  return depth > 0;
+}
+
+/** Der Auftrag steht so in der Notiz, wie er geschrieben wurde. Kann er offen bleiben, bekommt er einen eigenen Zaun: sonst reichte er bis in die Antwort. */
+const instructionInNote = (text: string): string => (mayStayOpen(text) ? fenced(text) : text);
 
 function parseEntry(record: ChatRecord): PromptHistoryEntry | null {
   if (record.payloadType !== PROMPT_HISTORY_PAYLOAD) return null;
@@ -389,7 +403,7 @@ export function createPromptHistory<R>(opts: PromptHistoryOptions<R>): PromptHis
         actions: actions(env),
         render: (r) => {
           const e = parseEntry(r);
-          return e === null ? null : `## ${st.archive.exportQuestion ?? ""}\n\n${e.instruction}\n\n## ${st.archive.exportAnswer ?? ""}\n\n${fenced(e.text)}\n`;
+          return e === null ? null : `## ${st.archive.exportQuestion ?? ""}\n\n${instructionInNote(e.instruction)}\n\n## ${st.archive.exportAnswer ?? ""}\n\n${fenced(e.text)}\n`;
         },
         onPick: (r) => {
           const entry = parseEntry(r);

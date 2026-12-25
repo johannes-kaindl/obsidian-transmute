@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.170.0, src/apps/transmute/obsidian/desk.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/apps/transmute/obsidian/desk.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Stand hinter dem Fenster „Suchen und Ersetzen“ (Welle 42, Auftrags-Fenster Etappe 5): Sitzung, Lauf, Schreibwege und der Vault-Lauf leben im Halter des Kits (`createPromptPanelHost`) und
 // überstehen das Schließen der Ansicht. Die Ansicht (`./view`) zeichnet nur.
 //
@@ -1102,6 +1102,8 @@ export class TransmuteDesk {
       const out = await restoreVaultRun(this.app, this.lastSnapshot);
       // Abbruch oder Fehler (das Kit meldet ihn): Ergebnis und Rückgängig bleiben stehen.
       if (out.status === "cancelled" || out.status === "failed") return;
+      // Kam nicht alles zurück, bleibt „Rückgängig“ für den nächsten Versuch.
+      if (out.status === "restored" && out.failed.length + out.refused.length + out.skipped.length > 0) return;
       this.forgetLastRun();
     } finally {
       this.restoring = false;
