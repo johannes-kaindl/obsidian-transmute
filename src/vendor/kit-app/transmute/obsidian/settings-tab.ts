@@ -1,10 +1,11 @@
-// vendored from obsidian-kit@0.169.0, src/apps/transmute/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.170.0, src/apps/transmute/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { changeReviewSettingDefinition } from "../../../kit-obsidian/change-review";
 import { App, PluginSettingTab, Setting, type Plugin, type SettingDefinitionItem } from "obsidian";
 import type { LlmConnection } from "../../../kit-obsidian/llm-connection";
 import { connectionGap } from "../../../kit-obsidian/connection-gap";
 import type { EndpointSourceResult } from "../../../kit/endpoint-source";
-import { DEFAULT_SETTINGS, type PresetDef, type ScopeKind, type TransmuteSettings, HISTORY_FOLDER } from "../core/settings";
+import { functionChoiceStore, functionModelSettingDefinition } from "../../../kit-obsidian/function-models-setting";
+import { DEFAULT_SETTINGS, FUNCTION_DIAGNOSE, type PresetDef, type ScopeKind, type TransmuteSettings, HISTORY_FOLDER } from "../core/settings";
 import { promptHistorySettingDefinitions } from "../../../kit-obsidian/prompt-history";
 import { getLang, t } from "../../../kit/i18n";
 import { settingBodyHost } from "../../../kit-obsidian/setting-body-host";
@@ -179,7 +180,18 @@ export class TransmuteSettingTab extends PluginSettingTab {
           const gap = this.gap();
           return gap === null ? "" : t(gap === "endpoint" ? "set.noEndpointSet" : "set.noModelSet");
         },
-        items: [rawSettingItem({ render: (setting: Setting) => this.renderConnection(setting) })],
+        items: [
+          rawSettingItem({ render: (setting: Setting) => this.renderConnection(setting) }),
+          functionModelSettingDefinition({
+            llm: () => this.owner.llm,
+            id: FUNCTION_DIAGNOSE,
+            choices: functionChoiceStore(() => this.owner.settings, () => this.owner.saveSettings()),
+            name: t("set.diagnoseModel"),
+            desc: t("set.diagnoseModelDesc"),
+            emptyLabel: t("set.diagnoseModelEmpty"),
+            lang: getLang(),
+          }),
+        ],
       },
       {
         kind: "advanced",

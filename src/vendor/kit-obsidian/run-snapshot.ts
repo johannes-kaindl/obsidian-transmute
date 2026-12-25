@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/obsidian/run-snapshot.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.170.0, src/obsidian/run-snapshot.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Herkunft: obsidian-transmute `src/obsidian/snapshot-io.ts:21` (`writeSnapshot`, `finalizeSnapshot`, `restoreSnapshot`, `rotateSnapshots`; bestes Exemplar), settings-assistant
 // `src/obsidian/snapshots.ts:34` (`beginSnapshot` mit `existed`, `pruneSnapshots` mit `protect`, `freeDirName`), vault-crews `src/obsidian/snapshot-store.ts:19` (`capture` je Schreibvorgang,
 // `captureMove`, `finalize`, GFS mit `keepNewest`). Divergenz-Lauf 2026-11-25, Task „Schnappschuss je Lauf mit Manifest und Rückholen“, gebaut Welle 39 (kw39c). Der reine Teil (Format,
@@ -123,6 +123,7 @@ import {
 } from "../kit/run-manifest";
 import { RUN_TREE, strictText } from "./file-snapshot";
 import { reservePath } from "./path-reservation";
+import { isOtherFileByShortName } from "./short-name";
 import { trashPath } from "./trash-path";
 import { existsOrPrev, readBytesOrPrev, readTextOrPrev, replaceBytesSafely } from "./replace-file-safely";
 
@@ -895,6 +896,7 @@ async function restore(app: App, o: RestoreRunOptions): Promise<RestoreRunResult
     try {
       for (const p of pathsOf(e)) {
         if (current.has(p)) continue;
+        if (own === undefined && (await isOtherFileByShortName(app, p))) throw new Error(`${JSON.stringify(p)} is the short name of another file`);
         const { state, bytes } = await readState(adapter, io, p);
         current.set(p, state);
         if (bytes !== null) binaryAt.set(p, bytes);

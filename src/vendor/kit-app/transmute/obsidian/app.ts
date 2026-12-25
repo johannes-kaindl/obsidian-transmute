@@ -1,14 +1,15 @@
-// vendored from obsidian-kit@0.169.0, src/apps/transmute/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.170.0, src/apps/transmute/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Transmute — der Ablauf (Welle 42, gehoben aus obsidian-transmute `src/main.ts`): Einstellungen, Verbindung, Halter des Auftrags-Fensters (`./desk`), Panel, Befehle, Ribbon, Einstellungs-Tab, lab-Meldung und die lesenden Befehle am Obsidian-CLI.
 // Kein Leaf-Detach beim Entladen (PROF-OBS-13): Obsidian räumt registrierte Views selbst ab.
 import { Notice, type Plugin, type WorkspaceLeaf } from "obsidian";
 import { toCompleteResult, type CompleteResult } from "../core/llm/client";
 import type { CompleteFeature } from "../core/steps";
 import { RULE_RESPONSE_SCHEMA } from "../core/llm/prompt";
-import { DEFAULT_SETTINGS, findSamePreset, loadSettings, type PresetDef, type TransmuteSettings } from "../core/settings";
+import { DEFAULT_SETTINGS, FUNCTION_DIAGNOSE, findSamePreset, loadSettings, type PresetDef, type TransmuteSettings } from "../core/settings";
 import type { ChatMessage } from "../core/types";
 import { getLang, t } from "../../../kit/i18n";
 import { noEndpointText, resolveLlmConnectionStrings } from "../../../kit-obsidian/llm-connection-strings";
+import { withFunctionModel, type FunctionModelConnection } from "../../../kit-obsidian/function-model-connection";
 import { createLlmConnection, type LlmConnection, type LlmResult } from "../../../kit-obsidian/llm-connection";
 import { redactExchange } from "../../../kit-obsidian/chat-client";
 import { createShortcutsChatTransport } from "../../../kit-obsidian/chat-transport";
@@ -34,6 +35,8 @@ export class TransmuteApp {
   settings: TransmuteSettings = DEFAULT_SETTINGS;
   /** Die ganze LLM-Anbindung: Endpunkt-Quelle, Modellliste, Anfrage-Parameter, Client, Settings-Abschnitte. */
   llm!: LlmConnection;
+  /** Dieselbe Verbindung mit dem eigenen Modell der Diagnose. */
+  private diagnosis!: FunctionModelConnection;
   /** Bruecke zu Apples on-device-Modell (Kurzbefehl) — im Konsumenten gebaut, der Manager-Vertrag exponiert keine. */
   private shortcutsBridge!: ShortcutsBridge;
   private labMismatchWarned = false;
@@ -97,6 +100,7 @@ export class TransmuteApp {
         return this.saveSettings();
       },
     });
+    this.diagnosis = withFunctionModel(this.llm, FUNCTION_DIAGNOSE, () => this.settings.functions);
 
     this.desk = new TransmuteDesk({
       plugin: this.plugin,
@@ -184,7 +188,7 @@ export class TransmuteApp {
     // engine. So stray non-breaking hyphens and narrow spaces are cleaned, although `restoreContent: "json"` turns that off by default.
     // A pattern that targets such a character has to write it as a regex escape. A replacement has no such escape (`unescapeTemplate` knows only
     // `\n`, `\t`, `\\`), so a model cannot make a rule that inserts one; a rule edited by hand still can.
-    const r = await this.llm.complete({ messages }, {
+    const r = await (feature === FUNCTION_DIAGNOSE ? this.diagnosis : this.llm).complete({ messages }, {
       overrides: { temperature: 0 }, normalizeChars: true,
       ...(feature === "rule:apply" ? { responseSchema: RULE_RESPONSE_SCHEMA } : {}), signal: io.signal, onToken: io.onToken, onReasoning: io.onReasoning, onContentReset: io.onContentReset,
     });

@@ -1,4 +1,4 @@
-/* Transmute — styles. Kopie der Kit-Konstante TRANSMUTE_CSS (obsidian-kit 0.169.0, src/apps/transmute/styles.ts); nicht hier aendern, sondern im Kit, dann `npm run styles`. */
+/* Transmute — styles. Kopie der Kit-Konstante TRANSMUTE_CSS (obsidian-kit 0.170.0, src/apps/transmute/styles.ts); nicht hier aendern, sondern im Kit, dann `npm run styles`. */
 
 body:not(.is-phone) .okit-titled-modal .modal-title { padding-inline-end: var(--size-4-8); }
 body.is-phone .okit-titled-modal .modal-title { padding-inline: var(--size-4-16); white-space: normal; text-overflow: clip; overflow-wrap: anywhere; }
@@ -1303,12 +1303,26 @@ button.okit-hub-more.is-hidden { display: none; }
 .okit-critic-fold:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
 .okit-critic-fold:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: -2px; }
 
+/* Kontrast 4,5 zu 1: dieselben Mischungen gegen den Text wie REDLINE_CSS, dort gemessen und begründet; tests/redline-kontrast.test.ts hält beide gleich. Diese vier Zeilen stehen vor den Autorenplätzen: gleiche Spezifität, dahinter überschrieben sie im Dunklen die Plätze 1 bis 4. Roh lagen Löschung hell bei 2,95 und Einfügung dunkel bei 4,24 (Obsidian 1.16.2, Leseansicht). */
+.theme-light .okit-critic-del { color: color-mix(in srgb, var(--color-orange) 60%, var(--text-normal)); }
+.theme-light .okit-critic-ins { color: color-mix(in srgb, var(--color-blue) 60%, var(--text-normal)); }
+.theme-dark .okit-critic-del { color: color-mix(in srgb, var(--color-orange) 80%, var(--text-normal)); }
+.theme-dark .okit-critic-ins { color: color-mix(in srgb, var(--color-blue) 75%, var(--text-normal)); }
+
 .okit-critic-ins[data-author="0"], .okit-critic-del[data-author="0"] { color: var(--color-blue); }
 .okit-critic-ins[data-author="1"], .okit-critic-del[data-author="1"] { color: var(--color-orange); }
 .okit-critic-ins[data-author="2"], .okit-critic-del[data-author="2"] { color: var(--color-purple); }
 .okit-critic-ins[data-author="3"], .okit-critic-del[data-author="3"] { color: var(--color-cyan); }
 .okit-critic-ins[data-author="4"], .okit-critic-del[data-author="4"] { color: var(--color-yellow); }
-.okit-critic-ins[data-author="5"], .okit-critic-del[data-author="5"] { color: var(--color-pink); }/* Ein Feld füllt die Zeile: eine Adresse oder ein Kommentar ist lang, und ein Feld von Standardbreite schnitt den Platzhalter ab (anysource-sideloader, asl-url-field). */
+.okit-critic-ins[data-author="5"], .okit-critic-del[data-author="5"] { color: var(--color-pink); }
+.theme-light .okit-critic-del[data-author="0"], .theme-light .okit-critic-ins[data-author="0"] { color: color-mix(in srgb, var(--color-blue) 60%, var(--text-normal)); }
+.theme-light .okit-critic-del[data-author="1"], .theme-light .okit-critic-ins[data-author="1"] { color: color-mix(in srgb, var(--color-orange) 60%, var(--text-normal)); }
+.theme-light .okit-critic-del[data-author="2"], .theme-light .okit-critic-ins[data-author="2"] { color: color-mix(in srgb, var(--color-purple) 60%, var(--text-normal)); }
+.theme-light .okit-critic-del[data-author="3"], .theme-light .okit-critic-ins[data-author="3"] { color: color-mix(in srgb, var(--color-cyan) 45%, var(--text-normal)); }
+.theme-light .okit-critic-del[data-author="4"], .theme-light .okit-critic-ins[data-author="4"] { color: color-mix(in srgb, var(--color-yellow) 40%, var(--text-normal)); }
+.theme-light .okit-critic-del[data-author="5"], .theme-light .okit-critic-ins[data-author="5"] { color: color-mix(in srgb, var(--color-pink) 50%, var(--text-normal)); }
+.theme-dark .okit-critic-del[data-author="0"], .theme-dark .okit-critic-ins[data-author="0"] { color: color-mix(in srgb, var(--color-blue) 75%, var(--text-normal)); }
+.theme-dark .okit-critic-del[data-author="5"], .theme-dark .okit-critic-ins[data-author="5"] { color: color-mix(in srgb, var(--color-pink) 90%, var(--text-normal)); }/* Ein Feld füllt die Zeile: eine Adresse oder ein Kommentar ist lang, und ein Feld von Standardbreite schnitt den Platzhalter ab (anysource-sideloader, asl-url-field). */
 .okit-prompt-field { display: block; width: 100%; box-sizing: border-box; }
 textarea.okit-prompt-field { resize: vertical; min-height: calc(var(--size-4-12) * 2); }
 /* Mit Fokus gewinnt Obsidians input:focus (Rand und Schein in der Fokusfarbe, gemessen 1.15.1: der Fehlerrand blieb grau), also nennt die Regel den Fokus mit. */

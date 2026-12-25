@@ -1,8 +1,9 @@
-// vendored from obsidian-kit@0.169.0, src/apps/transmute/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.170.0, src/apps/transmute/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { mergeSettings } from "../../../kit/settings";
 import { oneOf, validateSettings } from "../../../kit/settings_schema";
 import { fillMissingRowModels, migrateEndpointList, type EndpointConfig } from "../../../kit/endpoint_config";
 import type { EndpointChoice } from "../../../kit/endpoint-source";
+import { sanitizeFunctionChoices, type FunctionChoices } from "../../../kit/llm-settings";
 import { onLevelFor, sanitizeRequestSettings, type RequestSettings } from "../../../kit/sampling-profiles";
 import { migrateLegacyRemoveNewlines, removeNewlinesPreset } from "./presets/remove-newlines";
 
@@ -24,6 +25,8 @@ export type TransmuteSettings = {
   /** Wahl gegenueber dem LLM Endpoint Manager (Endpunkt + Modell); leer = automatisch. Gilt nur,
    *  solange der Manager installiert ist — sonst zaehlt das Modell der Zeile. */
   choice: EndpointChoice;
+  /** Eigene Modelle je Funktion ({@link FUNCTION_DIAGNOSE}); fehlt das Feld, gilt ueberall das Modell der Regel. */
+  functions?: FunctionChoices;
   /** Anfrage-Parameter und Denkstufe je Modus (Kit-Abschnitt „Request“). Transmute fragt im Modus
    *  `structured`: die Antwort ist ein JSON-Vertrag. */
   request: RequestSettings;
@@ -70,6 +73,9 @@ export const MAX_HITS = 500;
 
 export const HISTORY_FOLDER = "Transmute/History";
 
+/** Kennung der Diagnose in `functions` („Modell je Funktion“), dieselbe wie in LLM Lab. */
+export const FUNCTION_DIAGNOSE = "rule:diagnose";
+
 export const DEFAULT_SETTINGS: TransmuteSettings = {
   endpoints: [{ url: "http://127.0.0.1:1234" }],
   choice: {},
@@ -93,7 +99,7 @@ export function loadSettings(raw: unknown): TransmuteSettings {
   // Fremdfelder — hier raus, migrateRequest liest sie aus `raw`.
   // Dazu das globale Modell (Welle 17): es geht einmal in die Zeilen ohne Modell und faellt aus dem Ergebnis,
   // sonst liefe die Migration bei jedem Start erneut und fuellte eine absichtlich geleerte Zeile wieder.
-  const { timeoutMs: _timeoutMs, suppressReasoning: _suppressReasoning, snapshotKeep: _snapshotKeep, model: legacyModel, ...merged } =
+  const { timeoutMs: _timeoutMs, suppressReasoning: _suppressReasoning, snapshotKeep: _snapshotKeep, model: legacyModel, functions: rawFunctions, ...merged } =
     mergeSettings(DEFAULT_SETTINGS, raw) as TransmuteSettings & { timeoutMs?: unknown; suppressReasoning?: unknown; snapshotKeep?: unknown; model?: unknown };
   // mergeSettings ist ein shallow, typ-blinder Merge: `endpoints` kann aus einer data.json
   // von vor 0.5.0 noch string[] sein. migrateEndpointList ist die einzige Stelle, die das
@@ -106,6 +112,7 @@ export function loadSettings(raw: unknown): TransmuteSettings {
   const hadPresetsKey = typeof raw === "object" && raw !== null && "presets" in raw;
   // Ein gespeichertes Preset mit dem alten Standardmuster (Rückwärtsprüfung, iOS vor 16.4 kompiliert es nicht) wird auf das neue gezogen; abgewandelte bleiben.
   const presets = hadPresetsKey ? migrateLegacyRemoveNewlines(merged.presets) : [removeNewlinesPreset()];
+  const functions = sanitizeFunctionChoices(rawFunctions);
   const rawChoice = (merged as { choice?: unknown }).choice as EndpointChoice | null | undefined;
   const choice: EndpointChoice = rawChoice && typeof rawChoice === "object"
     ? {
@@ -116,7 +123,7 @@ export function loadSettings(raw: unknown): TransmuteSettings {
   // Letzter Schritt: jedes bekannte Feld wird gegen die Form der Vorgabe geprüft (code-kit `validateSettings`). Die Listen und Objekte sind oben migriert
   // und gehen durch. Unbekannte Schlüssel bleiben (`...merged`): eine data.json aus einer neueren Version wird nicht beschnitten.
   const result: TransmuteSettings = { ...merged, endpoints: fillMissingRowModels(migrateEndpointList(undefined, rawList), legacyModel), presets, choice, request: migrateRequest(raw) };
-  return { ...merged, ...validateSettings(DEFAULT_SETTINGS, result, {
+  return { ...merged, ...(functions ? { functions } : {}), ...validateSettings(DEFAULT_SETTINGS, result, {
     endpoints: (v) => v as EndpointConfig[],
     choice: (v) => v as EndpointChoice,
     request: (v) => v as RequestSettings,

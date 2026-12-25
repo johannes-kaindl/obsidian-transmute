@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/obsidian/once-per-app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.170.0, src/obsidian/once-per-app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // „Nur einmal je App“ zwischen Plugins (Welle 47): transmute und koda-agent melden beide die Prüfung „In der Notiz“ an; die Marken im Editor und die Warnung beim Tippen soll nur eines liefern.
 // Jedes Plugin bündelt seine eigene Kopie des Kits, die Abstimmung läuft deshalb über ein gemeinsames Objekt: eine Tabelle am Wirt (`app.workspace`) unter `Symbol.for("obsidian-kit.elections.v1")`.
 //

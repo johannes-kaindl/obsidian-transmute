@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/transmute/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.170.0, src/apps/transmute/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Transmute — UI-Texte (EN kanonisch, DE Uebersetzung; Kit-Konvention `…_STRINGS_EN/DE`). Aus obsidian-transmute `src/core/i18n/strings.ts` gehoben (Welle 42); registriert werden sie von `mountTransmute`.
 export const TRANSMUTE_STRINGS_EN = {
   "view.title": "Search and replace",
@@ -190,6 +190,9 @@ export const TRANSMUTE_STRINGS_EN = {
   "help.reportIssue": "Report an issue",
   "set.groupBehaviour": "Behaviour",
   "set.diagnosePrompt": "System prompt for diagnoses",
+  "set.diagnoseModel": "Model for diagnoses",
+  "set.diagnoseModelDesc": "Answers “Why doesn’t this match?”. It runs at the endpoint chosen above and applies only there: if another endpoint answers, the model of the rule is used. Choose again after you change the address of a row in the local list.",
+  "set.diagnoseModelEmpty": "Same as the rule",
   "set.presets": "Saved rules",
   "set.areaBehaviourDesc": "Default scope and confirmation",
   "set.areaPresetsDesc": "Rules you fire with one click",
@@ -402,6 +405,9 @@ export const TRANSMUTE_STRINGS_DE = {
   "help.reportIssue": "Problem melden",
   "set.groupBehaviour": "Verhalten",
   "set.diagnosePrompt": "Systemprompt für Diagnosen",
+  "set.diagnoseModel": "Modell für Diagnosen",
+  "set.diagnoseModelDesc": "Beantwortet „Warum trifft das nicht?“. Es läuft am oben gewählten Endpunkt und gilt nur dort: Antwortet ein anderer, gilt das Modell der Regel. Änderst du die Adresse einer Zeile der lokalen Liste, wähle neu.",
+  "set.diagnoseModelEmpty": "Wie die Regel",
   "set.presets": "Gespeicherte Regeln",
   "set.areaBehaviourDesc": "Standard-Bereich und Nachfrage",
   "set.areaPresetsDesc": "Regeln, die du per Klick abfeuerst",

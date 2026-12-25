@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/transmute/obsidian/vault-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.170.0, src/apps/transmute/obsidian/vault-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { t, tn } from "../../../kit/i18n";
 import { clipContext } from "../../../kit/clip-context";
 import type { FileFilter } from "../../../kit/file-filter";

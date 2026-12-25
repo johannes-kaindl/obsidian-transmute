@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/transmute/obsidian/vault-io.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.170.0, src/apps/transmute/obsidian/vault-io.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { TFile, type App } from "obsidian";
 import { applyHitsToText } from "../../../kit/hit-apply";
 import type { FileHits, ReadFile } from "../../../kit/file-run";

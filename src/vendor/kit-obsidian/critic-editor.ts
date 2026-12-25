@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/obsidian/critic-editor.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.170.0, src/obsidian/critic-editor.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /**
  * CriticMarkup im Editor dekorieren: die Marken `{++neu++}`, `{--alt--}`, `{~~alt~>neu~~}`, `{==Abschnitt==}` und `{>>Kommentar<<}` bekommen in
  * Live Preview Klassen (Einfügung unterstrichen, Löschung durchgestrichen, Kommentar gedämpft, Begrenzer blass). Das **erste CodeMirror-6-Modul
@@ -397,10 +397,24 @@ export const CRITIC_EDITOR_CSS = `
 .okit-critic-fold:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
 .okit-critic-fold:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: -2px; }
 
+/* Kontrast 4,5 zu 1: dieselben Mischungen gegen den Text wie REDLINE_CSS, dort gemessen und begründet; tests/redline-kontrast.test.ts hält beide gleich. Diese vier Zeilen stehen vor den Autorenplätzen: gleiche Spezifität, dahinter überschrieben sie im Dunklen die Plätze 1 bis 4. Roh lagen Löschung hell bei 2,95 und Einfügung dunkel bei 4,24 (Obsidian 1.16.2, Leseansicht). */
+.theme-light .okit-critic-del { color: color-mix(in srgb, var(--color-orange) 60%, var(--text-normal)); }
+.theme-light .okit-critic-ins { color: color-mix(in srgb, var(--color-blue) 60%, var(--text-normal)); }
+.theme-dark .okit-critic-del { color: color-mix(in srgb, var(--color-orange) 80%, var(--text-normal)); }
+.theme-dark .okit-critic-ins { color: color-mix(in srgb, var(--color-blue) 75%, var(--text-normal)); }
+
 .okit-critic-ins[data-author="0"], .okit-critic-del[data-author="0"] { color: var(--color-blue); }
 .okit-critic-ins[data-author="1"], .okit-critic-del[data-author="1"] { color: var(--color-orange); }
 .okit-critic-ins[data-author="2"], .okit-critic-del[data-author="2"] { color: var(--color-purple); }
 .okit-critic-ins[data-author="3"], .okit-critic-del[data-author="3"] { color: var(--color-cyan); }
 .okit-critic-ins[data-author="4"], .okit-critic-del[data-author="4"] { color: var(--color-yellow); }
 .okit-critic-ins[data-author="5"], .okit-critic-del[data-author="5"] { color: var(--color-pink); }
+.theme-light .okit-critic-del[data-author="0"], .theme-light .okit-critic-ins[data-author="0"] { color: color-mix(in srgb, var(--color-blue) 60%, var(--text-normal)); }
+.theme-light .okit-critic-del[data-author="1"], .theme-light .okit-critic-ins[data-author="1"] { color: color-mix(in srgb, var(--color-orange) 60%, var(--text-normal)); }
+.theme-light .okit-critic-del[data-author="2"], .theme-light .okit-critic-ins[data-author="2"] { color: color-mix(in srgb, var(--color-purple) 60%, var(--text-normal)); }
+.theme-light .okit-critic-del[data-author="3"], .theme-light .okit-critic-ins[data-author="3"] { color: color-mix(in srgb, var(--color-cyan) 45%, var(--text-normal)); }
+.theme-light .okit-critic-del[data-author="4"], .theme-light .okit-critic-ins[data-author="4"] { color: color-mix(in srgb, var(--color-yellow) 40%, var(--text-normal)); }
+.theme-light .okit-critic-del[data-author="5"], .theme-light .okit-critic-ins[data-author="5"] { color: color-mix(in srgb, var(--color-pink) 50%, var(--text-normal)); }
+.theme-dark .okit-critic-del[data-author="0"], .theme-dark .okit-critic-ins[data-author="0"] { color: color-mix(in srgb, var(--color-blue) 75%, var(--text-normal)); }
+.theme-dark .okit-critic-del[data-author="5"], .theme-dark .okit-critic-ins[data-author="5"] { color: color-mix(in srgb, var(--color-pink) 90%, var(--text-normal)); }
 `;

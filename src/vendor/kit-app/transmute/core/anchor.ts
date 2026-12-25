@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/transmute/core/anchor.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.170.0, src/apps/transmute/core/anchor.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Welche Stelle eines geaenderten Texts ist noch dieselbe? Daran haengen die Haekchen: beim Schreiben und immer, wenn eine Liste neu gerechnet wird.
 import { keptLines } from "../../../kit/kept-lines";
 import { baseName } from "../../../kit/rel-path";

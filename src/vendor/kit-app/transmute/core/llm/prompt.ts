@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/transmute/core/llm/prompt.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.170.0, src/apps/transmute/core/llm/prompt.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { getLang, type Lang } from "../../../../kit/i18n";
 import { isMultilinePattern } from "../../../../kit/regex-compile";
 import type { ProbeFinding, ProbeKind } from "../../../../kit/regex-relax";
@@ -155,6 +155,9 @@ const FINDING_TEXT: Record<ProbeKind, string> = {
   "loose-space": "the same pattern matches when a literal space may be several whitespace characters",
 };
 
+/** Steht bei den Befunden, nicht im Systemprompt: den darf man ersetzen, und ohne Messung waere der Satz falsch. */
+const FINDINGS_ARE_FACTS = "These measurements are facts. Do not contradict them.";
+
 function findingLines(findings: ProbeFinding[] | null): string[] {
   // `null`: nicht gemessen, also auch nichts darueber behaupten.
   if (findings === null) return [];
@@ -163,6 +166,7 @@ function findingLines(findings: ProbeFinding[] | null): string[] {
       "I ran the pattern again with each of these conditions relaxed, one at a time,",
       "against the WHOLE text: ignore case, drop anchors, drop word boundaries,",
       "allow flexible whitespace. None of these relaxations produced a match either.",
+      FINDINGS_ARE_FACTS,
     ];
   }
   return [
@@ -171,6 +175,7 @@ function findingLines(findings: ProbeFinding[] | null): string[] {
       const where = finding.line === null ? "many times" : `in line ${finding.line + 1}`;
       return `- ${FINDING_TEXT[finding.kind]} — ${where}.`;
     }),
+    FINDINGS_ARE_FACTS,
   ];
 }
 
@@ -201,7 +206,6 @@ const DIAGNOSE_RULES = [
   "Rules:",
   '- Use null for "fix" when the text simply contains nothing of the kind. Do NOT invent',
   "  a pattern in that case — saying so plainly is the more useful answer.",
-  "- The measurements above are facts. Do not contradict them.",
   "- Be concrete: name the character or condition that fails, not the concept.",
   "- Never use nested quantifiers such as (a+)+ — they can hang the editor.",
 ];

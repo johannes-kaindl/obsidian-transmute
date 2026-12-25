@@ -1,4 +1,4 @@
-// vendored from code-kit@0.144.0, src/ts/web/regex-probe-worker.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.146.0, src/ts/web/regex-probe-worker.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** `probeGrowth` (`pure/regex-probe`) with every run in a worker that is terminated after a time limit:
  *  `probeGrowthInWorker(rule, { timeoutMs, maxLineChars?, sampleBudgetMs?, patternBudgetMs?, corpus? })`.
  *
@@ -14,6 +14,8 @@
  *    After the time limit `ms` is `timeoutMs` and `sampleChars` the length of the line that was running.
  *  - `timeoutMs` covers the whole call, the start and the messages included, so it has to lie well above `patternBudgetMs` (default 1000), or a
  *    harmless pattern is refused.
+ *  - `signal`: an abort ends the call with `"aborted"` and terminates the worker; that says nothing about the pattern. With a signal that is already aborted no
+ *    worker is started.
  *  - One worker per call, terminated before the promise settles. Never rejects.
  *  - A pattern that does not compile gives `ok: true` as in `probeGrowth`, without a worker.
  *
@@ -25,6 +27,8 @@ import type { RegexWorkerHandle, RegexWorkerTimers } from "./regex-worker";
 
 export interface ProbeWorkerOptions extends Omit<GrowthOptions, "now"> {
   timeoutMs: number;
+  /** Ends the call early, for a pattern that is no longer wanted (typed over). */
+  signal?: AbortSignal | undefined;
   /** Default: `makeBlobWorker(source, { name: "regex-probe-worker" })`. */
   makeWorker?: (source: string) => RegexWorkerHandle;
   /** Default: the timers of `window`. */
@@ -68,7 +72,11 @@ const blobWorker = (source: string): RegexWorkerHandle => {
   return worker as RegexWorkerHandle;
 };
 
-export function probeGrowthInWorker(rule: RegexRule, opts: ProbeWorkerOptions): Promise<ProbeResult | "no-worker"> {
+export function probeGrowthInWorker(rule: RegexRule, opts: ProbeWorkerOptions & { signal?: undefined }): Promise<ProbeResult | "no-worker">;
+export function probeGrowthInWorker(rule: RegexRule, opts: ProbeWorkerOptions): Promise<ProbeResult | "no-worker" | "aborted">;
+export function probeGrowthInWorker(rule: RegexRule, opts: ProbeWorkerOptions): Promise<ProbeResult | "no-worker" | "aborted"> {
+  const { signal } = opts;
+  if (signal?.aborted === true) return Promise.resolve("aborted");
   const steps = growthSteps(rule, opts);
   const first = steps.next();
   if (first.done) return Promise.resolve(first.value);
@@ -84,10 +92,12 @@ export function probeGrowthInWorker(rule: RegexRule, opts: ProbeWorkerOptions): 
     let done = false;
     let ready = false;
     let step: ProbeStep = first.value;
-    const finish = (result: ProbeResult | "no-worker"): void => {
+    const onAbort = (): void => finish("aborted");
+    const finish = (result: ProbeResult | "no-worker" | "aborted"): void => {
       if (done) return;
       done = true;
       timers.clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
       worker.onmessage = null;
       worker.onerror = null;
       worker.terminate();
@@ -103,8 +113,10 @@ export function probeGrowthInWorker(rule: RegexRule, opts: ProbeWorkerOptions): 
       }
     };
     const timer = timers.setTimeout(() => refuse(opts.timeoutMs), opts.timeoutMs);
+    signal?.addEventListener("abort", onAbort);
     worker.onerror = () => refuse(0);
     worker.onmessage = (event) => {
+      if (done) return; // a message that was already on its way
       const data = event.data as { ready?: boolean; ms?: unknown } | null;
       if (!ready) {
         if (data?.ready !== true) return refuse(0);
@@ -118,5 +130,6 @@ export function probeGrowthInWorker(rule: RegexRule, opts: ProbeWorkerOptions): 
       step = next.value;
       send();
     };
+    if (signal?.aborted === true) onAbort(); // aborted while the worker was made
   });
 }

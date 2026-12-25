@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/transmute/obsidian/desk.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.170.0, src/apps/transmute/obsidian/desk.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Stand hinter dem Fenster „Suchen und Ersetzen“ (Welle 42, Auftrags-Fenster Etappe 5): Sitzung, Lauf, Schreibwege und der Vault-Lauf leben im Halter des Kits (`createPromptPanelHost`) und
 // überstehen das Schließen der Ansicht. Die Ansicht (`./view`) zeichnet nur.
 //
@@ -1045,7 +1045,7 @@ export class TransmuteDesk {
           this.changed("body");
           return { ok: false, message: notTextMessage(this.vault.outcome) };
         }
-        // Was seit der Vorschau verschoben oder gelöscht wurde, lässt sich nicht sichern; `writeSelected` überspringt und nennt es.
+        // Was seit der Vorschau verschoben oder gelöscht wurde, lässt sich nicht sichern; `writeSelected` überspringt es, die Meldung nennt die Zahl.
         run = await startVaultRun(this.app, active.rule, writable.filter((path) => this.app.vault.getFileByPath(path) !== null));
       } catch (err) {
         const message = t("error.snapshotFailed", errorMessage(err));

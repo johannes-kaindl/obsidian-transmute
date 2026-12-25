@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "e6d60550f"
+      "ref": "0.170.0"
     },
     "code-kit": {
-      "ref": "0.144.0"
+      "ref": "0.146.0"
     }
   },
   "targets": [
@@ -107,7 +107,8 @@
         "chat-history",
         "json-value",
         "local-stamp",
-        "run-exclusive"
+        "run-exclusive",
+        "read-value"
       ]
     },
     {
@@ -155,7 +156,10 @@
         "shared-settings",
         "endpoint-origin",
         "regex-problem-text",
-        "visible-path"
+        "visible-path",
+        "llm-settings",
+        "round-model",
+        "strict-text"
       ],
       "rewrite": [
         [
@@ -263,7 +267,10 @@
         "prompt-images-types",
         "safe-redirect-request",
         "setting-status",
-        "system-prompt-setting"
+        "system-prompt-setting",
+        "function-model-connection",
+        "function-models-setting",
+        "short-name"
       ],
       "rewrite": [
         [
