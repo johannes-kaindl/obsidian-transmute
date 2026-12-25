@@ -159,7 +159,9 @@
         "visible-path",
         "llm-settings",
         "round-model",
-        "strict-text"
+        "strict-text",
+        "edit-confirmed",
+        "frontmatter"
       ],
       "rewrite": [
         [
@@ -270,7 +272,11 @@
         "system-prompt-setting",
         "function-model-connection",
         "function-models-setting",
-        "short-name"
+        "short-name",
+        "edit-note",
+        "note-flush",
+        "plugin-dir",
+        "settings-file-notices"
       ],
       "rewrite": [
         [

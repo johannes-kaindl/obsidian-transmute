@@ -4,6 +4,22 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- If `data.json` is there but cannot be read (damaged or half synced), the plugin does not start. Until now it started with default settings. The file stays as it is. A notice names it and offers “Start over with default settings”, which keeps the damaged file under another name. As soon as a readable version arrives, for example from Obsidian Sync, the plugin starts by itself.
+
+### Fixed
+
+- Applying matches in an open note also works if they make its properties shorter, or if the cursor is in a property that changes. The same holds for restoring an earlier version. Until now Obsidian could bring the old text back although Transmute had reported success.
+- When matches in an open note are replaced, the numbers of the lines in and right below them stay as they are. Until now Obsidian counted them again: “24. December” could become “5. December”.
+- With the same note open in two panes, typing in the second pane while the plugin was still saving could bring back the old text. The change now reaches both panes before it is saved.
+- An open note that is not stored as UTF-8 text, for example in Latin-1, is no longer changed, and the message says why. Until now applying matches replaced its umlauts and other special characters for good. **Whole vault** already skipped such notes.
+- **Whole vault:** if a note cannot be saved while you undo a run, for example on a full disk, the notes restored before it are reported, and **Undo** stays for another try. Until now the whole undo counted as failed.
+- **Whole vault:** what you typed into an open note right before a run is part of the version kept for undo. Until now it could be lost if you ticked that note by hand when undoing the run.
+- A match that runs over several lines shows the line it starts in. Until now it always showed “Line 1”.
+- While the LLM Endpoint Manager is turned on but cannot read its settings, nothing is sent to an older address stored in this plugin.
+- If a settings change cannot be saved, for example on a full disk, a notice says so. Until now it was lost without a message when Obsidian closed.
+
 ## [0.31.0] — 2026-12-25
 
 ### Added
