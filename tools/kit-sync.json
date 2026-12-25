@@ -162,7 +162,8 @@
         "strict-text",
         "edit-confirmed",
         "frontmatter",
-        "editor-write"
+        "editor-write",
+        "quiet-code"
       ],
       "rewrite": [
         [
