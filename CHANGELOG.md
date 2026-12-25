@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- Whole vault: if a note changed while the Transmute window was open, Transmute could replace text you did not mean to change. A note that no longer matched your filter was still changed. And if a note was edited between the preview and “Apply”, the next preview ticked everything in it again, also what you had unticked. A run that went wrong can be undone: run the command “Restore a run” and choose it.
+
 ## [0.30.0] — 2026-12-24
 
 ### Added
