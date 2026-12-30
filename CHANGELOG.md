@@ -5,8 +5,9 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 ### Changed
 
-- The history of past requests is on from the start and keeps 50 entries. A stored setting stays as it is. The history files hold the requests and results, so this content is now written to the vault by default.
+- The history of past requests is on from the start and keeps 50 entries. This also applies after the update, unless your settings already hold a number (0 stays off). The files hold the requests and results, so this content is now written to the vault by default, in `Transmute/History`; set the number to 0 to keep nothing.
 - “New” no longer asks when the history holds every round: the rounds are saved first, then the panel is emptied. It still asks when the history is off, keeps fewer entries than there are rounds, or saving fails.
+- In the “Request” section, an empty field can be filled where the backend takes it, and each field says what it does. The reasoning effort is listed only while you have a value of your own; choosing a thinking level removes that value.
 
 ### Fixed
 
