@@ -146,6 +146,7 @@ const ABSCHNITTE: Record<string, readonly string[]> = {
     "NA4 Abgewaehlte Zeile aus einer Notiz ausgeschnitten und in eine andere eingefuegt: am neuen Ort bleibt sie abgewaehlt und unveraendert, Angehaktes wird ersetzt",
     "NA5 Pruefen „In der Notiz“, eine Notiz mit einer offenen Aenderung: Der Treffer darin beginnt ohne Haken, die Meldung nennt ihn, Anwenden laesst die Aenderung stehen",
     "NA6 In der offenen Notiz abgewaehlt, dann ganzer Vault: dort abgewaehlt und unveraendert; im Vault abgewaehlt, dann wieder die Notiz: dort abgewaehlt",
+    "NA7 Treffer in einer offenen Aenderung in der Notiz angehakt, in der Auswahl abgewaehlt, dann ganzer Vault: dort abgewaehlt und unveraendert",
   ],
   Hub: [
     "T1 Hub-Leiste: drei Tabs, Icons gerendert, Arbeitsbereich aktiv",
@@ -1345,7 +1346,7 @@ async function naAnwenden(cdp: Cdp): Promise<void> {
 }
 
 async function abschnittOffenesFenster(cdp: Cdp): Promise<void> {
-  const [NA1, NA2, NA3, NA4, NA5, NA6] = ABSCHNITTE.OffenesFenster as [string, string, string, string, string, string];
+  const [NA1, NA2, NA3, NA4, NA5, NA6, NA7] = ABSCHNITTE.OffenesFenster as [string, string, string, string, string, string, string];
   const P = `app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}]`;
   const DESK = `${P}.desk`;
   const pruefenVorher = await cdp.evaluate<string>(`return ${P}.settings.changeReview;`);
@@ -1521,6 +1522,44 @@ async function abschnittOffenesFenster(cdp: Cdp): Promise<void> {
     record(NA6, imVault["auf.md"]?.join() === "true,false,true" && imVault["zu.md"]?.join() === "true" && zurueck.join() === "true,false,false"
       && auf === `${NEU} erstens\n${ALT} zweitens\n${ALT} drittens\n` && zu === `${NEU} anderswo\n`,
       `Haken im Vault ${JSON.stringify(imVault)}; danach in der Notiz ${zurueck.join()} (erwartet true,false,false); Texte ${JSON.stringify([auf, zu])}`);
+
+    // NA7: ein Treffer in einer offenen Aenderung, in der Notiz angehakt und danach in der Auswahl wieder abgewaehlt.
+    await alleDialogeZu(cdp);
+    await neuBeginnen(cdp);
+    await leeren("auf.md", "zu.md");
+    await pruefen("in-note");
+    const offen7 = `${ALT} eins\n{++${ALT} drei++}\n`;
+    await naNotiz(cdp, "auf.md", offen7);
+    await naPanel(cdp, { ordner: NA_DIR, feld: "", wert: "" }, ALT, NEU);
+    await dateiOeffnen(cdp, `${NA_DIR}/auf.md`);
+    const steht = (bereich: string): Promise<unknown> => pollUntil<boolean>(cdp, `return ${DESK}.session().scope === ${JSON.stringify(bereich)} && ${DESK}.activeVersion() && ${DESK}.activeVersion().pending !== true ? true : null;`, 10_000, 200);
+    const markiere = (von: number, bis: number): Promise<boolean> => cdp.evaluate<boolean>(`
+      const ed = app.workspace.getLeavesOfType("markdown").find((l) => l.view.file && l.view.file.path === ${JSON.stringify(`${NA_DIR}/auf.md`)}).view.editor;
+      ed.setSelection({ line: 1, ch: ${von} }, { line: 1, ch: ${bis} });
+      await new Promise((r) => setTimeout(r, 500));
+      return true;
+    `);
+    await click(cdp, ".transmute-scope-btn", 0);
+    await steht("file");
+    await cdp.evaluate(`${DESK}.toggle(1); await new Promise((r) => setTimeout(r, 300)); return true;`);
+    const angehakt = await inNotiz();
+    if (angehakt.join() !== "true,true") throw new Vorbedingung(`Haken in der Notiz nach dem Anhaken: ${angehakt.join()}`);
+    await markiere(3, 3 + ALT.length);
+    await click(cdp, ".transmute-scope-btn", 1);
+    await steht("selection");
+    const markiert = await inNotiz();
+    if (markiert.length !== 1) throw new Vorbedingung(`die Auswahl zeigt ${markiert.length} Treffer statt einem`);
+    if (markiert[0] === true) await cdp.evaluate(`${DESK}.toggle(0); await new Promise((r) => setTimeout(r, 300)); return true;`);
+    await markiere(0, 0);
+    await click(cdp, ".transmute-scope-btn", 2);
+    await naVorschau(cdp);
+    const vault7 = (await jeNotiz())["auf.md"] ?? [];
+    await bild(cdp, "offen-na7");
+    await naAnwenden(cdp);
+    const text7 = await naRoh(cdp, "auf.md");
+    record(NA7, vault7.join() === "true,false" && text7 === offen7.replace(ALT, NEU),
+      `Haken in der Notiz ${angehakt.join()}, in der Auswahl ${markiert.join()} → abgewaehlt, im Vault ${vault7.join()} (erwartet true,false); Text ${JSON.stringify(text7)}`);
+    await pruefen(pruefenVorher);
   } finally {
     await pruefen(pruefenVorher).catch(() => undefined);
     await alleDialogeZu(cdp);
