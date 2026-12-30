@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.32.0] — 2026-12-30
+
 ### Security
 
 - An API key in the endpoint list now belongs to the server it was entered for on this device (scheme, host and port). If the address of an entry changes to another server, the key is not sent there: the row says “Key belongs to another server” and offers “Use it here too”. A newly entered key applies to the new server only; if you go back to the former address, its key applies again. Endpoints that are set up already keep working: on the first start with this version, a stored key counts for the address in the settings.
