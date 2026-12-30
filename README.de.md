@@ -23,7 +23,7 @@
 - **Bereichs-Kontrolle:** ganze Notiz oder Auswahl, der Standard ist einstellbar.
 - **In der Notiz prüfen.** Steht „Änderungen prüfen“ auf „In der Notiz“, schreibt „Anwenden“ die Änderungen als Marken in die Notiz, und du entscheidest dort darüber.
 - **Eine Bibliothek gespeicherter Regeln.** Mit „In Bibliothek speichern“ behältst du eine Regel; der Tab „Bibliothek“ im Panel listet deine gespeicherten Regeln; ein Klick auf „Ausführen“ lädt eine Regel für die aktuelle Notiz oder Auswahl und zeigt die Vorschau, ohne das Modell zu fragen.
-- **Vergangene Aufträge (Vorgabe aus).** Stell ein, wie viele aufbewahrt werden, dann liegt jeder Auftrag samt Regel als Datei in deinem Vault; der Verlaufs-Knopf neben „Neu“ übernimmt Auftrag oder Regel wieder, auch in die Bibliothek.
+- **Vergangene Aufträge (ab Werk an).** Jeder Auftrag liegt samt Regel als Datei in deinem Vault, die neuesten 50; der Verlaufs-Knopf neben „Neu“ übernimmt Auftrag oder Regel wieder, auch in die Bibliothek. In den Dateien steht, was du gefragt hast und was zurückkam. Die Zahl stellst du in den Einstellungen ein, mit 0 wird nichts aufbewahrt.
 - **Modellagnostisch.** Kein Modellname ist hartkodiert, Endpunkte lokal oder gehostet, Reasoning-Modelle werden behandelt.
 - **Sicher gegen ausufernde Muster.** Erzeugte Muster prüft eine statische Heuristik, bevor sie laufen.
 - **Zweisprachige Oberfläche** (Englisch, Deutsch).

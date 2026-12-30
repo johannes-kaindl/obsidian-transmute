@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) (without a `v` prefix).
 
 ## [Unreleased]
+### Changed
+
+- The history of past requests is on from the start and keeps 50 entries. A stored setting stays as it is. The history files hold the requests and results, so this content is now written to the vault by default.
+- “New” no longer asks when the history holds every round: the rounds are saved first, then the panel is emptied. It still asks when the history is off, keeps fewer entries than there are rounds, or saving fails.
+
+### Fixed
+
+- A match inside an open change that you ticked in the whole note and then unticked in a selection starts unticked in the preview for the whole vault too.
 
 ## [0.32.0] — 2026-12-30
 
