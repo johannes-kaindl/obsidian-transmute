@@ -142,6 +142,10 @@ const ABSCHNITTE: Record<string, readonly string[]> = {
   OffenesFenster: [
     "NA1 Zwischen Filtern und Anwenden: die herausgefallene Notiz bleibt Byte fuer Byte gleich, die neue und die verschobene werden ersetzt, die Zahl der Kandidaten stimmt",
     "NA2 Zwischen Vorschau und zweitem Anwenden: abgewaehlter Eintrag bleibt nach dem Loeschen des ersten abgewaehlt und unveraendert, der angehakte dritte wird ersetzt",
+    "NA3 Notiz umbenannt und zugleich geaendert, eine zweite mit ihrem Ordner umbenannt: Obsidian behaelt je Notiz das TFile, Abgewaehltes bleibt abgewaehlt und unveraendert, Angehaktes wird ersetzt",
+    "NA4 Abgewaehlte Zeile aus einer Notiz ausgeschnitten und in eine andere eingefuegt: am neuen Ort bleibt sie abgewaehlt und unveraendert, Angehaktes wird ersetzt",
+    "NA5 Pruefen „In der Notiz“, eine Notiz mit einer offenen Aenderung: Der Treffer darin beginnt ohne Haken, die Meldung nennt ihn, Anwenden laesst die Aenderung stehen",
+    "NA6 In der offenen Notiz abgewaehlt, dann ganzer Vault: dort abgewaehlt und unveraendert; im Vault abgewaehlt, dann wieder die Notiz: dort abgewaehlt",
   ],
   Hub: [
     "T1 Hub-Leiste: drei Tabs, Icons gerendert, Arbeitsbereich aktiv",
@@ -183,6 +187,7 @@ const ABSCHNITTE: Record<string, readonly string[]> = {
     "AF5 Panel waehrend des Laufs schliessen: der Lauf laeuft weiter, die Statusleiste nennt ihn, ihr Klick oeffnet das Panel mit dem Ergebnis",
     "AF6 Statusleisten-Eintrag abgeschaltet: waehrend eines Laufs ohne Panel steht nichts in der Statusleiste",
     "AF7 Befehl Denken umschalten schaltet die Stufe der Modellzeile und wieder zurueck",
+    "AF8 Auswahl auf einer von drei gleich lautenden Zeilen, darueber faellt eine weg: ersetzt wird die markierte oder gar keine, nie die an ihren Platz gerueckte",
   ],
   Pflicht: [
     "P1 Tippen ins Regex-Feld behaelt den Fokus (das Panel zeichnet bei jedem Tastendruck neu)",
@@ -1340,7 +1345,11 @@ async function naAnwenden(cdp: Cdp): Promise<void> {
 }
 
 async function abschnittOffenesFenster(cdp: Cdp): Promise<void> {
-  const [NA1, NA2] = ABSCHNITTE.OffenesFenster as [string, string];
+  const [NA1, NA2, NA3, NA4, NA5, NA6] = ABSCHNITTE.OffenesFenster as [string, string, string, string, string, string];
+  const P = `app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}]`;
+  const DESK = `${P}.desk`;
+  const pruefenVorher = await cdp.evaluate<string>(`return ${P}.settings.changeReview;`);
+  const pruefen = (wert: string): Promise<boolean> => cdp.evaluate<boolean>(`${P}.settings.changeReview = ${JSON.stringify(wert)}; await ${P}.saveSettings(); return true;`);
   const text1 = (stand: string, nr: string): string => `---\n${NA_FELD}: ${stand}\n---\n\nNotiz ${nr} mit ${ALT}.\n`;
   const ordnerVorher = await prop<string>(cdp, ".transmute-folder", "value");
   try {
@@ -1394,7 +1403,126 @@ async function abschnittOffenesFenster(cdp: Cdp): Promise<void> {
     const nachZweitem = await naRoh(cdp, "posten.md");
     record(NA2, nachErstem === gekuerzt && meldung !== "(keine)" && danach.join() === "false,true" && nachZweitem === kopf + eintrag("Sommer") + eintrag("Weber", "Rechnung bezahlt"),
       `erstes Anwenden uebersprungen=${nachErstem === gekuerzt} („${meldung}“); Haken der neuen Vorschau ${danach.join()} (erwartet false,true); danach ${JSON.stringify(nachZweitem.slice(kopf.length))}`);
+
+    // NA3: zwei Notizen mit je zwei Treffern, in jeder der zweite abgewaehlt. Eine bekommt einen neuen Namen und eine Zeile dazu, von der anderen wird der Ordner umbenannt. Das Plugin erkennt sie
+    // am bleibenden TFile; ob Obsidian es behaelt, misst der Punkt mit.
+    const zwei = (wort: string, name: string): string => `${wort} erstens ${name}\nZeile dazwischen\n${ALT} zweitens ${name}\n`;
+    const pfad = (rel: string): string => JSON.stringify(`${NA_DIR}/${rel}`);
+    await cdp.evaluate(`
+      const alt = app.vault.getFileByPath(${pfad("posten.md")});
+      if (alt) await app.vault.delete(alt);
+      if (!app.vault.getFolderByPath(${pfad("mappe")})) await app.vault.createFolder(${pfad("mappe")});
+      return true;
+    `);
+    await naNotiz(cdp, "plan.md", zwei(ALT, "Plan"));
+    await naNotiz(cdp, "mappe/liste.md", zwei(ALT, "Liste"));
+    await naPanel(cdp, { ordner: NA_DIR, feld: "", wert: "" }, ALT, NEU);
+    await naVorschau(cdp);
+    /** Je Notiz der Liste ihre Haken, aus dem Zustand des Fensters (die Zeilen sind eingeklappt). */
+    const jeNotiz = (): Promise<Record<string, boolean[]>> => cdp.evaluate<Record<string, boolean[]>>(`
+      return Object.fromEntries(app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}].desk.vault.files.map((f) => [f.path.slice(${NA_DIR.length + 1}), [...f.selected]]));
+    `);
+    await cdp.evaluate(`
+      const desk = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}].desk;
+      for (const p of [${pfad("plan.md")}, ${pfad("mappe/liste.md")}]) desk.toggleVaultHit(p, 1);
+      return true;
+    `);
+    const vorUmzug = await jeNotiz();
+    if (vorUmzug["plan.md"]?.join() !== "true,false" || vorUmzug["mappe/liste.md"]?.join() !== "true,false") throw new Vorbedingung(`Haken vor dem Umbenennen: ${JSON.stringify(vorUmzug)}`);
+    const gleich = await cdp.evaluate<{ notiz: boolean; ordner: boolean }>(`
+      const plan = app.vault.getFileByPath(${pfad("plan.md")});
+      const liste = app.vault.getFileByPath(${pfad("mappe/liste.md")});
+      await app.fileManager.renameFile(plan, ${pfad("ablage/umzug.md")});
+      await app.fileManager.renameFile(app.vault.getFolderByPath(${pfad("mappe")}), ${pfad("register")});
+      return { notiz: app.vault.getFileByPath(${pfad("ablage/umzug.md")}) === plan, ordner: app.vault.getFileByPath(${pfad("register/liste.md")}) === liste };
+    `);
+    await naNotiz(cdp, "ablage/umzug.md", `Neue Zeile\n${zwei(ALT, "Plan")}`);
+    await naVorschau(cdp);
+    const nachUmzug = await jeNotiz();
+    await bild(cdp, "offen-na3");
+    await naAnwenden(cdp);
+    const umzug = await naRoh(cdp, "ablage/umzug.md");
+    const register = await naRoh(cdp, "register/liste.md");
+    record(NA3, gleich.notiz && gleich.ordner && nachUmzug["ablage/umzug.md"]?.join() === "true,false" && nachUmzug["register/liste.md"]?.join() === "true,false"
+      && umzug === `Neue Zeile\n${zwei(NEU, "Plan")}` && register === zwei(NEU, "Liste"),
+      `TFile bleibt: Notiz=${gleich.notiz}, Ordner=${gleich.ordner}; Haken danach ${JSON.stringify(nachUmzug)}; Texte ${JSON.stringify([umzug, register])}`);
+
+    // NA4: die abgewaehlte Zeile wechselt die Notiz, beide Notizen liegen im Filter. Vor dem Umzug stand sie im Ziel nie, dort beginnt also nichts von selbst abgewaehlt.
+    const ausnahme = `${ALT} bleibt so`;
+    await cdp.evaluate(`
+      for (const p of [${pfad("ablage/umzug.md")}, ${pfad("register/liste.md")}]) { const f = app.vault.getFileByPath(p); if (f) await app.vault.delete(f); }
+      return true;
+    `);
+    await naNotiz(cdp, "quelle.md", `${ALT} in der Quelle\n${ausnahme}\nEnde der Quelle\n`);
+    await naNotiz(cdp, "ziel.md", `Anfang des Ziels\n${ALT} im Ziel\n`);
+    await naPanel(cdp, { ordner: NA_DIR, feld: "", wert: "" }, ALT, NEU);
+    await naVorschau(cdp);
+    await cdp.evaluate(`app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}].desk.toggleVaultHit(${pfad("quelle.md")}, 1); return true;`);
+    const vorSchnitt = await jeNotiz();
+    if (vorSchnitt["quelle.md"]?.join() !== "true,false" || vorSchnitt["ziel.md"]?.join() !== "true") throw new Vorbedingung(`Haken vor dem Ausschneiden: ${JSON.stringify(vorSchnitt)}`);
+    await naNotiz(cdp, "quelle.md", `${ALT} in der Quelle\nEnde der Quelle\n`);
+    await naNotiz(cdp, "ziel.md", `Anfang des Ziels\n${ausnahme}\n${ALT} im Ziel\n`);
+    await naVorschau(cdp);
+    const nachSchnitt = await jeNotiz();
+    await bild(cdp, "offen-na4");
+    await naAnwenden(cdp);
+    const quelle = await naRoh(cdp, "quelle.md");
+    const ziel = await naRoh(cdp, "ziel.md");
+    record(NA4, nachSchnitt["quelle.md"]?.join() === "true" && nachSchnitt["ziel.md"]?.join() === "false,true"
+      && quelle === `${NEU} in der Quelle\nEnde der Quelle\n` && ziel === `Anfang des Ziels\n${ausnahme}\n${NEU} im Ziel\n`,
+      `Haken danach ${JSON.stringify(nachSchnitt)}; Texte ${JSON.stringify([quelle, ziel])}`);
+
+    // NA5: ein Treffer steht in einer offenen Aenderung. Ersetzt der Lauf darin, holt „Ablehnen“ nicht mehr den alten Text zurueck.
+    const leeren = (...namen: string[]): Promise<boolean> => cdp.evaluate<boolean>(`
+      for (const p of ${JSON.stringify(namen.map((n) => `${NA_DIR}/${n}`))}) { const f = app.vault.getFileByPath(p); if (f) await app.vault.delete(f); }
+      return true;
+    `);
+    await leeren("quelle.md", "ziel.md");
+    const offen = `{~~${ALT}~>${NEU}~~} mitten in einer Aenderung`;
+    await pruefen("in-note");
+    await naNotiz(cdp, "offen.md", `${ALT} steht frei\n${offen}\n`);
+    await naPanel(cdp, { ordner: NA_DIR, feld: "", wert: "" }, ALT, NEU);
+    await naVorschau(cdp);
+    const beginn = await jeNotiz();
+    const status5 = await cdp.evaluate<string>(`return ${DESK}.panelHost.live().status.text;`);
+    await bild(cdp, "offen-na5");
+    await naAnwenden(cdp);
+    const offenDanach = await naRoh(cdp, "offen.md");
+    record(NA5, beginn["offen.md"]?.join() === "true,false" && (status5.match(/\d+/g) ?? []).length === 3 && offenDanach === `${NEU} steht frei\n${offen}\n`,
+      `Haken ${JSON.stringify(beginn)}; Meldung „${status5}“; Text ${JSON.stringify(offenDanach)}`);
+    await pruefen(pruefenVorher);
+
+    // NA6: dieselbe Regel erst an der offenen Notiz, dann im ganzen Vault, dann zurueck. Geklickt wird „Ablehnen“ an der Karte des Treffers.
+    await leeren("offen.md");
+    await naNotiz(cdp, "auf.md", `${ALT} erstens\n${ALT} zweitens\n${ALT} drittens\n`);
+    await naNotiz(cdp, "zu.md", `${ALT} anderswo\n`);
+    await naPanel(cdp, { ordner: NA_DIR, feld: "", wert: "" }, ALT, NEU);
+    await dateiOeffnen(cdp, `${NA_DIR}/auf.md`);
+    await click(cdp, ".transmute-scope-btn", 0);
+    const inNotiz = (): Promise<boolean[]> => cdp.evaluate<boolean[]>(`return [...(${DESK}.activeVersion()?.selected ?? [])];`);
+    const drei = await pollUntil<boolean>(cdp, `return ${DESK}.session().scope === "file" && ${DESK}.activeVersion()?.selected.length === 3 ? true : null;`, 10_000, 200);
+    if (!drei) throw new Vorbedingung(`die offene Notiz zeigt nicht drei Treffer: ${JSON.stringify(await inNotiz())}`);
+    await click(cdp, `.transmute-hits [data-id="1"] .okit-review-reject`);
+    const abgewaehlt = await inNotiz();
+    if (abgewaehlt.join() !== "true,false,true") throw new Vorbedingung(`Haken in der Notiz nach dem Klick: ${abgewaehlt.join()}`);
+    await click(cdp, ".transmute-scope-btn", 2);
+    await naVorschau(cdp);
+    const imVault = await jeNotiz();
+    await bild(cdp, "offen-na6");
+    await cdp.evaluate(`${DESK}.toggleVaultHit(${pfad("auf.md")}, 2); return true;`);
+    await click(cdp, ".transmute-scope-btn", 0);
+    await pollUntil<boolean>(cdp, `return ${DESK}.session().scope === "file" && ${DESK}.activeVersion()?.pending !== true ? true : null;`, 10_000, 200);
+    const zurueck = await inNotiz();
+    await click(cdp, ".transmute-scope-btn", 2);
+    await naVorschau(cdp);
+    await naAnwenden(cdp);
+    const auf = await naRoh(cdp, "auf.md");
+    const zu = await naRoh(cdp, "zu.md");
+    record(NA6, imVault["auf.md"]?.join() === "true,false,true" && imVault["zu.md"]?.join() === "true" && zurueck.join() === "true,false,false"
+      && auf === `${NEU} erstens\n${ALT} zweitens\n${ALT} drittens\n` && zu === `${NEU} anderswo\n`,
+      `Haken im Vault ${JSON.stringify(imVault)}; danach in der Notiz ${zurueck.join()} (erwartet true,false,false); Texte ${JSON.stringify([auf, zu])}`);
   } finally {
+    await pruefen(pruefenVorher).catch(() => undefined);
     await alleDialogeZu(cdp);
     await fill(cdp, ".transmute-field-key", "").catch(() => undefined);
     await fill(cdp, ".transmute-field-value", "").catch(() => undefined);
@@ -1702,13 +1830,13 @@ const LANG_TEXT = Array.from({ length: 220 }, (_, i) => (i === 150 || i === 160 
 const EDITOR = (pfad: string): string => `app.workspace.getLeavesOfType("markdown").find((l) => l.view.file?.path === ${JSON.stringify(pfad)}).view.editor`;
 const STATUSLEISTE = `[...document.querySelectorAll(".status-bar .okit-prompt-panel-statusbar")].filter((e) => getComputedStyle(e).display !== "none" && e.textContent.trim() !== "").map((e) => e.textContent.trim())`;
 
-async function langeSzene(cdp: Cdp, bereich: 0 | 1): Promise<void> {
+async function langeSzene(cdp: Cdp, bereich: 0 | 1, text: string = LANG_TEXT, zeile = 150): Promise<void> {
   await alleDialogeZu(cdp);
   await neuBeginnen(cdp);
   await cdp.evaluate(`
     const p = ${JSON.stringify(LANG_PFAD)};
     const f = app.vault.getAbstractFileByPath(p);
-    if (f) await app.vault.modify(f, ${JSON.stringify(LANG_TEXT)}); else await app.vault.create(p, ${JSON.stringify(LANG_TEXT)});
+    if (f) await app.vault.modify(f, ${JSON.stringify(text)}); else await app.vault.create(p, ${JSON.stringify(text)});
     return true;
   `);
   await closeExtraLeaves(cdp);
@@ -1718,10 +1846,10 @@ async function langeSzene(cdp: Cdp, bereich: 0 | 1): Promise<void> {
     const leaf = app.workspace.getLeavesOfType("markdown").find((l) => l.view.file?.path === ${JSON.stringify(LANG_PFAD)});
     app.workspace.setActiveLeaf(leaf, { focus: true });
     const ed = leaf.view.editor;
-    ed.setValue(${JSON.stringify(LANG_TEXT)});
+    ed.setValue(${JSON.stringify(text)});
     await new Promise((r) => setTimeout(r, 300));
-    if (${bereich} === 1) ed.setSelection({ line: 150, ch: 0 }, { line: 151, ch: 0 }); else ed.setCursor({ line: 150, ch: 3 });
-    ed.scrollIntoView({ from: { line: 150, ch: 0 }, to: { line: 150, ch: 0 } }, true);
+    if (${bereich} === 1) ed.setSelection({ line: ${zeile}, ch: 0 }, { line: ${zeile + 1}, ch: 0 }); else ed.setCursor({ line: ${zeile}, ch: 3 });
+    ed.scrollIntoView({ from: { line: ${zeile}, ch: 0 }, to: { line: ${zeile}, ch: 0 } }, true);
     await new Promise((r) => setTimeout(r, 400));
     return true;
   `);
@@ -1733,7 +1861,7 @@ async function langeSzene(cdp: Cdp, bereich: 0 | 1): Promise<void> {
 }
 
 async function abschnittFenster(cdp: Cdp): Promise<void> {
-  const [AF1, AF2, AF3, AF4, AF5, AF6, AF7] = ABSCHNITTE.Fenster as [string, string, string, string, string, string, string];
+  const [AF1, AF2, AF3, AF4, AF5, AF6, AF7, AF8] = ABSCHNITTE.Fenster as [string, string, string, string, string, string, string, string];
   type Stand = { text: string; cursor: { line: number; ch: number }; top: number };
   const stand = (): Promise<Stand> => cdp.evaluate<Stand>(`const ed = ${EDITOR(LANG_PFAD)}; return { text: ed.getValue(), cursor: ed.getCursor(), top: ed.getScrollInfo().top };`);
 
@@ -1841,6 +1969,30 @@ async function abschnittFenster(cdp: Cdp): Promise<void> {
     await denk.stop().catch(() => undefined);
     await endpunktZurueck(cdp, vor);
   }
+
+  // AF8: dreimal dieselbe Zeile, markiert ist die mittlere. Faellt die erste weg, steht am alten Platz der mittleren die dritte.
+  const dreimal = ["Kopf", "- oben", `- ${ALT}`, "- Mitte", `- ${ALT}`, "- unten", `- ${ALT}`, "Fuss", ""];
+  const ohneErste = dreimal.filter((_, i) => i !== 1 && i !== 2);
+  await langeSzene(cdp, 1, dreimal.join("\n"), 4);
+  const TREFFER = `(${PD}.session().rounds.rounds.at(-1)?.hits.length ?? 0)`;
+  if (!(await pollUntil<boolean>(cdp, `return ${TREFFER} === 1 ? true : null;`, 5_000, 200))) {
+    throw new Vorbedingung(`die Auswahl zeigt ${await cdp.evaluate<number>(`return ${TREFFER};`)} Treffer statt einem`);
+  }
+  await cdp.evaluate(`
+    const ed = ${EDITOR(LANG_PFAD)};
+    ed.replaceRange("", { line: 1, ch: 0 }, { line: 3, ch: 0 });
+    await new Promise((r) => setTimeout(r, 600));
+    return true;
+  `);
+  await anwendenKlicken(cdp);
+  const d8 = await pruefDialogBestaetigen(cdp);
+  const n8 = await stand();
+  const gemeint = ohneErste.map((z, i) => (i === 2 ? `- ${NEU}` : z)).join("\n");
+  const ausgang = n8.text === gemeint ? "die markierte ersetzt" : n8.text === ohneErste.join("\n") ? "nichts geschrieben" : "FALSCHE STELLE";
+  // „Nichts geschrieben“ zaehlt nur mit der Bitte, neu zu markieren: Ohne sie waere auch ein Knopf ohne Wirkung gruen.
+  const bitte = await cdp.evaluate<boolean>(`return [...document.querySelectorAll('.workspace-leaf-content[data-type="${VIEW_TYPE}"], .notice')].some((e) => /Select it again/.test(e.textContent ?? ""));`);
+  await bild(cdp, "fenster-af8");
+  record(AF8, ausgang === "die markierte ersetzt" || (ausgang === "nichts geschrieben" && bitte), `${ausgang}, Bitte zum Neumarkieren=${bitte}, Dialog=${d8}, Text ${JSON.stringify(n8.text)}`);
 }
 
 // --- Abschnitt: Einstellungs-Setter ------------------------------------------
