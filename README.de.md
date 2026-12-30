@@ -117,7 +117,7 @@ $ obsidian transmute:preset-preview id=rule-risky path=shelf/Garden.md format=js
 
 - **`allow-risky`** ist das „Trotzdem ausführen“ des Panels: Ein markiertes Muster läuft nur, wenn es in einem Hintergrund-Worker auf dem Text innerhalb des Zeitbudgets fertig wird.
 - **Gelesen wird die gespeicherte Notiz**, nicht der Editor und keine Auswahl. Das Panel und sein Verlauf bleiben unberührt, ein Modell wird nicht gefragt.
-- **Ein mehrzeiliges Muster** (Flag `s` oder `m`, oder `\n` im Muster) hat in der Antwort keine Zeilennummern (`"line": null`), nur den `offset`.
+- **Ein mehrzeiliges Muster** (Flag `s` oder `m`, oder `\n` im Muster) hat ebenfalls einen Eintrag je Treffer; `line` ist die Zeile, in der der Treffer beginnt.
 
 ## Konfiguration
 

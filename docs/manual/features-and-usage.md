@@ -57,6 +57,8 @@ Transmute solves a gap Obsidian leaves open: the built-in search is read-only, a
 
 What you untick stays unticked: the ticks belong to the note, not to its path, and follow a line you move to another note.
 
+With the scope **"Selection"**, Transmute writes nothing if the selected text occurs more than once in the note and its place is no longer certain, for example because the text above it changed. The panel then asks you to select it again.
+
 **Cmd+Z** brings back what a run in an open note replaced.
 
 **Across the vault**, two things differ. The preview is not recomputed while you type — reading a few hundred notes is not something to do between two keystrokes, so it sits behind **"Compute preview"**; while it runs you get a progress line and a **"Cancel"** button that really stops it. And applying writes to many files at once, so Cmd+Z cannot take the run back: a snapshot is written first, above 50 affected files a dialog asks once more, and afterwards an **"Undo"** button opens the restore dialog for the snapshot, with a checkbox per file; older runs are under **"Saved runs"**. Files that changed between preview and apply are skipped, and the panel says how many — they are never replaced against a text you did not see. Compute the preview again to include them: what you unticked stays unticked.

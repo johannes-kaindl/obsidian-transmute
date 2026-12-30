@@ -115,7 +115,7 @@ $ obsidian transmute:preset-preview id=rule-risky path=shelf/Garden.md format=js
 
 - **`allow-risky`** is the "Run it anyway" of the panel: a flagged pattern is run only if it finishes on the text in a background worker within the time budget.
 - **The saved note is read**, not the editor and not a selection. The panel and its history are not touched, and no model is asked.
-- **A multi-line pattern** (flag `s` or `m`, or `\n` in the pattern) has no line numbers in the answer (`"line": null`), only the `offset`.
+- **A multi-line pattern** (flag `s` or `m`, or `\n` in the pattern) has one entry per match as well; `line` is the line the match starts in.
 
 ## Configuration
 
