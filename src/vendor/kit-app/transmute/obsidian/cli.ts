@@ -1,11 +1,11 @@
-// vendored from obsidian-kit@0.171.0, src/apps/transmute/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/transmute/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The plugin's actions at the Obsidian CLI (`transmute:<name>`), under the contract of the kit (`cli-actions`).
 // Every action only reads. The plugin promises that you review every match before anything is written, so the command line has previews
 // and no action that applies a rule: applying stays in the panel. Each action translates parameters into the call the panel makes and the
 // result into an answer. The answers are English and do not go through the plugin's i18n. `preview-vault` runs blocking, one file after the
 // other with a pause for the UI in between; the command line has no way to cancel it.
 import type { App } from "obsidian";
-import { compileRule, effectiveFlags, isMultilinePattern } from "../../../kit/regex-compile";
+import { compileRule, effectiveFlags } from "../../../kit/regex-compile";
 import { TransmuteSession, type SessionOptions } from "../core/session";
 import { growthCheck, problemText, provenReader, runsInTime, type RunCheck } from "../core/model-run";
 import { buildSample, chooseSampleSource } from "../core/vault/sample";
@@ -149,10 +149,10 @@ async function refuseSlowRun(rule: Omit<RuleDraft, "explanation">, text: string,
 
 const inTime: RunCheck = (rule, text, timeoutMs, maxHits) => runsInTime(rule, text, timeoutMs, {}, undefined, maxHits);
 
-/** One match as the panel shows it: the words around it, not the whole line. A multi-line pattern has no line of its own, only an offset. */
-function shownHit(hit: Hit, multiline: boolean): { line: number | null; offset: number; match: string; replacement: string; lead: string; lag: string } {
+/** One match as the panel shows it: the words around it, not the whole line. */
+function shownHit(hit: Hit): { line: number; offset: number; match: string; replacement: string; lead: string; lag: string } {
   const { lead, lag } = clipContext(hit.before, hit.start - hit.lineStart, hit.end - hit.lineStart);
-  return { line: multiline ? null : hit.line + 1, offset: hit.start, match: hit.matched, replacement: hit.replacement, lead, lag };
+  return { line: hit.line + 1, offset: hit.start, match: hit.matched, replacement: hit.replacement, lead, lag };
 }
 
 async function previewRule(
@@ -172,10 +172,9 @@ async function previewRule(
     sampleChars: settings.sampleChars, budgetMs: settings.budgetMs, maxHits: MAX_HITS,
   });
   if (version.problem !== null) throw problemError(version.problem);
-  const multiline = isMultilinePattern(version.rule);
   const flags = effectiveFlags(version.rule.flags);
   const total = version.hits.length;
-  const hits = version.hits.slice(0, limit).map((h) => shownHit(h, multiline));
+  const hits = version.hits.slice(0, limit).map(shownHit);
   const stoppedAt = version.timedOutAtLine === null ? null : version.timedOutAtLine + 1;
   const incomplete = stoppedAt === null ? "" : `; the time budget ran out at line ${stoppedAt}, the list is incomplete`;
   return {
@@ -231,27 +230,27 @@ async function previewVault(settings: TransmuteSettings, call: CliCall): Promise
   const deadline = performance.now() + seconds * 1000;
   const overrun = new AbortController();
   const reader = makeReader(call.app);
-  const read = (path: string): Promise<string | null> => {
+  const due = (read: (path: string) => Promise<string | null>) => (path: string): Promise<string | null> => {
     if (performance.now() > deadline) overrun.abort();
-    return reader(path);
+    return read(path);
   };
-  const { read: proven, seen, slow } = provenReader(version.rule, scope.paths, read, inTime, settings.budgetMs, overrun.signal);
+  // Also before each note of the run: the reader takes many notes at once, and a pattern that does not finish costs a whole budget on each of them.
+  const { read: proven, seen, slow } = provenReader(version.rule, scope.paths, due(reader), inTime, settings.budgetMs, overrun.signal);
   const pause = createMacrotaskPause();
   const run = await runOverFiles(
-    scope.paths, version.rule, version.riskAccepted === version.rule.regex, proven,
+    scope.paths, version.rule, version.riskAccepted === version.rule.regex, due(proven),
     { budgetMs: settings.budgetMs, maxHits: MAX_HITS, now: () => performance.now() },
     { yieldToUi: () => pause.pause(), signal: overrun.signal },
   ).finally(() => pause.close());
   if (run.problem !== null) throw problemError(run.problem);
   // A note that was read but not searched (too slow, or the budget ran out before its turn) is not one that cannot be read.
   const unreadable = run.unreadable.filter((path) => !seen.has(path));
-  const searched = run.scanned - (run.unreadable.length - unreadable.length);
+  const searched = run.scanned - run.unreadable.length;
 
-  const multiline = isMultilinePattern(version.rule);
   const flags = effectiveFlags(version.rule.flags);
   let room = limit;
   const files = run.files.slice(0, fileLimit).map((f) => {
-    const hits = f.hits.slice(0, room).map((h) => shownHit(h, multiline));
+    const hits = f.hits.slice(0, room).map(shownHit);
     room -= hits.length;
     return { path: f.path, count: !f.complete && f.timedOutAtLine === null ? null : f.hits.length, complete: f.complete, hits };
   });

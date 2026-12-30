@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.0, src/apps/transmute/obsidian/vault-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/transmute/obsidian/vault-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { t, tn } from "../../../kit/i18n";
 import { clipContext } from "../../../kit/clip-context";
 import type { FileFilter } from "../../../kit/file-filter";
@@ -219,23 +219,23 @@ export function renderVaultOutcome(parent: El, outcome: VaultOutcome, onUndo: ()
 
   // Jeder Grund bekommt seine eigene Zeile: „uebersprungen" ohne Grund ist eine Meldung,
   // die den Nutzer ratlos zuruecklaesst.
-  const notes: [string[], string, string][] = [
+  const notes: [readonly string[], string, SkippedKey][] = [
     [outcome.skippedChanged, "transmute-skipped-changed", "view.skippedChanged"],
     [outcome.unreadable, "transmute-skipped-unreadable", "view.skippedUnreadable"],
     [outcome.incomplete, "transmute-skipped-incomplete", "view.skippedIncomplete"],
+    [outcome.notText ?? [], "transmute-skipped-not-text", "view.skippedNotText"],
   ];
-  for (const [items, cls, key] of notes) {
-    if (items.length === 0) continue;
-    parent.createDiv({ cls, text: t(key, String(items.length)) });
+  for (const [paths, cls, key] of notes) {
+    if (paths.length > 0) parent.createDiv({ cls, text: skippedMessage(key, paths) });
   }
-  if ((outcome.notText?.length ?? 0) > 0) parent.createDiv({ cls: "transmute-skipped-not-text", text: notTextMessage(outcome) });
 }
 
-/** Die übersprungenen Nicht-Text-Dateien: Zahl und die ersten fünf beim Namen. */
-export function notTextMessage(outcome: VaultOutcome): string {
-  const all = outcome.notText ?? [];
-  const { shown, rest } = summarizeList(all, 5);
-  return tn("view.skippedNotText", all.length, rest > 0 ? `${shown.join(", ")} … (+${rest})` : shown.join(", "));
+type SkippedKey = "view.skippedChanged" | "view.skippedUnreadable" | "view.skippedIncomplete" | "view.skippedNotText";
+
+/** Übersprungene Notizen: die Zahl und die ersten fünf beim Namen. */
+export function skippedMessage(key: SkippedKey, paths: readonly string[]): string {
+  const { shown, rest } = summarizeList(paths, 5);
+  return tn(key, paths.length, rest > 0 ? `${shown.join(", ")} … (+${rest})` : shown.join(", "));
 }
 
 /** Alles, was unterhalb der Regel gezeichnet wird: Fortschritt, Liste, Ergebnis. */

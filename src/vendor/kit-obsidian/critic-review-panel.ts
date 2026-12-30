@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.0, src/obsidian/critic-review-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/obsidian/critic-review-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // „In der Notiz prüfen“ (Welle 42, K-C, Design Runde A, F4 und F6): eine Karte je CriticMarkup-Änderung und je Kommentarfaden der aktiven Notiz, jede einzeln annehmen, ablehnen, kommentieren.
 //
 // Herkunft: diachronic `src/obsidian/review-panel.ts` (ins Kit gezogen unter `src/apps/diachronic/`, in Welle 42 zum Baustein gehoben; die App benutzt ihn selbst). Der Kern (Marken lesen,
@@ -8,13 +8,17 @@
 //   (offener Quell-Editor: ein Strg+Z je Entscheidung; sonst `vault.process`). **Ohne Editor gibt es kein Strg+Z, deshalb sichert die Vorgabe vorher einen Stand** (`snapshotFile`).
 // - **Vor „Alle annehmen/ablehnen“** wird gefragt und ein Stand gesichert (`beforeBulk`); scheitert er, wird nichts geschrieben.
 // - **Veraltet wird abgelehnt:** jede Entscheidung trägt den Rohtext der Stelle, die der Nutzer gesehen hat (`critic-review`).
+// - **Was aus eigenem und angenommenem Text neu zusammenkommt, bleibt Text** (`pure/quiet-decision`), im selben Schreibzug. „Alle ablehnen“ ergibt Zeichen für Zeichen die alte Notiz.
 // - **Fremder Inhalt:** Notiztext und Kommentare erscheinen nur als Text (`review-list`, `redline` über `textContent`), nie als gerendertes Markdown.
 // - **Neu zeichnen** ist Sache des Aufrufers (`refresh` bei Dateiwechsel und Änderung); `critic-review-view` verdrahtet das samt Editor-Marken und Warnung beim Tippen.
 
 import { Notice, type App, type Editor, type TFile } from "obsidian";
 import { criticReview, isForeignReviewId, reviewAuthorSlot, type CriticReview, type ReviewEdit, type ReviewModel, type ReviewPlace } from "../kit/critic-review";
-import { editAtomic, readNoteText, sameNoteText } from "../kit/note-edit";
+import { editConfirmed } from "../kit/edit-confirmed";
+import { NoteBusyError, NoteNotUtf8Error, readNoteText, sameNoteText } from "../kit/note-edit";
+import { quietDecisions } from "../kit/quiet-decision";
 import { confirmAction } from "./confirm";
+import { NoteNotSavedError } from "./edit-note";
 import { resolveCriticReviewStrings, type CriticReviewStrings, type CriticReviewStringsOverride } from "./critic-review-strings";
 import { snapshotFile } from "./file-snapshot";
 import type { HubPanel } from "./hub";
@@ -26,7 +30,9 @@ import { errorMessage } from "../kit/error-message";
 
 const DEFAULT_RADIUS = 40;
 
-export type CriticWriteResult = { ok: true } | { ok: false; reason: string };
+/** `ok: true` heißt: Die Änderung steht auf der Platte. `message` ist ein fertiger Satz in der Sprache des Plugins, mit dem Namen der Notiz; fehlt er, gehört der Text zu `reason` dem Aufrufer (`refusal`).
+ *  `busy`: Obsidian lädt oder sichert die Notiz noch, nichts geschrieben. `unsaved`: Die Änderung ist geschrieben, aber nicht nachweislich gesichert; ein zweiter Versuch trüge sie womöglich doppelt ein. */
+export type CriticWriteResult = { ok: true } | { ok: false; reason: string; message?: string };
 
 /** Die Notiz, die geprüft wird. */
 export interface CriticReviewSource {
@@ -47,23 +53,34 @@ export function noteReviewSource(app: App, file: TFile, opts: { pluginId: string
     read: () => readNoteText(ports, path),
     async write(transform) {
       let expected: string | null = null;
-      if (ports.editorFor(path) === null) {
-        // Kein Editor, kein Strg+Z: erst der Stand, und geschrieben wird nur über genau diesem Stand.
-        const seen = await readNoteText(ports, path);
-        const probe = transform(seen);
-        if (!probe.ok) return probe;
-        if (probe.text === seen) return { ok: true };
-        const saved = await snapshotFile(app, { pluginId: opts.pluginId, path, content: seen });
-        if (!saved.ok) return { ok: false, reason: "snapshot-failed" };
-        expected = seen;
+      for (;;) {
+        // Erst warten, dann nach dem Editor fragen: Mitten im Notizwechsel steht er noch da und ist gleich darauf fort.
+        let seen: string;
+        try { seen = await readNoteText(ports, path); } catch (error) { if (error instanceof NoteBusyError) return { ok: false, reason: "busy", message: error.message }; throw error; }
+        if (expected === null && ports.editorFor(path) === null) {
+          // Kein Editor, kein Strg+Z: erst der Stand, und geschrieben wird nur über genau diesem Stand.
+          const probe = transform(seen);
+          if (!probe.ok) return probe;
+          if (probe.text === seen) return { ok: true };
+          const saved = await snapshotFile(app, { pluginId: opts.pluginId, path, content: seen });
+          if (!saved.ok) return { ok: false, reason: "snapshot-failed" };
+          expected = seen;
+        }
+        const r = await editConfirmed<string | null>(ports, path, (current) => {
+          if (expected !== null && !sameNoteText(current, expected)) return { outcome: "stale", next: null };
+          if (expected === null && ports.editorFor(path) === null) return { outcome: "unsecured", next: null };
+          const edit = transform(current);
+          return edit.ok ? { outcome: null, next: edit.text } : { outcome: edit.reason, next: null };
+        });
+        if (r.kind === "error") {
+          const told = r.error instanceof NoteBusyError || r.error instanceof NoteNotUtf8Error;
+          return { ok: false, reason: r.reason === "busy" ? "busy" : "write-failed", ...(told ? { message: errorMessage(r.error) } : {}) };
+        }
+        // Der Editor ging während des Wartens zu: noch einmal, diesmal mit Stand.
+        if (r.outcome === "unsecured") continue;
+        if (r.outcome !== null) return { ok: false, reason: r.outcome };
+        return r.persisted ? { ok: true } : { ok: false, reason: "unsaved", message: new NoteNotSavedError(path).message };
       }
-      const r = await editAtomic<string | null>(ports, path, (current) => {
-        if (expected !== null && !sameNoteText(current, expected)) return { outcome: "stale", next: null };
-        const edit = transform(current);
-        return edit.ok ? { outcome: null, next: edit.text } : { outcome: edit.reason, next: null };
-      }, { persistWaitMs: 0 });
-      if (r.kind === "error") return { ok: false, reason: "write-failed" };
-      return r.outcome === null ? { ok: true } : { ok: false, reason: r.outcome };
     },
     jump(from, to) {
       const editor = mainSourceEditor(app, path);
@@ -93,7 +110,8 @@ export interface CriticReviewPanelOptions<Id extends string = string> {
   label: () => string;
   /** Die Notiz, an der gearbeitet wird, oder `null`. */
   source: () => CriticReviewSource | null;
-  /** Der Kern mit seiner Ablage; Vorgabe: nur Marken, kein Metadaten-Block. */
+  /** Der Kern mit seiner Ablage; Vorgabe: nur Marken, kein Metadaten-Block, und jede Entscheidung geht durch `quietDecisions`. Wer einen eigenen Kern mitgibt, legt die Hülle
+   *  selbst darum, wenn die Änderungen aus fremdem Text stammen (Modell, Dokument); Diachronic holt eigene Fassungen zurück und braucht sie nicht. */
   review?: CriticReview;
   /** Wird bei jedem Neuzeichnen gelesen (Sprachwechsel). */
   strings: () => CriticReviewStrings;
@@ -141,7 +159,7 @@ export class CriticReviewPanel<Id extends string = string> implements HubPanel<I
   constructor(protected readonly opts: CriticReviewPanelOptions<Id>) {
     this.id = opts.id;
     this.icon = opts.icon ?? "check-check";
-    this.review = opts.review ?? criticReview();
+    this.review = opts.review ?? quietDecisions(criticReview());
   }
 
   mount(container: HTMLElement): void {
@@ -239,14 +257,15 @@ export class CriticReviewPanel<Id extends string = string> implements HubPanel<I
     return "error" in model ? model.error : JSON.stringify(model.marks.map((m) => text.slice(model.bodyStart + m.mark.start, model.bodyStart + m.mark.end)));
   }
 
+  /** `false`: nichts geschrieben, ein neuer Versuch ist sinnvoll. */
   private async apply(source: CriticReviewSource, edit: (text: string) => ReviewEdit): Promise<boolean> {
     const out = await source.write(edit);
     if (!out.ok) {
       const refusal = this.opts.strings().refusal as Record<string, string | undefined>;
-      new Notice(refusal[out.reason] ?? out.reason);
+      new Notice(out.message ?? refusal[out.reason] ?? out.reason);
     }
     await this.refresh();
-    return out.ok;
+    return out.ok || out.reason === "unsaved";
   }
 
   private commentInput(author: string, body: string, text: string): { author: string; time: string; round: number; body: string; newId: () => string } {
@@ -294,15 +313,17 @@ export class CriticReviewPanel<Id extends string = string> implements HubPanel<I
         for (;;) {
           const body = await this.opts.askComment(action, draft);
           if (body === null || body.trim() === "") return;
+          draft = body;
+          let current: string;
+          try { current = await source.read(); } catch (error) { new Notice(errorMessage(error)); continue; }
           // Während der Frage kann sich die Notiz geändert haben: Stellen neu lesen, sonst zählt jede Runde die veraltete Position.
           await this.refresh();
           const now = this.relocate(id, place, before);
           if (!now) {
             new Notice((this.opts.strings().refusal as Record<string, string | undefined>).stale ?? "stale");
-            draft = body;
             continue;
           }
-          const input = this.commentInput(author, body, await source.read());
+          const input = this.commentInput(author, body, current);
           const onSpan = now.place && !now.place.entry ? now.place : null;
           const at = onSpan ? { start: this.bodyStart + onSpan.start, end: this.bodyStart + onSpan.end } : { entryId: now.id };
           const expect = isForeignReviewId(now.id) && now.place ? { expect: now.place.raw } : {};
@@ -310,7 +331,6 @@ export class CriticReviewPanel<Id extends string = string> implements HubPanel<I
             ? await this.apply(source, (text) => this.review.reply(text, now.id, { ...input, ...expect }))
             : await this.apply(source, (text) => this.review.addComment(text, at, onSpan ? { ...input, expect: onSpan.raw } : input));
           if (written) return;
-          draft = body;
         }
       }
       case "resolve":

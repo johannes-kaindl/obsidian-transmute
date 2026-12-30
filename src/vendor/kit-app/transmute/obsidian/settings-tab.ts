@@ -1,11 +1,11 @@
-// vendored from obsidian-kit@0.171.0, src/apps/transmute/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/transmute/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { changeReviewSettingDefinition } from "../../../kit-obsidian/change-review";
 import { App, PluginSettingTab, Setting, type Plugin, type SettingDefinitionItem } from "obsidian";
 import type { LlmConnection } from "../../../kit-obsidian/llm-connection";
 import { connectionGap } from "../../../kit-obsidian/connection-gap";
 import type { EndpointSourceResult } from "../../../kit/endpoint-source";
 import { functionChoiceStore, functionModelSettingDefinition } from "../../../kit-obsidian/function-models-setting";
-import { DEFAULT_SETTINGS, FUNCTION_DIAGNOSE, type PresetDef, type ScopeKind, type TransmuteSettings, HISTORY_FOLDER } from "../core/settings";
+import { DEFAULT_SETTINGS, FUNCTION_DIAGNOSE, keepOrigin, type PresetDef, type ScopeKind, type TransmuteSettings, HISTORY_FOLDER } from "../core/settings";
 import { promptHistorySettingDefinitions } from "../../../kit-obsidian/prompt-history";
 import { getLang, t } from "../../../kit/i18n";
 import { settingBodyHost } from "../../../kit-obsidian/setting-body-host";
@@ -119,7 +119,7 @@ export class TransmuteSettingTab extends PluginSettingTab {
             app: this.app,
             items: () => this.owner.settings.presets,
             onChange: async (list) => {
-              this.owner.settings.presets = list;
+              this.owner.settings.presets = keepOrigin(this.owner.settings.presets, list);
               await this.owner.saveSettings();
             },
             update: () => refreshSettingsTab(this),

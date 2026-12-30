@@ -4,6 +4,42 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Security
+
+- An API key in the endpoint list now belongs to the server it was entered for on this device (scheme, host and port). If the address of an entry changes to another server, the key is not sent there: the row says “Key belongs to another server” and offers “Use it here too”. A newly entered key applies to the new server only; if you go back to the former address, its key applies again. Endpoints that are set up already keep working: on the first start with this version, a stored key counts for the address in the settings.
+- A request with a key accepts `http` and `https` addresses only. Error messages no longer repeat a user name or password from a server address, and a failed request on mobile no longer quotes a header value.
+- What a rule from the model writes into a note stays text: it does not turn into a query or script of another plugin. At rare places an invisible character (U+2060) is added. A passage of your own that such a rule renames stays as it is, and a replacement you typed yourself is written exactly as typed. A rule saved to the library remembers that it came from the model; rules saved by earlier versions count as yours.
+
+### Added
+
+- With the LLM Endpoint Manager, the values of the model profile chosen there (sampling values, thinking level, context window, answer length) are sent with your requests. Your own values in **Request** come first, and the section names the profile a value comes from. Without the manager, or with a version without profiles, nothing changes.
+
+### Changed
+
+- The endpoint list says when an entry uses a key that is not stored on this device, for example on a new one, so that you can enter it there.
+- The answer and thinking text in the panel can be selected and copied.
+- The notice about a damaged `data.json` says before you start over that your saved rules are stored in that file and would be gone.
+
+### Fixed
+
+- **Whole vault:** a note counts as written only when the change is in the file. If saving fails, for example on a full disk, the run stops and names the note. A note with unsaved text is written through its editor, so neither your text nor the replacement gets lost. A note that Obsidian is still loading or saving, or that another program changed since the preview, is skipped and named.
+- A note that is being edited in a Canvas card or in the page preview is written through that editor. Until now the card could save its old text over the replacement although success had been reported.
+- With the same note in the main window and in a window of its own, the view you are typing in is saved first. A table cell you are typing in stays open when the plugin changes text around it or in it, and a change in a table is no longer reported as not saved only because Obsidian lined up the columns.
+- A change in several places of an open note is written piece by piece, still as one undo step, so a cursor between them stays where it is.
+- Ticks in **Whole vault** now belong to the note, not to its path: a match you unticked stays unticked when you rename or move the note, cut the line into another note, try another pattern and return, or change ticks in the open note. Notes with the same text no longer take over each other's ticks.
+- **Whole vault:** when you change the filter, the old list disappears at once, so a late preview can no longer make **Apply** write to notes outside the filter. Skipped notes are named (the first five).
+- With **Review changes** set to **In the note**, matches inside open changes of a note start unticked in all scopes.
+- **Selection:** if the selected text occurs more than once and its place is no longer certain, nothing is written and the panel asks you to select it again.
+- A match of a pattern that spans lines shows the line it starts in, also on the command line (`line` was `null`).
+- Cmd+Enter on the Mac sends the request again. Obsidian kept the key for itself.
+- Rare losses in the settings file are prevented, for example a change made on a new device while a damaged `data.json` arrives from another one, or after the start of the plugin failed.
+- A note cut in the middle of an emoji no longer makes a request fail.
+- The text of a row in the list of versions sits in the middle of the row.
+
+### Known limits
+
+- If the same line stands in several notes and you move it back and forth between them, or if a sync or another program renames a note or exchanges the text of two notes, an unticked match can in rare cases come back ticked. Look at the ticks after such a change before you apply.
+
 ## [0.31.1] — 2026-12-25
 
 ### Changed

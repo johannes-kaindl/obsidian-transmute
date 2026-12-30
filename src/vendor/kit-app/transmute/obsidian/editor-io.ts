@@ -1,7 +1,6 @@
-// vendored from obsidian-kit@0.171.0, src/apps/transmute/obsidian/editor-io.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-import type { Editor, MarkdownView } from "obsidian";
+// vendored from obsidian-kit@0.172.0, src/apps/transmute/obsidian/editor-io.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import type { MarkdownView } from "obsidian";
 import type { ScopeKind } from "../core/settings";
-import type { Hit } from "../core/types";
 
 export type ScopeRead =
   /** baseOffset = Dokument-Offset, an dem der gelesene Ausschnitt beginnt. */
@@ -27,36 +26,4 @@ export function readScope(view: MarkdownView, scope: ScopeKind): ScopeRead {
     return { kind: "ok", text, baseOffset: editor.posToOffset(editor.getCursor("from")) };
   }
   return { kind: "ok", text: editor.getValue(), baseOffset: 0 };
-}
-
-/**
- * Wendet die ausgewählten Treffer als EINE Transaktion an.
- *
- * Bewusst nicht „ganzes Dokument durch neuen Text ersetzen": eine Transaktion aus
- * Einzeländerungen fasst Obsidian zu **einem** Undo-Schritt zusammen, lässt unberührten
- * Text unberührt und erhält Cursor und Scroll-Position. Deshalb braucht v0.1 auch kein
- * eigenes Snapshot-System — Cmd+Z genügt.
- *
- * @returns Anzahl angewandter Treffer.
- */
-export function applyHitsToEditor(
-  editor: Editor,
-  hits: Hit[],
-  selected: boolean[],
-  baseOffset: number,
-): number {
-  const changes = hits
-    .map((hit, index) => ({ hit, keep: selected[index] === true }))
-    .filter((entry) => entry.keep)
-    .map((entry) => entry.hit)
-    .sort((a, b) => a.start - b.start)
-    .map((hit) => ({
-      from: editor.offsetToPos(baseOffset + hit.start),
-      to: editor.offsetToPos(baseOffset + hit.end),
-      text: hit.replacement,
-    }));
-
-  if (changes.length === 0) return 0;
-  editor.transaction({ changes });
-  return changes.length;
 }

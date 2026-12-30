@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.0, src/apps/transmute/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/transmute/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Transmute — der Ablauf (Welle 42, gehoben aus obsidian-transmute `src/main.ts`): Einstellungen, Verbindung, Halter des Auftrags-Fensters (`./desk`), Panel, Befehle, Ribbon, Einstellungs-Tab, lab-Meldung und die lesenden Befehle am Obsidian-CLI.
 // Kein Leaf-Detach beim Entladen (PROF-OBS-13): Obsidian räumt registrierte Views selbst ab.
 import { Notice, type Plugin, type WorkspaceLeaf } from "obsidian";
@@ -267,7 +267,7 @@ export class TransmuteApp {
   }
 
   /** „In Bibliothek speichern“ im Arbeitsbereich: die Gegenrichtung zum Ausführen eines Eintrags. Eine Regel, die schon dasteht, wird mit ihrem Namen genannt statt verdoppelt. */
-  private async addPreset(rule: Pick<PresetDef, "regex" | "flags" | "replacement">): Promise<void> {
+  private async addPreset(rule: Omit<PresetDef, "id" | "name">): Promise<void> {
     if (rule.regex === "") {
       new Notice(t("view.presetNoPattern"));
       return;
@@ -279,8 +279,8 @@ export class TransmuteApp {
     }
     const name = await promptText(this.app, { title: t("view.presetTitle"), placeholder: t("set.presetName"), okLabel: t("view.presetOk"), cancelLabel: t("view.presetCancel") });
     if (name === null) return;
-    const { regex, flags, replacement } = rule;
-    this.settings.presets = [...this.settings.presets, { id: `preset-${Date.now()}-${this.settings.presets.length}`, name, regex, flags, replacement }];
+    const { regex, flags, replacement, fromModel } = rule;
+    this.settings.presets = [...this.settings.presets, { id: `preset-${Date.now()}-${this.settings.presets.length}`, name, regex, flags, replacement, ...(fromModel === true ? { fromModel } : {}) }];
     await this.saveSettings();
     new Notice(t("view.presetSaved", name));
   }

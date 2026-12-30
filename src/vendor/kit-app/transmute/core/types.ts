@@ -1,5 +1,6 @@
-// vendored from obsidian-kit@0.171.0, src/apps/transmute/core/types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/transmute/core/types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { Listed } from "./anchor";
+import type { Written } from "./rule-origin";
 import type { RuleProblem as PatternProblem } from "../../../kit/regex-compile";
 import type { RegexHit } from "../../../kit/regex-execute";
 import type { ProbeFinding } from "../../../kit/regex-relax";
@@ -70,6 +71,8 @@ export type Version = {
   /** Woher die Regel stammt — steuert die Beschriftung im Verlauf und ob eine
    *  Handbearbeitung diesen Stand aendert oder einen neuen anhaengt. */
   source: RuleSource;
+  /** Wer die Ersetzungen dieser Runde und ihrer Vorgänger geschrieben hat (`core/rule-origin`). */
+  written?: readonly Written[];
   /** Der Probelauf im Worker laeuft noch: nichts gerechnet, nichts anwendbar. */
   pending?: boolean;
   /** Das Muster, fuer das die Risiko-Warnung quittiert wurde. Null = keine Quittung.
@@ -80,8 +83,12 @@ export type Version = {
   typed?: boolean;
   /** Das getippte Muster, fuer das die Wachstumsprobe abgewaehlt wurde; der Probelauf am Text bleibt. */
   growthAccepted?: string | null;
-  /** Die letzte Liste, in der die Person etwas abgewaehlt hat, solange nicht jede ihrer Stellen in `hits` wiedergefunden ist (`carrySelection`). Ein eigenes Haekchen danach loest sie ab. */
-  carried?: Listed;
+  /** Die letzte Liste, in der die Person etwas abgewaehlt hat, solange nicht jede ihrer Stellen in `hits` wiedergefunden ist (`carryLayers`). Mehrere, die juengste zuerst, wenn sie danach in einem
+   *  Ausschnitt derselben Notiz gewaehlt hat. */
+  carried?: readonly Listed[];
+  /** Seit `carried` hat die Person in der gezeigten Liste selbst gewaehlt: Die gilt vor den uebernommenen (`evaluateVersion`). `part`: Gezeigt war nur ein Ausschnitt
+   *  der Notiz (Bereich „Auswahl“). */
+  picked?: "all" | "part";
   /** Warum dieser Stand keine Treffer hat. Nur im Handpfad besetzt. */
   problem: RuleProblem | null;
   /** Gedankengang des Modells, falls es einen geliefert hat. */

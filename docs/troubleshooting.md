@@ -18,6 +18,7 @@ Each entry starts with the message you see, exactly as the plugin shows it (Engl
 3. *Connection refused* / *Unknown host*: the address is wrong or the server is not running. Enter the base URL without a trailing `/v1`.
 4. *Timed out*: check that the server is reachable from this machine. While a model is loading, the first answer can take up to 15 minutes before the request gives up.
 5. *Access denied — key missing or invalid*: add the API key on that endpoint's row.
+6. *Key belongs to another server*: the address of the entry changed to another server since the key was entered on this device, for example through sync. Check the address, then click **Use it here too** or enter the key again. *Key missing on this device*: enter the key once on this device.
 
 ## The model did not answer with JSON.
 

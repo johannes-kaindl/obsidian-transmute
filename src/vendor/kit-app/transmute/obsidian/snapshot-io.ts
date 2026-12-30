@@ -1,10 +1,11 @@
-// vendored from obsidian-kit@0.171.0, src/apps/transmute/obsidian/snapshot-io.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/transmute/obsidian/snapshot-io.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { App } from "obsidian";
 import type { RuleDraft } from "../core/types";
 import { getLang, t } from "../../../kit/i18n";
 import { startRunSnapshot, type RunInfo, type RunLegacy } from "../../../kit-obsidian/run-snapshot";
 import { restoreRunInteractive, type RunRestoreInteractiveOptions, type RunRestoreOutcome } from "../../../kit-obsidian/run-restore-modal";
 import { strictText } from "../../../kit-obsidian/file-snapshot";
+import { sameNoteText } from "../../../kit/note-edit";
 import type { RunListOptions } from "../../../kit-obsidian/snapshot-browser";
 import { capText } from "../../../kit/text-clip";
 
@@ -22,7 +23,7 @@ const LEGACY: RunLegacy = { format: "transmute", dir: "snapshots" };
 export interface VaultRun {
   /** Kennung für `restoreVaultRun`, zugleich der Ordner unter `<configDir>/plugins/transmute/`. */
   id: string;
-  /** Meldet den Text, den der Lauf in `path` geschrieben hat (aus dem `vault.process`-Callback). */
+  /** Meldet den Text, den der Lauf in `path` geschrieben hat (aus dem Schreibzug). */
   wrote(path: string, text: string): void;
   /** Traegt `text` noch den gesicherten Stand von `path`? Nur darueber darf geschrieben werden, sonst holte „Rückgängig“ einen aelteren zurueck. */
   unchanged(path: string, text: string): boolean;
@@ -44,15 +45,21 @@ export interface VaultRun {
  */
 export async function startVaultRun(app: App, rule: RuleDraft, paths: readonly string[]): Promise<VaultRun> {
   const run = await startRunSnapshot(app, { pluginId: PLUGIN_ID, legacy: LEGACY, origin: "transmute", meta: { rule } });
-  await run.capture(paths);
-  const missing = run.manifest().entries.find((e) => !e.existed);
-  if (missing !== undefined) throw new Error(missing.path);
+  try {
+    await run.capture(paths);
+    const missing = run.manifest().entries.find((e) => !e.existed);
+    if (missing !== undefined) throw new Error(missing.path);
+  } catch (err) {
+    // Es wird nichts geschrieben: der Lauf stünde ohne Wirkung in der Liste, und das Zurückholen hielte eine später wiedergekommene Notiz für von ihm angelegt.
+    await run.discard().catch(() => undefined);
+    throw err;
+  }
   const left = new Map<string, string>();
   return {
     id: run.id,
     // Ohne BOM: gegen diesen Stand vergleicht das Zurückholen, was `vault.read` liefert, und das zieht ihn ab.
     wrote: (path, text) => { left.set(path, text.replace(/^\uFEFF/, "")); },
-    unchanged: (path, text) => run.secured().get(path)?.replace(/^\uFEFF/, "") === text.replace(/^\uFEFF/, ""),
+    unchanged: (path, text) => { const secured = run.secured().get(path); return secured !== undefined && secured !== null && sameNoteText(secured, text); },
     finish: async () => { await run.finish(left); },
     discard: () => run.discard(),
   };

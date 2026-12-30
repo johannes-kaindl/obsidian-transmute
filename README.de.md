@@ -123,11 +123,11 @@ $ obsidian transmute:preset-preview id=rule-risky path=shelf/Garden.md format=js
 
 **Einstellungen → Community-Plugins → Transmute** öffnen; die Einstellungen sind unter **„Connection“** und **„Behaviour“** gruppiert. Die ersten, die du anfasst:
 
-- **Endpoints** — geordnete Liste OpenAI-kompatibler Server (lokal oder gehostet, je mit optionalem API-Schlüssel); der erste erreichbare wird genutzt. Ist das Plugin **LLM Endpoint Manager** installiert, kommen Endpunkte und Schlüssel von dort, und auch ein Claude-Eintrag des Managers ist nutzbar (der Notizinhalt geht dann an Anthropic, siehe Voraussetzungen). Die Basis-URL ohne abschließendes `/v1` eintragen.
+- **Endpoints** — geordnete Liste OpenAI-kompatibler Server (lokal oder gehostet, je mit optionalem API-Schlüssel); der erste erreichbare wird genutzt. Ist das Plugin **LLM Endpoint Manager** installiert, kommen Endpunkte und Schlüssel von dort, und auch ein Claude-Eintrag des Managers ist nutzbar (der Notizinhalt geht dann an Anthropic, siehe Voraussetzungen). Die Basis-URL ohne abschließendes `/v1` eintragen. Ein Schlüssel gehört zu dem Server, für den er auf diesem Gerät eingegeben wurde (Schema, Host und Port): Zeigt die Adresse auf einen anderen Server, geht er erst dorthin, wenn du **„Use it here too“** klickst oder einen neuen eingibst.
 - **Modell** (je Endpunkt-Zeile) — jede Zeile trägt ihr eigenes Modell; leer lässt den Server das geladene Modell wählen. Die Modellzeile oben im Panel (Dropdown, Aktualisieren-Taste, Denk-Schalter) schreibt in die aktive Zeile.
-- **Request timeout (ms)** — wie lange auf die Antwort des Modells gewartet wird (Standard `120000`).
+- **Request** — die Sampling-Werte und die Denkstufe, die gesendet werden (einklappbar). Mit dem LLM Endpoint Manager gelten die Werte des dort gewählten Modellprofils, wo du selbst keine setzt.
 - **Default scope** — „Ganze Notiz“, „Auswahl“ oder „Ganzer Vault“.
-- **Reasoning-Modelle bitten, das Denken zu überspringen** — standardmäßig an.
+- **Thinking** (im Abschnitt **Request**, auch als Schalter im Panel) — standardmäßig aus; Reasoning-fähige lokale Modelle antworten dann schneller und zuverlässiger.
 
 Alle Einstellungen mit Standardwert und Wirkung: [Einstellungs-Tabelle](https://github.com/johannes-kaindl/obsidian-transmute/blob/main/docs/manual/features-and-usage.de.md#konfiguration).
 

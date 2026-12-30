@@ -171,6 +171,7 @@ const ABSCHNITTE: Record<string, readonly string[]> = {
     "V3 Anfrage: mit Strom, Temperatur 0, ohne Denken",
     "V4 Schwaerzung mit PEM: das JSON bleibt gueltig, das mehrzeilige Original ist da",
   ],
+  Schluesselbindung: ["Z1 Adresse eines Endpunkts mit Schluessel auf einen anderen Server: die Zeile nennt es und bietet „Use it here too“, die Anfrage an die neue Adresse traegt den Schluessel nicht"],
   Gemma: ["K1 Gemma-Stub: Denken ohne Oeffner vor <channel|> im Antworttext, die Regel ist die Antwort, nicht ein Entwurf aus dem Denken"],
   Linkschutz: ["LK1 Denktext des Modells steht als reiner Text im Gedankenblock: Links und Bilder darin werden nie zu Elementen",
     "LK2 Unbrauchbare Antwort voller HTML steht als Rohtext im Antwortbereich: kein Element, kein Handler"],
@@ -2355,6 +2356,108 @@ async function abschnittVerbindung(cdp: Cdp): Promise<void> {
   }
 }
 
+// --- Abschnitt: Schluessel je Server -----------------------------------------
+
+/** Z1: ein Schluessel gehoert zu dem Server, fuer den er auf diesem Geraet eingegeben wurde. Eigene Endpunkt-Liste ohne Manager, zwei Stubs (nur der Port unterscheidet sie).
+ *  Die Adresse aendert sich wie durch Sync (Einstellung, nicht Eingabefeld). Gemessen wird, was beim Server ankommt (Modell-Liste und Chat), und was die Zeile in den
+ *  Einstellungen sagt. Der Klick auf „Use it here too“ ist die Gegenprobe: danach kommt der Schluessel an, das Fehlen davor lag also nicht an einem fehlenden Schluessel.
+ *  An einer Fassung ohne Bindung wird der Punkt rot, er bricht nicht ab. */
+async function abschnittSchluesselbindung(cdp: Cdp): Promise<void> {
+  const [Z1] = ABSCHNITTE.Schluesselbindung as [string];
+  if (await cdp.evaluate<boolean>(`return !!app.plugins.plugins[${JSON.stringify(MANAGER_PLUGIN_ID)}];`)) {
+    unmeasured(Z1, "ein llm-endpoint-manager ist im Vault aktiv; die eigene Liste gilt dann nicht");
+    return;
+  }
+  const P = `app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}]`;
+  const SCHLUESSEL = "sk-smoke-platzhalter-server-bindung";
+  const draft = JSON.stringify({ regex: "foo", flags: "", replacement: "bar", explanation: "e" });
+  const alt = await startLlmStub({ models: ["smoke-model"], antwort: () => ({ text: draft }) });
+  const neu = await startLlmStub({ models: ["smoke-model"], antwort: () => ({ text: draft }) });
+  const vorher = await cdp.evaluate<string>(`return JSON.stringify(${P}.settings.endpoints);`);
+  let secretId: string | null = null;
+  const weg = async (): Promise<void> => {
+    await cdp.evaluate(`
+      const p = ${P};
+      p.settings.endpoints = JSON.parse(${JSON.stringify(vorher)});
+      await p.saveSettings();
+      p.llm.invalidate();
+      const id = ${JSON.stringify(secretId)};
+      if (id) app.secretStorage.deleteSecret(id);
+      return true;
+    `).catch(() => undefined);
+  };
+  const abbruch = beimAbbruch(weg, "Platzhalter-Schluessel abraeumen");
+  /** Aufloesen und eine Anfrage schicken; die Koepfe liest der Stub. */
+  const anfragen = (): Promise<boolean> => cdp.evaluate<boolean>(`
+    const p = ${P};
+    p.llm.invalidate();
+    await p.llm.resolve({ force: true });
+    const r = await p.llm.complete({ messages: [{ role: "user", content: "Smoke Z1" }] }, { overrides: { temperature: 0 } });
+    return r.ok;
+  `);
+  try {
+    await cdp.evaluate(`
+      const p = ${P};
+      p.settings.endpoints = [{ url: ${JSON.stringify(alt.url)}, apiKey: ${JSON.stringify(SCHLUESSEL)} }];
+      await p.saveSettings();
+      return true;
+    `);
+    await anfragen();
+    secretId = await cdp.evaluate<string | null>(`return ${P}.settings.endpoints[0]?.secretId ?? null;`);
+    const altTraegt = String(alt.letzte("chat")?.header.authorization ?? "").includes(SCHLUESSEL);
+    if (secretId === null || !altTraegt) {
+      unmeasured(Z1, `Vorbedingung fehlt: secretId ${secretId === null ? "fehlt" : "da"}, die Anfrage an die erste Adresse trug den Schluessel ${altTraegt ? "" : "nicht"}`);
+      return;
+    }
+    await cdp.evaluate(`
+      const p = ${P};
+      p.settings.endpoints = [{ ...p.settings.endpoints[0], url: ${JSON.stringify(neu.url)} }];
+      await p.saveSettings();
+      return true;
+    `);
+    const ging = await anfragen();
+    const vorDemKlick = neu.anfragen().length;
+    const durchgesickert = neu.anfragen().filter((a) => JSON.stringify(a.header).includes(SCHLUESSEL)).length;
+
+    const e = await oeffnePluginEinstellungen(cdp, PLUGIN_ID);
+    const sicht = e.sicht as Cdp;
+    let zeile = { hinweis: false, knopf: false };
+    try {
+      if (e.lage.art !== "abschnitte") await oeffneBereich(sicht, ["Connection", "Verbindung"]);
+      const HINWEIS = `[...document.querySelectorAll(".setting-item-name")].find((n) => n.textContent === "Key belongs to another server")`;
+      const KNOPF = `[...document.querySelectorAll("button")].find((b) => b.textContent === "Use it here too")`;
+      await pollUntil<boolean>(sicht, `return ${HINWEIS} ? true : null;`, 8_000, 200).catch(() => null);
+      zeile = await sicht.evaluate<{ hinweis: boolean; knopf: boolean }>(`
+        const h = ${HINWEIS}, k = ${KNOPF};
+        (h ?? document.querySelector(".transmute-connection"))?.scrollIntoView({ block: "center" });
+        await new Promise((r) => setTimeout(r, 400));
+        return { hinweis: !!h, knopf: !!k };
+      `);
+      const ziel = process.env.SHOT_DIR;
+      if (ziel) {
+        mkdirSync(ziel, { recursive: true });
+        writeFileSync(join(ziel, "z1-schluessel-anderer-server.png"), await capture(sicht));
+      }
+      if (zeile.knopf) await klickAusdruck(sicht, KNOPF);
+      await new Promise((r) => setTimeout(r, 800));
+    } finally {
+      await e.schliessen();
+    }
+    await anfragen();
+    const nachFreigabe = String(neu.letzte("chat")?.header.authorization ?? "").includes(SCHLUESSEL);
+    record(
+      Z1,
+      vorDemKlick > 0 && durchgesickert === 0 && zeile.hinweis && zeile.knopf && nachFreigabe,
+      `neue Adresse vor der Freigabe: ${vorDemKlick} Anfragen (Lauf ${ging ? "ok" : "gescheitert"}), ${durchgesickert} davon mit Schluessel; Zeile ${zeile.hinweis ? "nennt" : "NENNT NICHT"} den anderen Server, Knopf ${zeile.knopf ? "da" : "FEHLT"}; nach der Freigabe Schluessel ${nachFreigabe ? "angekommen" : "NICHT angekommen"}`,
+    );
+  } finally {
+    await schliesseEinstellungen(cdp).catch(() => undefined);
+    await abbruch.schliesse();
+    await alt.stop();
+    await neu.stop();
+  }
+}
+
 // --- Abschnitt: LLM Endpoint Manager ---------------------------------------------
 
 const MANAGER_PLUGIN_ID = "llm-endpoint-manager";
@@ -4119,6 +4222,7 @@ async function main(): Promise<void> {
     await abschnitt("Setter", () => abschnittSetter(cdp));
     await abschnitt("llm-lab", () => abschnittLlmLab(cdp));
     await abschnitt("Verbindung", () => abschnittVerbindung(cdp));
+    await abschnitt("Schluesselbindung", () => abschnittSchluesselbindung(cdp));
     await abschnitt("Gemma", () => abschnittGemma(cdp));
     await abschnitt("Linkschutz", async () => { await abschnittLinkschutz(cdp); await abschnittLinkschutzHaertung(cdp); });
     await abschnitt("Pflicht", () => abschnittPflicht(cdp));

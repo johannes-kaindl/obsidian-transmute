@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.0, src/apps/transmute/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/transmute/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Transmute — UI-Texte (EN kanonisch, DE Uebersetzung; Kit-Konvention `…_STRINGS_EN/DE`). Aus obsidian-transmute `src/core/i18n/strings.ts` gehoben (Welle 42); registriert werden sie von `mountTransmute`.
 export const TRANSMUTE_STRINGS_EN = {
   "view.title": "Search and replace",
@@ -36,12 +36,16 @@ export const TRANSMUTE_STRINGS_EN = {
   "view.appliedVault": "Replaced {0} matches in {1} files.",
   "view.undo": "Undo",
   "view.snapshotAt": "Snapshot {0}",
-  "view.skippedChanged": "{0} files changed since the preview and were skipped.",
-  "view.skippedUnreadable": "{0} files could not be read.",
+  "view.skippedChanged.one": "{0} file was changed, moved or deleted since the preview and was skipped: {1}",
+  "view.skippedChanged.many": "{0} files were changed, moved or deleted since the preview and were skipped: {1}",
+  "view.skippedUnreadable.one": "{0} file could not be read: {1}",
+  "view.skippedUnreadable.many": "{0} files could not be read: {1}",
+  "view.skippedBusy": "Still being loaded or saved, so nothing was written there: {0}. Try again in a moment.",
   "view.skippedNotText.one": "{0} file is not UTF-8 text and was left unchanged: {1}",
   "view.skippedNotText.many": "{0} files are not UTF-8 text and were left unchanged: {1}",
   "view.previewPending": "The preview has not been computed yet. Press “{0}”.",
-  "view.skippedIncomplete": "{0} files were too large to measure completely and are not selected.",
+  "view.skippedIncomplete.one": "{0} file could not be searched completely and is not selected: {1}",
+  "view.skippedIncomplete.many": "{0} files could not be searched completely and are not selected: {1}",
   "view.confirmTitle.one": "Apply to {0} file?",
   "view.confirmTitle.many": "Apply to {0} files?",
   "view.confirmBody.one": "Matches to be replaced in {0} file: {1}. A snapshot is written first, so this can be undone.",
@@ -69,6 +73,8 @@ export const TRANSMUTE_STRINGS_EN = {
   "view.appliedReviewed": "Applied the replacements you accepted.",
   "view.unticked.one": "{0} match is not ticked: you had unticked it, or its place has changed since.",
   "view.unticked.many": "{0} matches are not ticked: you had unticked them, or their place has changed since.",
+  "view.inChange.one": "{0} match is not ticked because it is inside an open change of its note.",
+  "view.inChange.many": "{0} matches are not ticked because they are inside open changes of their notes.",
   "view.savedRuns": "Saved runs",
   "runs.unnamed": "Transmute run",
   "view.matches": "{0} matches",
@@ -251,12 +257,16 @@ export const TRANSMUTE_STRINGS_DE = {
   "view.appliedVault": "{0} Treffer in {1} Dateien ersetzt.",
   "view.undo": "Rückgängig machen",
   "view.snapshotAt": "Snapshot {0}",
-  "view.skippedChanged": "{0} Dateien haben sich seit der Vorschau geändert und wurden übersprungen.",
-  "view.skippedUnreadable": "{0} Dateien konnten nicht gelesen werden.",
+  "view.skippedChanged.one": "{0} Datei wurde seit der Vorschau geändert, verschoben oder gelöscht und deshalb übersprungen: {1}",
+  "view.skippedChanged.many": "{0} Dateien wurden seit der Vorschau geändert, verschoben oder gelöscht und deshalb übersprungen: {1}",
+  "view.skippedUnreadable.one": "{0} Datei konnte nicht gelesen werden: {1}",
+  "view.skippedUnreadable.many": "{0} Dateien konnten nicht gelesen werden: {1}",
+  "view.skippedBusy": "Noch geladen oder gesichert, dort wurde nichts geschrieben: {0}. Versuch es gleich noch einmal.",
   "view.skippedNotText.one": "{0} Datei ist kein UTF-8-Text und blieb unverändert: {1}",
   "view.skippedNotText.many": "{0} Dateien sind kein UTF-8-Text und blieben unverändert: {1}",
   "view.previewPending": "Die Vorschau steht noch aus. Drücke „{0}“.",
-  "view.skippedIncomplete": "{0} Dateien waren zu groß, um vollständig gemessen zu werden, und sind nicht ausgewählt.",
+  "view.skippedIncomplete.one": "{0} Datei ließ sich nicht vollständig durchsuchen und ist nicht ausgewählt: {1}",
+  "view.skippedIncomplete.many": "{0} Dateien ließen sich nicht vollständig durchsuchen und sind nicht ausgewählt: {1}",
   "view.confirmTitle.one": "Auf {0} Datei anwenden?",
   "view.confirmTitle.many": "Auf {0} Dateien anwenden?",
   "view.confirmBody.one": "Zu ersetzende Treffer in {0} Datei: {1}. Vorher entsteht ein Snapshot, es lässt sich also zurückholen.",
@@ -284,6 +294,8 @@ export const TRANSMUTE_STRINGS_DE = {
   "view.appliedReviewed": "Die angenommenen Ersetzungen sind angewendet.",
   "view.unticked.one": "{0} Treffer ist nicht angehakt: Du hattest ihn abgewählt, oder seine Stelle hat sich seither geändert.",
   "view.unticked.many": "{0} Treffer sind nicht angehakt: Du hattest sie abgewählt, oder ihre Stelle hat sich seither geändert.",
+  "view.inChange.one": "{0} Treffer ist nicht angehakt, weil er in einer offenen Änderung seiner Notiz liegt.",
+  "view.inChange.many": "{0} Treffer sind nicht angehakt, weil sie in offenen Änderungen ihrer Notizen liegen.",
   "view.savedRuns": "Gesicherte Läufe",
   "runs.unnamed": "Transmute-Lauf",
   "view.matches": "{0} Treffer",
@@ -431,3 +443,9 @@ export const TRANSMUTE_STRINGS_DE = {
 } as const;
 
 export const TRANSMUTE_STRINGS = { en: TRANSMUTE_STRINGS_EN, de: TRANSMUTE_STRINGS_DE };
+
+/** Was ein Neubeginn mit Standardwerten kostet (Kit `external-settings`, `startOver`). */
+export const START_OVER = {
+  en: "Your saved rules are stored in the same file and are gone after that.",
+  de: "Deine gespeicherten Regeln stehen in derselben Datei und sind danach weg.",
+};

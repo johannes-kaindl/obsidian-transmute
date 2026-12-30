@@ -1,10 +1,11 @@
-// vendored from obsidian-kit@0.171.0, src/pure/kept-lines.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// Zeilen eines Texts im geaenderten Text wiederfinden, ohne gleich lautende zu verwechseln (Patience-Zuordnung).
+// vendored from code-kit@0.152.0, src/ts/pure/kept-lines.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// Origin: obsidian-plugins `obsidian-kit/src/pure/kept-lines.ts`, code unchanged.
 //
-// `diffLines` (code-kit) leistet das nicht: es rechnet eine Tabelle alte mal neue Zeilen, bei 10.000 Zeilen also 100 Millionen Felder, und es ordnet von mehreren gleich lautenden Zeilen eine
-// beliebige zu. Fuer eine Anzeige reicht das. Hier haengt an der Zuordnung, wo geschrieben wird. Das Modul kennt weder Obsidian noch einen Vault und zieht mit dem naechsten Tag nach code-kit.
+// Finds the lines of a text in its changed version without mixing up lines that read the same (patience matching). `diffLines` does not do that: it fills a
+// table of old times new lines (100 million cells at 10,000 lines) and matches one of several equal lines at will. That is enough for a display. Here the
+// match decides where something is written.
 
-/** Die gemeinsamen Anker in ihrer laengsten Folge, die in beiden Texten aufsteigt: `[i, j]`, nach `i` geordnet. */
+/** The longest run of common anchors that rises in both texts: `[i, j]`, ordered by `i`. */
 function risingPairs(pairs: readonly [number, number][]): [number, number][] {
   const ends: number[] = [];
   const before: number[] = [];
@@ -23,7 +24,7 @@ function risingPairs(pairs: readonly [number, number][]): [number, number][] {
   return out.reverse();
 }
 
-/** Je Zeile ihre erste Stelle und wie oft es sie gibt. */
+/** For each line its first place and how often it is there. */
 function placesOf(lines: readonly string[]): Map<string, { at: number; count: number }> {
   const places = new Map<string, { at: number; count: number }>();
   lines.forEach((line, at) => { const place = places.get(line); if (place) place.count++; else places.set(line, { at, count: 1 }); });
@@ -31,11 +32,11 @@ function placesOf(lines: readonly string[]): Map<string, { at: number; count: nu
 }
 
 /**
- * Zu jeder Zeile von `was` ihre Zeile in `now`, `-1` ohne sichere Entsprechung.
+ * For each line of `was` its line in `now`, `-1` without a certain counterpart.
  *
- * Fest ist eine Zeile, die es in beiden Texten genau einmal gibt. Eine mehrfache zaehlt nur zwischen zwei festen desselben unveraenderten Stuecks: „- [ ] Rechnung“ gehoert zu dem Namen darueber
- * oder darunter, und welcher es ist, weiss hier niemand. Anfang und Schluss beider Texte halten ein Stueck mit einer festen Zeile ebenso. Steht der ganze alte Text am Stueck im neuen und gibt es
- * nur diese eine Lage, zaehlt jede Zeile.
+ * Fixed is a line that both texts have exactly once. A repeated one counts only between two fixed ones of the same unchanged piece: "- [ ] Invoice" belongs to
+ * the name above or below it, and nobody here knows which. The start and the end of both texts hold a piece with a fixed line in the same way. When the whole
+ * old text stands in the new one in one piece and there is only this one place for it, every line counts.
  */
 export function keptLines(was: readonly string[], now: readonly string[]): number[] {
   const to = new Array<number>(was.length).fill(-1);
@@ -48,7 +49,7 @@ export function keptLines(was: readonly string[], now: readonly string[]): numbe
   const [wasEnd, nowEnd] = [was.length - tail, now.length - tail];
 
   const [inWas, inNow] = [placesOf(was), placesOf(now)];
-  /** Die Stelle in `now`, wenn die Zeile fest ist, sonst `-1`. */
+  /** The place in `now` when the line is fixed, else `-1`. */
   const fixed = (i: number): number => { const place = inNow.get(was[i] ?? ""); return place?.count === 1 && inWas.get(was[i] ?? "")?.count === 1 ? place.at : -1; };
   const pairs: [number, number][] = [];
   for (let i = head; i < wasEnd; i++) {
@@ -61,10 +62,10 @@ export function keptLines(was: readonly string[], now: readonly string[]): numbe
     for (let k = 0; i + k < nextI && j + k < nextJ && was[i + k] === now[j + k]; k++) to[i + k] = j + k;
   });
 
-  // Kommt eine Zeile in beiden Texten gleich oft vor, liegen alle ihre Stellen in dem einen Stueck: eine zweite Lage gibt es dann nicht.
+  // When a line is in both texts equally often, all its places lie in this one piece: there is no second place for the text then.
   if (to.every((j, i) => j !== -1 && j === (to[0] ?? -1) + i) && was.some((line) => inWas.get(line)?.count === inNow.get(line)?.count)) return to;
 
-  // Je Stueck, das in beiden Texten zusammenhaengt: was ausserhalb seiner festen Zeilen liegt, ist nicht sicher.
+  // For each piece that is connected in both texts: what lies outside its fixed lines is not certain.
   for (let from = 0, next = 0; from < was.length; from = next) {
     const start = to[from] ?? -1;
     next = from + 1;

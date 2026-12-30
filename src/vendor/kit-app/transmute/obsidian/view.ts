@@ -1,14 +1,16 @@
-// vendored from obsidian-kit@0.171.0, src/apps/transmute/obsidian/view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/transmute/obsidian/view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Das Fenster „Suchen und Ersetzen“: ein Hub aus Arbeitsbereich, Bibliothek und Spickzettel. Der Arbeitsbereich ist das Auftrags-Fenster des Kits (`buildPromptPanel`); dieses Modul zeichnet nur das Eigene:
 // Station 3 Bereich, Vault-Filter, Zielfeld und „Regel selbst schreiben“, den Editor-Platz mit den Regel-Feldern, die Regel-Auskunft als Vorschau und darunter Problem, Treffer (Prüfliste),
 // Vault-Rumpf und Diagnose. Sitzung, Lauf und Schreibwege liegen in `./desk`.
 import { ItemView, Scope, type EventRef, type WorkspaceLeaf } from "obsidian";
+import { letModEnterThrough } from "../../../kit-obsidian/mod-enter";
 import { buildPromptPanel, type PromptPanel, type PromptPanelSlots } from "../../../kit-obsidian/prompt-panel";
 import { buildHubInto, type HubController, type HubPanel } from "../../../kit-obsidian/hub";
 import { openRunList } from "../../../kit-obsidian/snapshot-browser";
 import { type ModelBarThinkingResult } from "../../../kit-obsidian/model-bar";
 import { t } from "../../../kit/i18n";
 import type { PresetDef } from "../core/settings";
+import { fromModel } from "../core/rule-origin";
 import type { RuleDraft, Version } from "../core/types";
 import { countSelected } from "../../../kit/hit-selection";
 import { ruleKey, type RuleSession, type TransmuteDesk } from "./desk";
@@ -31,7 +33,7 @@ export type TransmuteViewDeps = {
   showTargetField(): boolean;
   getPresets(): PresetDef[];
   /** Die Regel des Arbeitsbereichs als Eintrag der Bibliothek anlegen (Namensabfrage, Dubletten). */
-  addPreset(rule: Pick<RuleDraft, "regex" | "flags" | "replacement">): Promise<void>;
+  addPreset(rule: Omit<PresetDef, "id" | "name">): Promise<void>;
 };
 
 export class TransmuteView extends ItemView {
@@ -92,6 +94,7 @@ export class TransmuteView extends ItemView {
     this.scope ??= new Scope(this.app.scope);
     this.scope.register(["Mod"], "z", () => false);
     this.scope.register(["Mod", "Shift"], "z", () => false);
+    letModEnterThrough(this);
 
     this.release();
     this.contentEl.empty();
@@ -252,7 +255,8 @@ export class TransmuteView extends ItemView {
       onFlush: flush,
       onSavePreset: (rule) => {
         flush();
-        void this.deps.addPreset(rule);
+        const shown = this.desk.activeVersion();
+        void this.deps.addPreset({ ...rule, ...(shown !== null && fromModel(shown) ? { fromModel: true as const } : {}) });
       },
     });
   }

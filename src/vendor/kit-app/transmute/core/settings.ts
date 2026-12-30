@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.0, src/apps/transmute/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/transmute/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { mergeSettings } from "../../../kit/settings";
 import { oneOf, validateSettings } from "../../../kit/settings_schema";
 import { fillMissingRowModels, migrateEndpointList, type EndpointConfig } from "../../../kit/endpoint_config";
@@ -16,7 +16,15 @@ export type PresetDef = {
   regex: string;
   flags: string;
   replacement: string;
+  /** Die Ersetzung stammt vom Modell: Was sie neu in eine Notiz schreibt, bleibt Text. Wer sie in den Einstellungen ändert, macht sie zur eigenen (`keepOrigin`). */
+  fromModel?: true;
 };
+
+/** Die geänderte Bibliothek: Eine Ersetzung, die jetzt anders lautet als vorher, hat die Person geschrieben. */
+export function keepOrigin(before: readonly PresetDef[], after: readonly PresetDef[]): PresetDef[] {
+  const was = new Map(before.map((p) => [p.id, p.replacement]));
+  return after.map((p) => { if (p.fromModel !== true || was.get(p.id) === p.replacement) return p; const { fromModel: _fromModel, ...own } = p; return own; });
+}
 
 export type TransmuteSettings = {
   /** Geordnete Fallback-Kette; der erste erreichbare gewinnt. Jede Zeile trägt ihren

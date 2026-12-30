@@ -124,9 +124,9 @@ Open **Settings → Community plugins → Transmute**; the settings are grouped 
 <img src="https://raw.githubusercontent.com/johannes-kaindl/obsidian-transmute/main/docs/images/settings.png" width="600" alt="The plugin settings: the endpoint list with a reachability status per row, model selection, and the behaviour options">
 
 
-- **Endpoints** — an ordered list of OpenAI-compatible servers (local or hosted, each with an optional API key); the first reachable one is used. With the **LLM Endpoint Manager** plugin installed, endpoints and keys come from there, and a Claude entry of the manager can be used too (the note content then goes to Anthropic, see Requirements). Enter the base URL without a trailing `/v1`.
+- **Endpoints** — an ordered list of OpenAI-compatible servers (local or hosted, each with an optional API key); the first reachable one is used. With the **LLM Endpoint Manager** plugin installed, endpoints and keys come from there, and a Claude entry of the manager can be used too (the note content then goes to Anthropic, see Requirements). Enter the base URL without a trailing `/v1`. A key belongs to the server it was entered for on this device (scheme, host and port): after the address changes to another server it is not sent there until you click **"Use it here too"** or enter a new one.
 - **Model** (per endpoint row) — each row carries its own model; empty lets the server pick whatever is loaded. The model row at the top of the panel (dropdown, refresh button, thinking toggle) writes into the active row.
-- **Request** — the sampling values and the thinking level that are sent (collapsible).
+- **Request** — the sampling values and the thinking level that are sent (collapsible). With the LLM Endpoint Manager, the values of the model profile chosen there apply where you set none.
 - **Default scope** — "Whole note", "Selection" or "Whole vault".
 - **Thinking** (in the **Request** section, also a toggle in the panel) — off by default; faster and more reliable answers from reasoning-capable local models.
 

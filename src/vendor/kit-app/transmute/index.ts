@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.0, src/apps/transmute/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/transmute/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Transmute als App im Kit (Welle 42): der Einstieg `mountTransmute(plugin)`. Das Plugin trägt nur noch Manifest, `main.ts` (`extends Plugin`, ruft `mountTransmute`), `styles.css` (erzeugt aus `TRANSMUTE_CSS` in `./styles`) und Doku;
  *  alles andere liegt hier und wird per `tools/kit-sync` nach `src/vendor/kit-app/transmute/` vendort. Kein Export über das Haupt-Barrel (eine App gehört einem Plugin).
  *
@@ -6,7 +6,7 @@
  *  `plugin.settings`, `plugin.llm`, `plugin.desk` (Halter des Fensters; vor der Etappe 5 `plugin.sessionInstance`), `plugin.saveSettings()`. */
 import type { Plugin } from "obsidian";
 import { initPluginLanguage } from "../../kit-obsidian/plugin-language";
-import { TRANSMUTE_STRINGS } from "./strings";
+import { TRANSMUTE_STRINGS, START_OVER } from "./strings";
 import { TransmuteApp } from "./obsidian/app";
 import { watchExternalSettings } from "../../kit-obsidian/external-settings";
 
@@ -27,7 +27,7 @@ export async function mountTransmute(plugin: Plugin): Promise<TransmuteApp> {
     saveSettings: { value: () => app.saveSettings(), configurable: true },
   });
   // Vor dem ersten loadData: Sync vom anderen Gerät neu einlesen (Kit `external-settings`).
-  const external = watchExternalSettings(plugin, () => app.settings, (data) => { app.reloadSettings(data); });
+  const external = watchExternalSettings(plugin, () => app.settings, (data) => { app.reloadSettings(data); }, { startOver: START_OVER });
   await external.start(() => app.load());
   return app;
 }

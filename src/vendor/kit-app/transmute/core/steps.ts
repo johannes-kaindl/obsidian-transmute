@@ -1,18 +1,21 @@
-// vendored from obsidian-kit@0.171.0, src/apps/transmute/core/steps.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/transmute/core/steps.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Schritte des Nachschaerf-Workflows als reine Funktionen auf den Runden (`Rounds<Version>`): Regel erzeugen und nachschaerfen (eine Rueckfrage bei ungueltiger Antwort), Handregel, Risiko-Quittung,
 // Haken, Diagnose und deren Reparaturvorschlag. Der Halter des Auftrags-Fensters traegt die Runden selbst; `TransmuteSession` (`./session`, Befehle am CLI) ist die duenne Huelle darueber.
 //
 // Notiztext, der zum Modell geht, ist die **Modellfassung** (`modelText`, offene Aenderungsmarken in abgelehnter Form, code-kit `pure/machine-read`); Treffer, Pruefen und Schreiben rechnen am rohen `text`.
 // Fehlt `modelText`, gilt `text`.
-import { carrySelection, sameMatches, type Listed } from "./anchor";
+import { carryLayers, covers, hitsWithin, listedWithin, mergedLayers, sameMatches, type Listed, type Spared, type Within } from "./anchor";
 import { growthCheck, lineCap, MODEL_FLAGS, relaxedFindings, type GrowthCheck, type MatchRun, type PatternRule, type RunCheck } from "./model-run";
 import { askUntilValid } from "../../../kit/answer-retry";
 import { activeRound, pushRound, refineBase, EMPTY_ROUNDS, type Rounds } from "../../../kit/rounds";
 import { buildDiagnosePrompt, buildInitialPrompt, buildRefinePrompt, RETRY_INSTRUCTION, sampleForPrompt } from "./llm/prompt";
 import { parseDiagnoseResponse, parseRuleResponse } from "./llm/response";
 import type { CompleteResult } from "./llm/client";
+import { parseCritic } from "../../../kit/critic-markup";
+import { frontmatterEnd } from "../../../kit/critic-review";
 import { compileRule } from "../../../kit/regex-compile";
 import { evaluate, type EvalOptions, type EvalResult } from "../../../kit/regex-evaluate";
+import { writtenIn, wrote } from "./rule-origin";
 import type { ChatMessage, Diagnosis, Hit, Round, RuleDraft, RuleProblem, Version } from "./types";
 
 /** `unproven`: das Muster lief auf diesem Text noch nicht im Worker, deshalb wurde nicht gerechnet. */
@@ -53,7 +56,11 @@ export type StepOptions = {
   sampleChars: number;
   budgetMs: number;
   maxHits: number;
-  /** Liess sich kein Worker starten? Dann gilt der Zeilendeckel auch fuer mehrzeilige Muster. */
+  /** Der Text der Runden ist ein Ausschnitt einer Notiz (Bereich „Auswahl“), und zwar dieser; ohne Angabe ist er die ganze Notiz. Daran haengen nur die Haekchen. */
+  within?: Within;
+  /** Ein Treffer in einer offenen Aenderungsmarke der Notiz ist nicht von selbst angehakt („In der Notiz pruefen“): Die Marke traegt den alten Text noch, ein zweites Anwenden ersetzte ihn darin, und
+   *  Ablehnen holte ihn nicht zurueck. */
+  spareMarks?: boolean;
   /** Ist dieses Muster auf genau diesem Text im Worker fertig geworden? Dann rechnet `runPattern` ohne Zeilendeckel; fehlt die Angabe, rechnet es direkt, mit Deckel. */
   proven?: (rule: PatternRule, text: string) => boolean;
 };
@@ -122,7 +129,7 @@ function runPattern(rule: RuleDraft, allowRisky: boolean, text: string, deps: Pi
 }
 
 /** Die Runde ohne ihre Liste: die Haekchen gehoeren zu einem anderen Muster. */
-const withoutHits = ({ carried: _, ...version }: Version): Version => ({ ...version, hits: [], selected: [] });
+const withoutHits = ({ carried: _, picked: __, ...version }: Version): Version => ({ ...version, hits: [], selected: [] });
 
 /** Die Runde als „zu langsam“: nicht gerechnet, nicht anwendbar, bis das Muster geaendert wird. */
 export const tooSlowVersion = (version: Version, probe: { ms: number; sampleChars: number; longestLine: number }, growth = false): Version => ({
@@ -134,10 +141,10 @@ export const tooSlowVersion = (version: Version, probe: { ms: number; sampleChar
 export const uncheckedVersion = (version: Version): Version => ({ ...version, riskAccepted: null, hits: [], selected: [], timedOutAtLine: null, problem: { kind: "unchecked" } });
 
 /** Ein gespeichertes Muster als neue Handrunde hinter die vorhandenen (Verlauf bleibt). Gerechnet wird erst nach den Proben im Worker: die Runde steht wartend da. */
-export function presetRounds(rounds: Rounds<Version>, patch: Partial<RuleDraft>, text: string, deps: Pick<StepDeps, "now" | "newTurnId">, options: StepOptions): Rounds<Version> {
+export function presetRounds(rounds: Rounds<Version>, patch: Partial<RuleDraft>, text: string, deps: Pick<StepDeps, "now" | "newTurnId">, options: StepOptions, byModel = false): Rounds<Version> {
   const rule: RuleDraft = { regex: "", flags: "", replacement: "", explanation: "", ...patch };
   // Die Bibliothek kann Muster tragen, die nie eine Probe gesehen haben (in den Einstellungen getippt, per Sync gekommen). Riskante gehen ihren Weg ueber die Quittung.
-  const version: Version = emptyVersion("manual", rule, deps.newTurnId());
+  const version: Version = { ...emptyVersion("manual", rule, deps.newTurnId()), written: wrote([], rule.replacement, !byModel) };
   // Was nicht kompiliert oder riskant ist, laeuft nicht: es bekommt gleich sein Problem.
   const waits = rule.regex !== "" && compileRule(rule).ok;
   return pushRound(rounds, waits ? { ...version, pending: true } : evaluateVersion(version, text, deps, options));
@@ -149,26 +156,68 @@ export function presetRounds(rounds: Rounds<Version>, patch: Partial<RuleDraft>,
  * Die Risiko-Quittung ueberlebt nur, solange das Muster dasselbe bleibt: eine Freigabe
  * fuer (a+)+b sagt nichts ueber (a+)+bc.
  *
- * Was abgewaehlt war, bleibt es (`carrySelection`): die bisherigen Treffer gehoeren zu demselben Muster und stehen auf `listedOn` (Standard: `text`). Wer das Muster wechselt, raeumt sie vorher weg.
+ * Was abgewaehlt war, bleibt es (`carryLayers`): die bisherigen Treffer gehoeren zu demselben Muster und stehen auf `listedOn` (Standard: `text`), als Ausschnitt in `was`. Wer das Muster wechselt, raeumt sie vorher weg.
  */
-export function evaluateVersion(version: Version, text: string, deps: Pick<StepDeps, "now">, options: StepOptions, listedOn = text): Version {
+export function evaluateVersion(version: Version, text: string, deps: Pick<StepDeps, "now">, options: StepOptions, listedOn = text, was: Within | undefined = options.within): Version {
   const riskAccepted = version.riskAccepted === version.rule.regex ? version.riskAccepted : null;
 
-  const { carried, ...rest } = version;
-  const before: Listed | undefined = carried ?? (version.selected.some((on) => !on) ? { text: listedOn, hits: version.hits, selected: version.selected } : undefined);
-  const keep = before === undefined ? {} : { carried: before };
+  const { carried: _carried, picked: _picked, ...rest } = version;
+  const spared = sparedIn(options);
+  const before = layersBefore(version, listedOn, was, spared);
+  const keep = before.length === 0 ? {} : { carried: before };
   const ready: Version = version.pending === true ? { ...rest, pending: false } : rest;
   if (version.rule.regex.length === 0) {
     return { ...ready, riskAccepted, hits: [], selected: [], timedOutAtLine: null, problem: null };
   }
 
   const res = runPattern(version.rule, riskAccepted !== null, text, deps, options);
-  if (res === null) return { ...version, ...keep, pending: true, riskAccepted, hits: [], selected: [], timedOutAtLine: null, problem: null };
+  // `picked` galt der Liste von eben; die steht jetzt vorn in `carried`.
+  if (res === null) return { ...rest, ...keep, pending: true, riskAccepted, hits: [], selected: [], timedOutAtLine: null, problem: null };
   if (res.kind !== "ok") {
     return { ...ready, ...keep, riskAccepted, hits: [], selected: [], timedOutAtLine: null, problem: res };
   }
-  const { selected, whole } = before === undefined ? { selected: res.hits.map(() => true), whole: true } : carrySelection(before, text, res.hits);
+  const [note, hits] = [options.within?.full ?? text, hitsWithin(options.within, res.hits)];
+  const { selected, whole } = carryLayers(before, note, hits, spared);
   return { ...ready, ...(whole ? {} : keep), riskAccepted, hits: res.hits, selected, timedOutAtLine: res.timedOutAtLine, problem: null };
+}
+
+/** Die Listen, aus denen die naechste Berechnung einer Runde ihre Haekchen nimmt; ihre Treffer stehen auf `text`, als Ausschnitt in `within`. */
+export function layersBefore({ carried = [], picked, hits, selected }: Version, text: string, within: Within | undefined, spared: Spared): readonly Listed[] {
+  return carried.length > 0 && picked === undefined ? carried : layersOf(listedWithin(text, within, hits, selected), picked === "part" ? carried : [], spared);
+}
+
+/**
+ * Die Listen, aus denen eine Neuberechnung ihre Haekchen nimmt, wenn zuletzt `own` gezeigt war. Wer selbst waehlt, hat die gezeigte Liste gesehen: Eine uebernommene gilt danach nicht mehr. Nur wenn
+ * `own` ein Ausschnitt der Notiz war, stand der Rest nicht da: `around` sind dann die uebernommenen, sie gelten fuer ihn weiter. Leer: Nichts ist abgewaehlt, und nichts, was ohne Haekchen begann
+ * (`spared`), ist selbst angehakt.
+ */
+function layersOf(own: Listed, around: readonly Listed[], spared: Spared): Listed[] {
+  const layers = [own, ...around.filter((layer) => !covers(own, layer))];
+  return layers.some((layer) => layer.selected.some((on) => !on) || spared(layer).includes(true)) ? layers : [];
+}
+
+/** Was eine Runde zuletzt von der ganzen Notiz zeigte; ausserhalb eines Ausschnitts gilt, was davor uebernommen war (`older`). `null`: Sie hat noch nichts gezeigt. */
+export function shownList(version: Version, text: string, within: Within | undefined): (Listed & { older?: readonly Listed[] }) | null {
+  const { carried = [] } = version;
+  const layers = version.pending === true || version.problem !== null ? carried : [listedWithin(text, within, version.hits, version.selected), ...carried];
+  const shown = mergedLayers(layers);
+  return shown === null || layers[0]?.part === undefined ? shown : { ...shown, older: layers.slice(1) };
+}
+
+/** Je Treffer einer Liste: Beginnt er ohne Haekchen, weil er in einer offenen Aenderung liegt (`StepOptions.spareMarks`)? */
+export const sparedIn = (options: Pick<StepOptions, "spareMarks">): Spared => ({ text, hits }) => (options.spareMarks === true ? inOpenChange(text, hits) : []);
+
+/** Je Treffer: Liegt er in einer offenen Aenderung (CriticMarkup) der Notiz? */
+function inOpenChange(note: string, hits: readonly Hit[]): boolean[] {
+  if (hits.length === 0 || !note.includes("{")) return [];
+  const head = frontmatterEnd(note);
+  const marks = parseCritic(note.slice(head), { skipFrontmatter: false }).marks.filter(({ kind }) => kind !== "comment" && kind !== "highlight");
+  // Beide Listen laufen aufsteigend, also reicht ein Zeiger.
+  let next = 0;
+  return hits.map((hit) => {
+    while (head + (marks[next]?.end ?? Infinity) <= hit.start) next++;
+    return head + (marks[next]?.start ?? Infinity) < hit.end;
+  });
 }
 
 /**
@@ -182,13 +231,14 @@ export function editRounds(rounds: Rounds<Version>, patch: Partial<RuleDraft>, t
   const shown = activeRound(rounds);
   if (shown === null) return rounds;
   const sameRegex = (patch.regex ?? shown.rule.regex) === shown.rule.regex;
+  const written = wrote(writtenIn(shown), patch.replacement ?? shown.rule.replacement, true);
   // Ein anderes Muster ist eine neue Liste; eine andere Ersetzung laesst die Haekchen stehen.
   const active = sameRegex && (patch.flags ?? shown.rule.flags) === shown.rule.flags ? shown : withoutHits(shown);
   // Ein abgelehntes oder noch ungeprueftes Muster laeuft erst wieder, wenn es geaendert ist (die Probe nimmt geaenderte Flags selbst mit).
-  if ((active.problem?.kind === "too-slow" || active.pending === true) && sameRegex) return replaceAt(rounds, rounds.active, { ...active, rule: { ...active.rule, ...patch } });
+  if ((active.problem?.kind === "too-slow" || active.pending === true) && sameRegex) return replaceAt(rounds, rounds.active, { ...active, written, rule: { ...active.rule, ...patch } });
   // Erklaerung und Diagnose beschreiben das Muster davor und fallen weg; der Stand im Verlauf behaelt seine.
   const typed = active.typed === true || !sameRegex;
-  const next = evaluateVersion({ ...active, typed, source: "manual", pending: false, rule: { ...active.rule, ...patch, explanation: "" }, diagnosis: null }, text, deps, options);
+  const next = evaluateVersion({ ...active, written, typed, source: "manual", pending: false, rule: { ...active.rule, ...patch, explanation: "" }, diagnosis: null }, text, deps, options);
   if (active.source === "manual") return replaceAt(rounds, rounds.active, next);
   // Ein neu angehaengter Stand ist eine eigene Nutzer-Handlung und bekommt eine eigene turnId; die Anweisung bleibt leer, die Beschriftung kommt aus `source`.
   return pushRound(rounds, { ...next, instruction: "", reasoning: null, truncated: false, diagnosis: null, turnId: deps.newTurnId() });
@@ -211,20 +261,21 @@ export function acceptRiskRounds(rounds: Rounds<Version>, text: string, deps: Pi
   return replaceAt(rounds, rounds.active, evaluateVersion(accepted, text, deps, options));
 }
 
-/** Haekchen gehoeren zur aktiven Runde, nicht zur Sitzung. Wer selbst waehlt, hat die gezeigte Liste gesehen: eine uebernommene gilt danach nicht mehr. */
-const withSelection = (rounds: Rounds<Version>, next: (selected: boolean[]) => boolean[]): Rounds<Version> => {
+/** Haekchen gehoeren zur aktiven Runde, nicht zur Sitzung. Was mit einer uebernommenen Liste geschieht, entscheidet die naechste Berechnung (`layersOf`). */
+const withSelection = (rounds: Rounds<Version>, part: boolean, next: (selected: boolean[]) => boolean[]): Rounds<Version> => {
   const active = activeRound(rounds);
   if (active === null) return rounds;
-  const { carried: _, ...own } = active;
-  return replaceAt(rounds, rounds.active, { ...own, selected: next(active.selected) });
+  return replaceAt(rounds, rounds.active, { ...active, ...(active.carried === undefined ? {} : { picked: part ? "part" as const : "all" as const }), selected: next(active.selected) });
 };
 
-export function toggleRound(rounds: Rounds<Version>, index: number): Rounds<Version> {
-  return withSelection(rounds, (selected) => selected.map((on, i) => (i === index ? !on : on)));
+/** `part`: Gezeigt ist nur ein Ausschnitt der Notiz. */
+export function toggleRound(rounds: Rounds<Version>, index: number, part = false): Rounds<Version> {
+  return withSelection(rounds, part, (selected) => selected.map((on, i) => (i === index ? !on : on)));
 }
 
-export function selectAllRound(rounds: Rounds<Version>, value: boolean): Rounds<Version> {
-  return withSelection(rounds, (selected) => selected.map(() => value));
+/** `part`: wie bei `toggleRound`. */
+export function selectAllRound(rounds: Rounds<Version>, value: boolean, part = false): Rounds<Version> {
+  return withSelection(rounds, part, (selected) => selected.map(() => value));
 }
 
 /**
@@ -246,7 +297,7 @@ export function revalidateVersion(version: Version, listedOn: string, text: stri
 /** Eine neue Regel aus der Anweisung; die neue Runde ist die einzige. */
 export function generateRule(instruction: string, input: StepInput, deps: StepDeps, options: StepOptions): Promise<RuleOutcome> {
   const sample = sampleForPrompt(input.modelText ?? input.text, options.sampleChars);
-  return runRule(EMPTY_ROUNDS, instruction, buildInitialPrompt(instruction, sample, input.target ?? "", undefined, options.systemPrompt), input.text, deps, options);
+  return runRule(EMPTY_ROUNDS, instruction, buildInitialPrompt(instruction, sample, input.target ?? "", undefined, options.systemPrompt), input, deps, options);
 }
 
 /**
@@ -259,7 +310,7 @@ export async function refineRule(rounds: Rounds<Version>, refinement: string, in
   const at = refineBase(rounds);
   const base: Round[] = (at === null ? [] : rounds.rounds.slice(0, at + 1)).map((v) => ({ instruction: v.instruction, draft: v.rule, source: v.source }));
   const hits = await promptHits(activeRound(rounds), input.text, modelText, deps, options);
-  return runRule(rounds, refinement, buildRefinePrompt(base, refinement, hits, sample, input.target ?? "", undefined, options.systemPrompt), input.text, deps, options);
+  return runRule(rounds, refinement, buildRefinePrompt(base, refinement, hits, sample, input.target ?? "", undefined, options.systemPrompt), input, deps, options);
 }
 
 /** Die Treffer der aktiven Runde in der Modellfassung; ein abgelehntes oder wartendes Muster hat keine, gerechnet wird dort erst nach der Probe. */
@@ -271,7 +322,7 @@ async function promptHits(active: Version | null, text: string, modelText: strin
 }
 
 /** Ein Retry-Budget pro Runde, geteilt ueber alle Fehlerklassen; eine turnId fuer beide Versuche. */
-async function runRule(rounds: Rounds<Version>, instruction: string, messages: ChatMessage[], text: string, deps: StepDeps, options: StepOptions): Promise<RuleOutcome> {
+async function runRule(rounds: Rounds<Version>, instruction: string, messages: ChatMessage[], { text, target = "" }: StepInput, deps: StepDeps, options: StepOptions): Promise<RuleOutcome> {
   const turnId = deps.newTurnId();
   const attempt = await askWithRetry(messages, turnId, deps);
   if (!attempt.ok) return { ok: false, messageKey: attempt.messageKey, args: attempt.args, raw: attempt.raw };
@@ -287,9 +338,11 @@ async function runRule(rounds: Rounds<Version>, instruction: string, messages: C
     ok: true,
     rounds: pushRound(rounds, {
       ...emptyVersion("model", attempt.draft, turnId),
+      // Was im Feld „Ersetzen durch“ stand, hat die Person getippt.
+      written: wrote(target === "" ? writtenIn(activeRound(rounds)) : wrote(writtenIn(activeRound(rounds)), target, true), attempt.draft.replacement, false),
       instruction,
       hits: res.hits,
-      selected: res.hits.map(() => true),
+      selected: carryLayers([], options.within?.full ?? text, hitsWithin(options.within, res.hits), sparedIn(options)).selected,
       timedOutAtLine: res.timedOutAtLine,
       reasoning: attempt.reasoning,
       truncated: attempt.truncated,
@@ -455,5 +508,5 @@ export function applyFixRounds(rounds: Rounds<Version>, text: string, deps: Pick
   const diagnosis = activeRound(rounds)?.diagnosis;
   if (diagnosis === null || diagnosis === undefined || diagnosis.kind !== "done" || diagnosis.fix === null) return rounds;
   // Keine Anweisung (der Verlauf beschriftet ueber source), eigene turnId: das Uebernehmen ist eine eigene Nutzer-Handlung.
-  return pushRound(rounds, evaluateVersion(emptyVersion("fix", diagnosis.fix, deps.newTurnId()), text, deps, options));
+  return pushRound(rounds, evaluateVersion({ ...emptyVersion("fix", diagnosis.fix, deps.newTurnId()), written: wrote(writtenIn(activeRound(rounds)), diagnosis.fix.replacement, false) }, text, deps, options));
 }

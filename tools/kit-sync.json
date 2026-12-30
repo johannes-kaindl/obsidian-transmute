@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.171.0"
+      "ref": "0.172.0"
     },
     "code-kit": {
-      "ref": "0.148.1"
+      "ref": "0.152.0"
     }
   },
   "targets": [
@@ -108,7 +108,10 @@
         "json-value",
         "local-stamp",
         "run-exclusive",
-        "read-value"
+        "read-value",
+        "kept-lines",
+        "model-profiles",
+        "quiet-text"
       ]
     },
     {
@@ -137,7 +140,6 @@
       "source": "obsidian-kit",
       "from": "src/pure",
       "modules": [
-        "kept-lines",
         "endpoint-secret-hook",
         "endpoint-source",
         "override-guard",
@@ -163,7 +165,12 @@
         "edit-confirmed",
         "frontmatter",
         "editor-write",
-        "quiet-code"
+        "quiet-code",
+        "quiet-decision",
+        "quiet-hits",
+        "quiet-marks",
+        "quiet-note",
+        "quiet-places"
       ],
       "rewrite": [
         [
@@ -278,7 +285,12 @@
         "edit-note",
         "note-flush",
         "plugin-dir",
-        "settings-file-notices"
+        "settings-file-notices",
+        "device-store",
+        "foreign-note",
+        "key-servers",
+        "mod-enter",
+        "write-in-view"
       ],
       "rewrite": [
         [
