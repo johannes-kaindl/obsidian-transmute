@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.172.0, src/apps/transmute/obsidian/desk.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/apps/transmute/obsidian/desk.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Stand hinter dem Fenster „Suchen und Ersetzen“ (Welle 42, Auftrags-Fenster Etappe 5): Sitzung, Lauf, Schreibwege und der Vault-Lauf leben im Halter des Kits (`createPromptPanelHost`) und
 // überstehen das Schließen der Ansicht. Die Ansicht (`./view`) zeichnet nur.
 //
@@ -225,7 +225,7 @@ export class TransmuteDesk {
   private partly = false;
   /** Die Diagnose ist ohne Antwort geblieben: die Statuszeile bekommt den Fehler, sobald der Lauf zu ist (der Rahmen meldet ihn sonst als Erfolg, die Runde muss ihn aber behalten). */
   private failure: string | null = null;
-  /** Vergangene Aufträge: Muster können Namen oder Adressen tragen, deshalb Dateien im Vault wie beim Chat-Verlauf, Vorgabe aus. */
+  /** Vergangene Aufträge: Muster können Namen oder Adressen tragen, deshalb Dateien im Vault wie beim Chat-Verlauf, Vorgabe 50. */
   readonly history: PromptHistory<Version>;
   private readonly changes = createSignal<DeskChange>({ onListenerError: (e) => { console.warn("transmute: listener failed", e); } });
 
@@ -609,7 +609,9 @@ export class TransmuteDesk {
       if (this.previewKey !== null && this.listedPattern === pattern && this.shownIn(file) !== null) this.dropPreview();
       const kept = this.keptOf(pattern);
       this.followRenames(kept);
-      kept.files.set(file.path, { ...relisted(kept.files.get(file.path), { ...chosenOf(shown, this.spared()), at }, kept.missing), file });
+      // Liegt eine ältere Liste dahinter, bleibt auch „ohne Häkchen“ stehen: Sonst gälte an der Stelle wieder deren Häkchen.
+      const mine = shown.older === undefined ? chosenOf(shown, this.spared()) : shown;
+      kept.files.set(file.path, { ...relisted(kept.files.get(file.path), { ...mine, at }, kept.missing), file });
     }
   }
 

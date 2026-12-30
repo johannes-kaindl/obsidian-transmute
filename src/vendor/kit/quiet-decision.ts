@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.172.0, src/pure/quiet-decision.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/pure/quiet-decision.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // quiet-decision.ts — einzelne Änderungen in der Notiz annehmen oder ablehnen: Was dabei aus eigenem und fremdem Text neu zusammenkommt, bleibt Text (`quiet-code`). Kein obsidian-Import.
 // Hintergrund: Cockpit obsidian-kit.
 //

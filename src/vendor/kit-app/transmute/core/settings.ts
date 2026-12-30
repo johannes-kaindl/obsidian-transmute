@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.172.0, src/apps/transmute/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/apps/transmute/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { mergeSettings } from "../../../kit/settings";
 import { oneOf, validateSettings } from "../../../kit/settings_schema";
 import { fillMissingRowModels, migrateEndpointList, type EndpointConfig } from "../../../kit/endpoint_config";
@@ -99,7 +99,7 @@ export const DEFAULT_SETTINGS: TransmuteSettings = {
   diagnosePrompt: "",
   showStatusBar: true,
   historyFolder: "",
-  historyKeep: 0,
+  historyKeep: 50,
 };
 
 export function loadSettings(raw: unknown): TransmuteSettings {
@@ -138,6 +138,8 @@ export function loadSettings(raw: unknown): TransmuteSettings {
     presets: (v) => v as PresetDef[],
     defaultScope: oneOf<ScopeKind>(["file", "selection", "vault"]),
     changeReview: oneOf<TransmuteSettings["changeReview"]>(["before-write", "in-note"]),
+    // Wie `clampPromptHistoryKeep` des Kits (dort mit `obsidian` verbunden, `core/` bleibt frei davon): 0 bis 500, ein kaputter Wert ist aus.
+    historyKeep: (raw) => (typeof raw === "number" && Number.isFinite(raw) ? Math.min(500, Math.max(0, Math.floor(raw))) : 0),
   }) };
 }
 

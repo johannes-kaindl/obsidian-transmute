@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.172.0, src/apps/transmute/core/types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/apps/transmute/core/types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { Listed } from "./anchor";
 import type { Written } from "./rule-origin";
 import type { RuleProblem as PatternProblem } from "../../../kit/regex-compile";
