@@ -3,6 +3,8 @@
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) (without a `v` prefix).
 
 ## [Unreleased]
+
+## [0.33.0] — 2026-12-30
 ### Changed
 
 - The history of past requests is on from the start and keeps 50 entries. This also applies after the update, unless your settings already hold a number (0 stays off). The files hold the requests and results, so this content is now written to the vault by default, in `Transmute/History`; set the number to 0 to keep nothing.
