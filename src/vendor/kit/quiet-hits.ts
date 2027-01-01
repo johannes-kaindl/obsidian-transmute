@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.173.0, src/pure/quiet-hits.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.178.0, src/pure/quiet-hits.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Ersetzungen einer fremden Regel (von einem Modell) in einer eigenen Notiz: Was sie neu hineinschreibt, bleibt Text.
  *
  *  Für `quietNote` ist eine eigene Vorlagenstelle nur eigen, solange sie bis zu ihrem Schluss unverändert ist. Benennt die Regel darin etwas um, machte `quietNote` sie zu Text. Hier hat die Person jeden Treffer gesehen:

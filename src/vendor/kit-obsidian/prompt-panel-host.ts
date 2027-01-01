@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.173.0, src/obsidian/prompt-panel-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.178.0, src/obsidian/prompt-panel-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Verdrahtung des Halters eines Auftrags-Fensters (K9, Welle 36): der Halter-Kern aus code-kit (`createPanelHost`, vendort aus `panel-host`) plus das, was ein Plugin im Obsidian-Raum
 // dazu braucht, wenn das Fenster zu ist: ein Eintrag in der Statusleiste und eine Meldung am Ende des Laufs. Der Kern bleibt ohne `obsidian`; hier hängt es dran.
 //
@@ -48,6 +48,8 @@ export interface PromptPanelHost<S extends PanelSession<unknown>> extends PanelH
   setStatusBarVisible(on: boolean): void;
   /** Das Plugin wird gerade entladen (oder ist es): `onClose` der Ansicht läuft dann ohne Halter, der etwas behalten könnte; `requestClose` des Rahmens fragt nicht. */
   unloading(): boolean;
+  /** Wie viele Ergebnisse jetzt verloren gingen (Option `unapplied`, sonst die Zahl der Runden). Bei 0 fragt der Rahmen weder beim Schließen noch beim Verwerfen. */
+  unapplied(): number;
 }
 
 type Exec<S> = (call: HostRunCall<S>) => Promise<HostRunResult<S>>;
@@ -56,10 +58,12 @@ type Exec<S> = (call: HostRunCall<S>) => Promise<HostRunResult<S>>;
 function stamped<S extends PanelSession<unknown>>(exec: Exec<S>): Exec<S> {
   return async (call) => {
     let asked = false;
-    const res = await exec({ ...call, io: { ...call.io, start: () => { asked = true; call.io.start(); } } });
+    // Der Lauf darf `model` am Auftrag umsetzen (Modell für Läufe mit Bild): gestempelt wird, was er am weitergereichten Auftrag hinterlässt.
+    const sent = { ...call, io: { ...call.io, start: () => { asked = true; call.io.start(); } } };
+    const res = await exec(sent);
     if (res.ok && asked) {
       const round = activeRound(res.session.rounds);
-      if (!call.session.rounds.rounds.includes(round)) stampRoundModel(round, call.model);
+      if (!call.session.rounds.rounds.includes(round)) stampRoundModel(round, sent.model);
     }
     return res;
   };
@@ -79,13 +83,14 @@ export function createPromptPanelHost<S extends PanelSession<unknown>>(o: Prompt
   // Entladen erkennen: Obsidians `Component.unload` entlädt erst die Kinder, dann die `register`-Aufräumer (darunter das Schließen der Ansichten) und ruft zuletzt `onunload` (1.15.1, gelesen).
   // Ein Kind des Plugins ist deshalb der einzige Ort, der vor `onClose` läuft, egal ob der Halter vor oder nach `registerView` gebaut wurde.
   let unloading = false;
+  // Ohne `unapplied` gilt: Übernehmen leert die Runden, was noch da ist, wurde nie geschrieben.
+  const lost = (): number => (o.unapplied ? o.unapplied(core.session()) : core.session().rounds.rounds.length);
   // Ohne `addChild` (handgebaute Attrappen in Tests) gibt es keinen Lebenszyklus und nichts zu beobachten.
   if (typeof o.plugin.addChild === "function") {
     const unloadWatch = new Component();
     unloadWatch.onunload = () => {
       unloading = true;
-      // Ohne `unapplied` gilt: Übernehmen leert die Runden, was noch da ist, wurde nie geschrieben.
-      const n = o.unapplied ? o.unapplied(core.session()) : core.session().rounds.rounds.length;
+      const n = lost();
       if (n > 0) new Notice(st.noticeUnapplied(o.name, n));
     };
     o.plugin.addChild(unloadWatch);
@@ -168,6 +173,7 @@ export function createPromptPanelHost<S extends PanelSession<unknown>>(o: Prompt
     },
     listeners: () => frames,
     unloading: () => unloading,
+    unapplied: lost,
     setStatusBarVisible(on) {
       if (destroyed) return;
       switchOn = on;

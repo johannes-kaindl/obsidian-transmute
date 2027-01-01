@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.173.0, src/obsidian/prompt-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.178.0, src/obsidian/prompt-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Rahmen der Auftrags-Fenster (K9, Welle 36): zeichnet die acht Stationen eines Fensters, das einen Auftrag an ein Modell gibt, das Ergebnis zeigt und es auf Knopfdruck schreibt.
 // Herkunft: svg-studio@0.1.4 `src/obsidian/panel/shell.ts` (`buildPanelShell`, 628 Zeilen), verschoben und auf den Halter umgebaut; die Tests stammen aus `tests/obsidian/panel-shell.test.ts`
 // (17 Tests, von happy-dom auf das Fake-DOM des Kits umgeschrieben). Spec: Cockpit `_SDD/2026-11-15-auftrags-fenster-rahmen-design`, Plan `…-plan-etappe-1-3`.
@@ -438,7 +438,7 @@ export function measureEndFit(panelEl: HTMLElement, endEl: HTMLElement, env: End
   return { background, left, right, bottom, padBottom: Math.round(padBottom), stick };
 }
 
-export function buildPromptPanel<R, S extends PanelSession<R>>(root: HTMLElement, host: PanelHost<S> & { unloading?(): boolean }, deps: PromptPanelDeps, slots: PromptPanelSlots<R, S>): PromptPanel {
+export function buildPromptPanel<R, S extends PanelSession<R>>(root: HTMLElement, host: PanelHost<S> & { unloading?(): boolean; unapplied?(): number }, deps: PromptPanelDeps, slots: PromptPanelSlots<R, S>): PromptPanel {
   const uid = ++frameSeq;
   const st = resolvePromptPanelStrings({ lang: deps.lang, ...deps.strings });
   // Ein Haken je Fenster: er merkt sich die Entscheidungen eines nicht geschriebenen Vorschlags.
@@ -635,6 +635,8 @@ export function buildPromptPanel<R, S extends PanelSession<R>>(root: HTMLElement
   // ---- Zustand ------------------------------------------------------------------------------
   const session = (): S => host.session();
   const roundCount = (): number => session().rounds.rounds.length;
+  /** Was mit den Runden verloren ginge: die Zahl des Halters (ein App, der nach dem Schreiben Runden behält), sonst alle Runden. */
+  const lostCount = (): number => host.unapplied?.() ?? roundCount();
   const activeRound = (): R | null => {
     const s = session();
     return s.rounds.active >= 0 ? (s.rounds.rounds[s.rounds.active] ?? null) : null;
@@ -907,7 +909,7 @@ export function buildPromptPanel<R, S extends PanelSession<R>>(root: HTMLElement
   }
 
   async function confirmDiscard(message: (n: number) => string): Promise<boolean> {
-    const n = roundCount();
+    const n = lostCount();
     return n === 0 || (await confirm(message(n), { confirm: st.confirmDiscard, cancel: st.confirmKeep }));
   }
 
@@ -1432,8 +1434,10 @@ export function buildPromptPanel<R, S extends PanelSession<R>>(root: HTMLElement
       if (host.running()) return;
       // Schreibt Übernehmen noch, ist die Sitzung gleich eine andere (Runden leer, Ziel die neue Datei): erst abwarten, sonst merkte „Behalten“ die alten Runden.
       if (host.applying()) await host.settled();
+      // Nichts zu verlieren: die Sitzung bleibt beim Halter.
+      if (lostCount() === 0) return;
       if (!(await confirmDiscard(st.closeConfirm))) return;
-      if (roundCount() > 0) host.discard();
+      host.discard();
     },
     refreshModelBar() {
       modelBar.update();

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.173.0, src/apps/transmute/obsidian/view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.178.0, src/apps/transmute/obsidian/view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Das Fenster „Suchen und Ersetzen“: ein Hub aus Arbeitsbereich, Bibliothek und Spickzettel. Der Arbeitsbereich ist das Auftrags-Fenster des Kits (`buildPromptPanel`); dieses Modul zeichnet nur das Eigene:
 // Station 3 Bereich, Vault-Filter, Zielfeld und „Regel selbst schreiben“, den Editor-Platz mit den Regel-Feldern, die Regel-Auskunft als Vorschau und darunter Problem, Treffer (Prüfliste),
 // Vault-Rumpf und Diagnose. Sitzung, Lauf und Schreibwege liegen in `./desk`.
@@ -325,10 +325,11 @@ export class TransmuteView extends ItemView {
           if (desk.activeVersion()?.selected[index] !== want) desk.toggle(index);
         },
         onSetAll: (value) => { if (this.settled(round)) desk.setAll(value); },
-      }, focus);
+      }, focus, desk.replacedAll(round));
     }
     // Über den ganzen Vault ist „findet nichts“ erst nach der Vorschau eine Aussage.
     if (vault && round.diagnosis === null && (desk.vault.pending === true || desk.vault.totalHits > 0)) return;
+    if (!vault && desk.replacedAll(round)) return;
     renderDiagnosis(host, round, { onDiagnose: () => desk.diagnose(), onApplyFix: () => { void desk.applyFix(); } });
   }
 

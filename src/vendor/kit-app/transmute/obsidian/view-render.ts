@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.173.0, src/apps/transmute/obsidian/view-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.178.0, src/apps/transmute/obsidian/view-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die eigenen Teile des Fensters „Suchen und Ersetzen“ als reine DOM-Funktionen (headless mit einem Fake-Element testbar): Bereichswahl, Regel-Felder, Regel-Auskunft, Problem, Trefferliste als
 // Prüfliste des Kits, Diagnose und die Bibliothek. Ziel, Modellzeile, Auftragsfeld, Lauf, Gedankenblock, Runden und Übernehmen trägt der Rahmen (`buildPromptPanel`).
 import type { PresetDef, ScopeKind } from "../core/settings";
@@ -186,12 +186,12 @@ export type HitHandlers = {
 /** Welche Karte den Fokus zurückbekommt, wenn die Liste nach einer Entscheidung neu gezeichnet wird. */
 export type HitFocus = { id: string; cls: string } | null;
 
-export function renderHits(parent: El, version: Version, handlers: HitHandlers, focus: HitFocus = null): void {
+export function renderHits(parent: El, version: Version, handlers: HitHandlers, focus: HitFocus = null, replacedAll = false): void {
   // Bei einem Problem steht der Grund schon oben: eine Trefferliste daneben wäre die zweite, widersprechende Aussage.
   if (version.problem !== null) return;
   if (version.hits.length === 0) {
     // Ein leeres Muster hat noch nichts gesucht; „findet nichts“ wäre eine Aussage über eine Suche, die nie stattfand.
-    if (version.rule.regex.length > 0) parent.createDiv({ text: t("view.noMatches"), cls: "transmute-empty" });
+    if (version.rule.regex.length > 0) parent.createDiv({ text: t(replacedAll ? "view.allApplied" : "view.noMatches"), cls: "transmute-empty" });
     return;
   }
   const box = parent.createDiv({ cls: "transmute-hits" });

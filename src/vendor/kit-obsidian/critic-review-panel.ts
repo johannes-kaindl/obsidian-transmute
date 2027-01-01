@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.173.0, src/obsidian/critic-review-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.178.0, src/obsidian/critic-review-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // „In der Notiz prüfen“ (Welle 42, K-C, Design Runde A, F4 und F6): eine Karte je CriticMarkup-Änderung und je Kommentarfaden der aktiven Notiz, jede einzeln annehmen, ablehnen, kommentieren.
 //
 // Herkunft: diachronic `src/obsidian/review-panel.ts` (ins Kit gezogen unter `src/apps/diachronic/`, in Welle 42 zum Baustein gehoben; die App benutzt ihn selbst). Der Kern (Marken lesen,
@@ -15,7 +15,7 @@
 import { Notice, type App, type Editor, type TFile } from "obsidian";
 import { criticReview, isForeignReviewId, reviewAuthorSlot, type CriticReview, type ReviewEdit, type ReviewModel, type ReviewPlace } from "../kit/critic-review";
 import { editConfirmed } from "../kit/edit-confirmed";
-import { NoteBusyError, NoteNotUtf8Error, readNoteText, sameNoteText } from "../kit/note-edit";
+import { NoteBusyError, NoteFieldRevertError, NoteNotUtf8Error, readNoteText, sameNoteText } from "../kit/note-edit";
 import { quietDecisions } from "../kit/quiet-decision";
 import { confirmAction } from "./confirm";
 import { NoteNotSavedError } from "./edit-note";
@@ -73,7 +73,7 @@ export function noteReviewSource(app: App, file: TFile, opts: { pluginId: string
           return edit.ok ? { outcome: null, next: edit.text } : { outcome: edit.reason, next: null };
         });
         if (r.kind === "error") {
-          const told = r.error instanceof NoteBusyError || r.error instanceof NoteNotUtf8Error;
+          const told = r.error instanceof NoteBusyError || r.error instanceof NoteNotUtf8Error || r.error instanceof NoteFieldRevertError;
           return { ok: false, reason: r.reason === "busy" ? "busy" : "write-failed", ...(told ? { message: errorMessage(r.error) } : {}) };
         }
         // Der Editor ging während des Wartens zu: noch einmal, diesmal mit Stand.

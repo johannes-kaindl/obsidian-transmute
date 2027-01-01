@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.173.0, src/apps/transmute/obsidian/desk.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.178.0, src/apps/transmute/obsidian/desk.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Stand hinter dem Fenster „Suchen und Ersetzen“ (Welle 42, Auftrags-Fenster Etappe 5): Sitzung, Lauf, Schreibwege und der Vault-Lauf leben im Halter des Kits (`createPromptPanelHost`) und
 // überstehen das Schließen der Ansicht. Die Ansicht (`./view`) zeichnet nur.
 //
@@ -217,6 +217,8 @@ export class TransmuteDesk {
   private asking = false;
   /** Die Sitzung, die das nächste `fresh` des Halters liefert (gelungenes Übernehmen: die Regel bleibt stehen). */
   private next: RuleSession | null = null;
+  /** Was der letzte Lauf an der Notiz ersetzt hat (`replacedAll`). */
+  private replaced: { regex: string; flags: string; text: string } | null = null;
   /** Was nach einem gelungenen Übernehmen noch geschieht (Meldung, Textstand nachziehen). */
   private after: (() => Promise<void>) | null = null;
   /** Die Meldung von „In der Notiz“, wenn beim laufenden Anwenden Marken statt Ersetzungen geschrieben werden; `null` beim Schreiben (auch beim Rückfall auf den Dialog). */
@@ -903,6 +905,12 @@ export class TransmuteDesk {
     this.panelHost.setStatus("error", shown.problem === null ? withUnticked(t("error.noteChangedRefreshed"), shown.selected) : problemText(shown.problem, this.uiLang(), t));
   }
 
+  /** Die Liste ist leer, weil „Anwenden“ eben alles ersetzt hat: dasselbe Muster auf dem Text, den der Lauf hinterlassen hat. */
+  replacedAll({ rule, hits }: Version): boolean {
+    const done = this.replaced;
+    return done !== null && hits.length === 0 && rule.regex === done.regex && rule.flags === done.flags && this.session().pin?.text === done.text;
+  }
+
   /** Bei „Ganze Notiz“ zieht der gemerkte Textstand auf den frischen Inhalt nach, sonst rechnete eine Handänderung noch gegen den Text von vorher. Bei „Auswahl“ bleibt der alte Anker: dort meldet ein
    *  zweites Anwenden zu Recht „geändert“. */
   private async followAfterWrite(s: RuleSession): Promise<void> {
@@ -911,6 +919,9 @@ export class TransmuteDesk {
     const now = this.session();
     if (text === null || now.pin === null || now.target.kind !== "file" || now.target.path !== s.target.path) return;
     const pin = movedOn(now.pin, text);
+    // Mit den Marken „in der Notiz“ ist noch nichts ersetzt, sondern erst vorgeschlagen.
+    const rule = activeRound(now.rounds)?.rule;
+    this.replaced = this.marked === null && rule !== undefined ? { regex: rule.regex, flags: rule.flags, text: pin.text } : null;
     this.panelHost.setSession({ ...now, pin, rounds: this.repinned(now.rounds, pin, now.pin) });
   }
 

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.173.0, src/apps/transmute/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.178.0, src/apps/transmute/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Transmute — UI-Texte (EN kanonisch, DE Uebersetzung; Kit-Konvention `…_STRINGS_EN/DE`). Aus obsidian-transmute `src/core/i18n/strings.ts` gehoben (Welle 42); registriert werden sie von `mountTransmute`.
 export const TRANSMUTE_STRINGS_EN = {
   "view.title": "Search and replace",
@@ -70,6 +70,7 @@ export const TRANSMUTE_STRINGS_EN = {
   "main.ribbon": "Transmute",
   "main.resetPanel": "Reset search and replace",
   "view.applied": "Applied {0} replacements.",
+  "view.allApplied": "All matches replaced.",
   "view.appliedReviewed": "Applied the replacements you accepted.",
   "view.unticked.one": "{0} match is not ticked: you had unticked it, or its place has changed since.",
   "view.unticked.many": "{0} matches are not ticked: you had unticked them, or their place has changed since.",
@@ -291,6 +292,7 @@ export const TRANSMUTE_STRINGS_DE = {
   "main.ribbon": "Transmute",
   "main.resetPanel": "Suchen und Ersetzen zurücksetzen",
   "view.applied": "{0} Ersetzungen angewendet.",
+  "view.allApplied": "Alle Treffer ersetzt.",
   "view.appliedReviewed": "Die angenommenen Ersetzungen sind angewendet.",
   "view.unticked.one": "{0} Treffer ist nicht angehakt: Du hattest ihn abgewählt, oder seine Stelle hat sich seither geändert.",
   "view.unticked.many": "{0} Treffer sind nicht angehakt: Du hattest sie abgewählt, oder ihre Stelle hat sich seither geändert.",
