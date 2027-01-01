@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- Right after **Apply** has replaced every match, the panel says “All matches replaced.” and no longer offers “Why doesn't this match?”. Until now it said that the pattern found nothing.
+- Closing the panel no longer asks about unapplied rounds after everything was applied.
+- If LLM Endpoint Manager answers in an unexpected form, the plugin reports that there is no usable endpoint instead of failing.
+
 ## [0.33.0] — 2026-12-30
 ### Changed
 
