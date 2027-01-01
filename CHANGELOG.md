@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.33.1] — 2027-01-01
+
 ### Fixed
 
 - Right after **Apply** has replaced every match, the panel says “All matches replaced.” and no longer offers “Why doesn't this match?”. Until now it said that the pattern found nothing.
